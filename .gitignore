@@ -1,0 +1,18 @@
+# Build outputs and staged native libraries.
+/bin/
+/artifacts/
+*.dll
+*.so
+*.dylib
+*.exe
+*.test
+*.out
+*.bmp
+*.png
+
+# Go workspace and editor files.
+go.work
+go.work.sum
+.idea/
+.vscode/
+*.swp

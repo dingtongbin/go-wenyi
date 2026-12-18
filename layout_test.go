@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package wenyi
+
+import (
+	"testing"
+	"unsafe"
+
+	"github.com/dingtongbin/go-wenyi/internal/cabi"
+)
+
+func TestPublicStructSizes(t *testing.T) {
+	// Expected sizes measured from the public C headers with the MSYS2 UCRT64
+	// C++ compiler (see README, ABI layout section).
+	cases := []struct {
+		name string
+		got  uintptr
+		want uintptr
+	}{
+		{"wy_color", unsafe.Sizeof(cabi.Color{}), 4},
+		{"wy_point", unsafe.Sizeof(cabi.Point{}), 8},
+		{"wy_rect", unsafe.Sizeof(cabi.Rect{}), 16},
+		{"wy_insets", unsafe.Sizeof(cabi.Insets{}), 16},
+		{"wy_length", unsafe.Sizeof(cabi.Length{}), 8},
+		{"wy_style", unsafe.Sizeof(cabi.Style{}), 268},
+		{"wy_text_style", unsafe.Sizeof(cabi.TextStyle{}), 40},
+		{"wy_config", unsafe.Sizeof(cabi.Config{}), 80},
+		{"wy_window_desc", unsafe.Sizeof(cabi.WindowDesc{}), 72},
+		{"wy_window_event", unsafe.Sizeof(cabi.WindowEvent{}), 32},
+		{"wy_canvas_desc", unsafe.Sizeof(cabi.CanvasDesc{}), 276},
+		{"wy_stroke", unsafe.Sizeof(cabi.Stroke{}), 40},
+		{"wy_str", unsafe.Sizeof(cabi.Str{}), 16},
+		{"wy_value", unsafe.Sizeof(cabi.Value{}), 128},
+		{"wy_prop", unsafe.Sizeof(cabi.Prop{}), 136},
+		{"wy_slot", unsafe.Sizeof(cabi.Slot{}), 56},
+		{"wy_component_desc", unsafe.Sizeof(cabi.ComponentDesc{}), 144},
+		{"wy_component_info", unsafe.Sizeof(cabi.ComponentInfo{}), 72},
+		{"wy_component_event", unsafe.Sizeof(cabi.ComponentEvent{}), 304},
+		{"wy_query_item", unsafe.Sizeof(cabi.QueryItem{}), 216},
+		{"wy_error", unsafe.Sizeof(cabi.Error{}), 80},
+		{"wy_a11y_info", unsafe.Sizeof(cabi.A11yInfo{}), 48},
+		{"wy_abi_identity", unsafe.Sizeof(cabi.ABIIdentity{}), 120},
+		{"wy_app_config", unsafe.Sizeof(cabi.AppConfig{}), 32},
+		{"wy_scale_info", unsafe.Sizeof(cabi.ScaleInfo{}), 80},
+	}
+	for _, tc := range cases {
+		if tc.got != tc.want {
+			t.Errorf("%s size = %d, want %d", tc.name, tc.got, tc.want)
+		}
+	}
+}
+
+func TestPublicStructOffsets(t *testing.T) {
+	// Key offsets checked against the C headers.
+	checks := []struct {
+		name string
+		got  uintptr
+		want uintptr
+	}{
+		{"Style.Display", unsafe.Offsetof(cabi.Style{}.Display), 4},
+		{"Style.Width", unsafe.Offsetof(cabi.Style{}.Width), 16},
+		{"Style.Margin", unsafe.Offsetof(cabi.Style{}.Margin), 96},
+		{"Style.Padding", unsafe.Offsetof(cabi.Style{}.Padding), 112},
+		{"Style.BorderWidth", unsafe.Offsetof(cabi.Style{}.BorderWidth), 128},
+		{"Style.Background", unsafe.Offsetof(cabi.Style{}.Background), 144},
+		{"Style.BorderRadius", unsafe.Offsetof(cabi.Style{}.BorderRadius), 152},
+		{"Style.FlexBasis", unsafe.Offsetof(cabi.Style{}.FlexBasis), 180},
+		{"Style.Opacity", unsafe.Offsetof(cabi.Style{}.Opacity), 208},
+		{"Style.Transform", unsafe.Offsetof(cabi.Style{}.Transform), 216},
+		{"Style.ShadowColor", unsafe.Offsetof(cabi.Style{}.ShadowColor), 252},
+		{"Style.ShadowBlur", unsafe.Offsetof(cabi.Style{}.ShadowBlur), 264},
+		{"TextStyle.Font", unsafe.Offsetof(cabi.TextStyle{}.Font), 8},
+		{"TextStyle.Size", unsafe.Offsetof(cabi.TextStyle{}.Size), 16},
+		{"TextStyle.Color", unsafe.Offsetof(cabi.TextStyle{}.Color), 24},
+		{"TextStyle.LetterSpacing", unsafe.Offsetof(cabi.TextStyle{}.LetterSpacing), 36},
+		{"Config.Headless", unsafe.Offsetof(cabi.Config{}.Headless), 21},
+		{"Config.GPUDriver", unsafe.Offsetof(cabi.Config{}.GPUDriver), 24},
+		{"Config.ContentScale", unsafe.Offsetof(cabi.Config{}.ContentScale), 32},
+		{"Config.FontDir", unsafe.Offsetof(cabi.Config{}.FontDir), 48},
+		{"Config.OutputColorSpace", unsafe.Offsetof(cabi.Config{}.OutputColorSpace), 72},
+		{"WindowDesc.Title", unsafe.Offsetof(cabi.WindowDesc{}.Title), 8},
+		{"WindowDesc.Width", unsafe.Offsetof(cabi.WindowDesc{}.Width), 16},
+		{"WindowDesc.Resizable", unsafe.Offsetof(cabi.WindowDesc{}.Resizable), 24},
+		{"WindowDesc.PresentMode", unsafe.Offsetof(cabi.WindowDesc{}.PresentMode), 28},
+		{"WindowDesc.CustomChrome", unsafe.Offsetof(cabi.WindowDesc{}.CustomChrome), 48},
+		{"WindowDesc.Parent", unsafe.Offsetof(cabi.WindowDesc{}.Parent), 56},
+		{"WindowDesc.Modal", unsafe.Offsetof(cabi.WindowDesc{}.Modal), 64},
+		{"WindowEvent.Timestamp", unsafe.Offsetof(cabi.WindowEvent{}.Timestamp), 24},
+		{"CanvasDesc.Style", unsafe.Offsetof(cabi.CanvasDesc{}.Style), 4},
+		{"CanvasDesc.Antialias", unsafe.Offsetof(cabi.CanvasDesc{}.Antialias), 272},
+		{"Stroke.Dash", unsafe.Offsetof(cabi.Stroke{}.Dash), 24},
+		{"Stroke.DashCount", unsafe.Offsetof(cabi.Stroke{}.DashCount), 32},
+		{"Value.Kind", unsafe.Offsetof(cabi.Value{}.Kind), 4},
+		{"Value.I64", unsafe.Offsetof(cabi.Value{}.I64), 16},
+		{"Value.F64", unsafe.Offsetof(cabi.Value{}.F64), 32},
+		{"Value.Str", unsafe.Offsetof(cabi.Value{}.Str), 40},
+		{"Value.Color", unsafe.Offsetof(cabi.Value{}.Color), 56},
+		{"Value.Rect", unsafe.Offsetof(cabi.Value{}.Rect), 60},
+		{"Value.Insets", unsafe.Offsetof(cabi.Value{}.Insets), 76},
+		{"Value.Ptr", unsafe.Offsetof(cabi.Value{}.Ptr), 96},
+		{"Value.Handle", unsafe.Offsetof(cabi.Value{}.Handle), 104},
+		{"Value.Reserved", unsafe.Offsetof(cabi.Value{}.Reserved), 112},
+		{"Prop.Value", unsafe.Offsetof(cabi.Prop{}.Value), 8},
+		{"ComponentDesc.Parent", unsafe.Offsetof(cabi.ComponentDesc{}.Parent), 16},
+		{"ComponentDesc.DebugName", unsafe.Offsetof(cabi.ComponentDesc{}.DebugName), 24},
+		{"ComponentDesc.Props", unsafe.Offsetof(cabi.ComponentDesc{}.Props), 64},
+		{"ComponentDesc.Slots", unsafe.Offsetof(cabi.ComponentDesc{}.Slots), 80},
+		{"ComponentDesc.Style", unsafe.Offsetof(cabi.ComponentDesc{}.Style), 96},
+		{"ComponentDesc.TextStyle", unsafe.Offsetof(cabi.ComponentDesc{}.TextStyle), 104},
+		{"ComponentDesc.Reserved", unsafe.Offsetof(cabi.ComponentDesc{}.Reserved), 112},
+		{"ComponentInfo.Parent", unsafe.Offsetof(cabi.ComponentInfo{}.Parent), 24},
+		{"ComponentInfo.Window", unsafe.Offsetof(cabi.ComponentInfo{}.Window), 32},
+		{"ComponentInfo.StableID", unsafe.Offsetof(cabi.ComponentInfo{}.StableID), 40},
+		{"ComponentEvent.Target", unsafe.Offsetof(cabi.ComponentEvent{}.Target), 24},
+		{"ComponentEvent.Payload", unsafe.Offsetof(cabi.ComponentEvent{}.Payload), 56},
+		{"ComponentEvent.Text", unsafe.Offsetof(cabi.ComponentEvent{}.Text), 184},
+		{"ComponentEvent.Strings", unsafe.Offsetof(cabi.ComponentEvent{}.Strings), 200},
+		{"ComponentEvent.PointerX", unsafe.Offsetof(cabi.ComponentEvent{}.PointerX), 216},
+		{"ComponentEvent.SelectedCandidate", unsafe.Offsetof(cabi.ComponentEvent{}.SelectedCandidate), 284},
+		{"ComponentEvent.Reserved", unsafe.Offsetof(cabi.ComponentEvent{}.Reserved), 288},
+		{"QueryItem.Key", unsafe.Offsetof(cabi.QueryItem{}.Key), 24},
+		{"QueryItem.Value", unsafe.Offsetof(cabi.QueryItem{}.Value), 40},
+		{"QueryItem.Data", unsafe.Offsetof(cabi.QueryItem{}.Data), 184},
+		{"Error.Message", unsafe.Offsetof(cabi.Error{}.Message), 24},
+		{"Error.Detail", unsafe.Offsetof(cabi.Error{}.Detail), 56},
+		{"ABIIdentity.BuildID", unsafe.Offsetof(cabi.ABIIdentity{}.BuildID), 24},
+		{"ABIIdentity.Capabilities", unsafe.Offsetof(cabi.ABIIdentity{}.Capabilities), 56},
+		{"ABIIdentity.Reserved", unsafe.Offsetof(cabi.ABIIdentity{}.Reserved), 88},
+		{"ScaleInfo.LayoutPasses", unsafe.Offsetof(cabi.ScaleInfo{}.LayoutPasses), 48},
+	}
+	for _, check := range checks {
+		if check.got != check.want {
+			t.Errorf("%s offset = %d, want %d", check.name, check.got, check.want)
+		}
+	}
+}
+
+func TestDefaultStructSizesPopulated(t *testing.T) {
+	s := NewStyle().toC()
+	if s.StructSize != cabi.SizeofStyle || s.StructSize != 268 {
+		t.Fatalf("style struct_size = %d", s.StructSize)
+	}
+	if s.Opacity != 1 || s.FlexShrink != 1 || s.Transform[0] != 1 || s.Transform[3] != 1 {
+		t.Fatalf("unexpected style defaults: %+v", s)
+	}
+	ts := NewTextStyle().toC()
+	if ts.StructSize != cabi.SizeofTextStyle || ts.Size != 16 || ts.Color.A != 255 || ts.Wrap != 1 {
+		t.Fatalf("unexpected text style defaults: %+v", ts)
+	}
+	// Zero style and text style normalize to the native defaults.
+	if got := (Style{}).toC(); got.Display != 0 || got.Opacity != 1 || got.FlexShrink != 1 || got.StructSize != 268 {
+		t.Fatalf("zero style did not normalize: %+v", got)
+	}
+	if got := (TextStyle{}).toC(); got.Size != 16 || got.Wrap != 1 || got.Color.A != 255 {
+		t.Fatalf("zero text style did not normalize: %+v", got)
+	}
+}

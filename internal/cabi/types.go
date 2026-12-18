@@ -1,0 +1,1023 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package cabi
+
+import "unsafe"
+
+// Status codes from include/wenyi/wenyi.h. Every error is negative.
+const (
+	OK                   int32 = 0
+	ErrInvalidArgument   int32 = -1
+	ErrInvalidHandle     int32 = -2
+	ErrOutOfMemory       int32 = -3
+	ErrGPU               int32 = -4
+	ErrIO                int32 = -5
+	ErrUnsupported       int32 = -6
+	ErrInvalidState      int32 = -7
+	ErrWrongThread       int32 = -8
+	ErrReentrant         int32 = -9
+	ErrBusy              int32 = -10
+	ErrTimeout           int32 = -11
+	ErrCanceled          int32 = -12
+	ErrABITooOld         int32 = -13
+	ErrABIStructTooSmall int32 = -14
+	ErrABIFeatureMissing int32 = -15
+	ErrDeviceLost        int32 = -16
+	ErrSuspended         int32 = -17
+	ErrNotFound          int32 = -18
+	ErrAlreadyExists     int32 = -19
+	ErrLimit             int32 = -20
+	ErrReadOnly          int32 = -21
+	ErrSecure            int32 = -22
+	ErrDenied            int32 = -23
+	ErrPlatform          int32 = -24
+	ErrQuery             int32 = -25
+)
+
+// Renderer values (wy_renderer).
+const (
+	RendererAuto     int32 = 0
+	RendererGPU      int32 = 1
+	RendererSoftware int32 = 2
+	RendererNull     int32 = 3
+)
+
+// Display values (wy_display).
+const (
+	DisplayBlock  int32 = 0
+	DisplayRow    int32 = 1
+	DisplayColumn int32 = 2
+	DisplayNone   int32 = 3
+)
+
+// Position values (wy_position).
+const (
+	PositionRelative int32 = 0
+	PositionAbsolute int32 = 1
+)
+
+// Box sizing values (wy_box_sizing).
+const (
+	BoxBorderBox  int32 = 0
+	BoxContentBox int32 = 1
+)
+
+// Align values (wy_align).
+const (
+	AlignStart   int32 = 0
+	AlignCenter  int32 = 1
+	AlignEnd     int32 = 2
+	AlignStretch int32 = 3
+	AlignAuto    int32 = 4
+)
+
+// Justify values (wy_justify).
+const (
+	JustifyStart        int32 = 0
+	JustifyCenter       int32 = 1
+	JustifyEnd          int32 = 2
+	JustifySpaceBetween int32 = 3
+	JustifySpaceAround  int32 = 4
+)
+
+// Overflow values (wy_overflow).
+const (
+	OverflowVisible int32 = 0
+	OverflowHidden  int32 = 1
+	OverflowScroll  int32 = 2
+)
+
+// Length kinds (wy_length_kind).
+const (
+	LengthAuto    int32 = 0
+	LengthPx      int32 = 1
+	LengthPercent int32 = 2
+)
+
+// Cursor shapes (wy_cursor_shape).
+const (
+	CursorAuto             int32 = 0
+	CursorArrow            int32 = 1
+	CursorIBeam            int32 = 2
+	CursorHand             int32 = 3
+	CursorCrosshair        int32 = 4
+	CursorResizeHorizontal int32 = 5
+	CursorResizeVertical   int32 = 6
+	CursorMove             int32 = 7
+	CursorNotAllowed       int32 = 8
+	CursorHidden           int32 = 9
+)
+
+// Text alignment values used by wy_text_style.align.
+const (
+	TextAlignLeft   int32 = 0
+	TextAlignCenter int32 = 1
+	TextAlignRight  int32 = 2
+)
+
+// Blend modes (wy_blend_mode).
+const (
+	BlendSrcOver  int32 = 0
+	BlendPlus     int32 = 1
+	BlendMultiply int32 = 2
+	BlendScreen   int32 = 3
+	BlendOverlay  int32 = 4
+)
+
+// Fill rules (wy_fill_rule).
+const (
+	FillNonZero int32 = 0
+	FillEvenOdd int32 = 1
+)
+
+// Commit flags.
+const (
+	CommitNone  uint32 = 0
+	CommitForce uint32 = 1 << 0
+)
+
+// Window event types (wy_window_event_type).
+const (
+	WindowEventNone           int32 = 0
+	WindowEventQuit           int32 = 1
+	WindowEventCloseRequested int32 = 2
+	WindowEventMinimized      int32 = 3
+	WindowEventRestored       int32 = 4
+	WindowEventMaximized      int32 = 5
+	WindowEventFocusGained    int32 = 6
+	WindowEventFocusLost      int32 = 7
+	WindowEventResized        int32 = 8
+	WindowEventDPIChanged     int32 = 9
+	WindowEventExposed        int32 = 10
+	WindowEventThemeChanged   int32 = 11
+)
+
+// Value kinds (WY_VALUE_*).
+const (
+	ValueNone       uint32 = 0
+	ValueI64        uint32 = 1
+	ValueU64        uint32 = 2
+	ValueF64        uint32 = 3
+	ValueBool       uint32 = 4
+	ValueStr        uint32 = 5
+	ValueColor      uint32 = 6
+	ValueRect       uint32 = 7
+	ValueInsets     uint32 = 8
+	ValueSize       uint32 = 9
+	ValueCorners    uint32 = 10
+	ValueHandle     uint32 = 11
+	ValuePointer    uint32 = 12
+	ValueDurationMS uint32 = 13
+	ValueIndex      uint32 = 14
+	ValueUnknown    uint32 = 15
+	ValueOpaque     uint32 = 16
+)
+
+// String flags (WY_STR_*).
+const (
+	StrBorrowed uint32 = 1 << 0
+	StrStatic   uint32 = 1 << 1
+	StrOwned    uint32 = 1 << 2
+	StrCopy     uint32 = 1 << 3
+)
+
+// Component state bits (WY_COMPONENT_STATE_*).
+const (
+	ComponentStateEnabled  uint32 = 1 << 0
+	ComponentStateVisible  uint32 = 1 << 1
+	ComponentStateFocused  uint32 = 1 << 2
+	ComponentStateHovered  uint32 = 1 << 3
+	ComponentStatePressed  uint32 = 1 << 4
+	ComponentStateChecked  uint32 = 1 << 5
+	ComponentStateSelected uint32 = 1 << 6
+	ComponentStateOpen     uint32 = 1 << 7
+	ComponentStateActive   uint32 = 1 << 8
+	ComponentStateReadOnly uint32 = 1 << 9
+	ComponentStateSecure   uint32 = 1 << 10
+)
+
+// Component style states (WY_STYLE_STATE_*).
+const (
+	StyleStateNormal   uint32 = 1
+	StyleStateHover    uint32 = 2
+	StyleStatePressed  uint32 = 3
+	StyleStateDisabled uint32 = 4
+	StyleStateFocus    uint32 = 5
+	StyleStateSelected uint32 = 6
+	StyleStateError    uint32 = 7
+)
+
+// Event classes (WY_EVENT_CLASS_*).
+const (
+	EventClassInputPointer uint32 = 0
+	EventClassInputKey     uint32 = 1
+	EventClassInputText    uint32 = 2
+	EventClassInputIME     uint32 = 3
+	EventClassFocus        uint32 = 4
+	EventClassActivation   uint32 = 5
+	EventClassValue        uint32 = 6
+	EventClassSelection    uint32 = 7
+	EventClassScroll       uint32 = 8
+	EventClassDragDrop     uint32 = 9
+	EventClassGesture      uint32 = 10
+	EventClassA11y         uint32 = 11
+	EventClassStyle        uint32 = 12
+	EventClassLifecycle    uint32 = 13
+	EventClassData         uint32 = 14
+	EventClassDiagnostic   uint32 = 15
+	EventClass3D           uint32 = 16
+	EventClassCustom       uint32 = 17
+)
+
+// Event class mask helper (WY_EVENT_CLASS_MASK).
+func EventClassMask(classIndex uint32) uint64 {
+	if classIndex >= 64 {
+		return 0
+	}
+	return uint64(1) << classIndex
+}
+
+// Event class all (WY_EVENT_CLASS_ALL).
+const EventClassAll uint64 = ^uint64(0)
+
+// Component event IDs from wenyi_components.h.
+const (
+	ComponentEventPointerDown        uint32 = 0x0020
+	ComponentEventPointerUp          uint32 = 0x0021
+	ComponentEventPointerMove        uint32 = 0x0022
+	ComponentEventPointerEnter       uint32 = 0x0023
+	ComponentEventPointerLeave       uint32 = 0x0024
+	ComponentEventPointerCancel      uint32 = 0x0025
+	ComponentEventWheel              uint32 = 0x0026
+	ComponentEventGesture            uint32 = 0x0027
+	ComponentEventKeyDown            uint32 = 0x0030
+	ComponentEventKeyUp              uint32 = 0x0031
+	ComponentEventTextInput          uint32 = 0x0032
+	ComponentEventTextEditing        uint32 = 0x0033
+	ComponentEventTextCandidates     uint32 = 0x0034
+	ComponentEventFileDrop           uint32 = 0x0040
+	ComponentEventDragEnter          uint32 = 0x0041
+	ComponentEventDragOver           uint32 = 0x0042
+	ComponentEventDragLeave          uint32 = 0x0043
+	EventActivated                   uint32 = 0x0101
+	EventToggled                     uint32 = 0x0102
+	EventValueChanged                uint32 = 0x0103
+	EventSelectionChanged            uint32 = 0x0104
+	EventCheckedChanged              uint32 = 0x0105
+	EventOpened                      uint32 = 0x0106
+	EventClosed                      uint32 = 0x0107
+	EventDismissed                   uint32 = 0x0108
+	EventSubmitted                   uint32 = 0x0109
+	EventHoverChanged                uint32 = 0x010A
+	EventPressedChanged              uint32 = 0x010B
+	EventFocusChanged                uint32 = 0x010C
+	EventScrolled                    uint32 = 0x010D
+	EventItemActivated               uint32 = 0x010E
+	EventItemSelected                uint32 = 0x010F
+	EventDataChanged                 uint32 = 0x0110
+	EventVisibilityChanged           uint32 = 0x0111
+	EventEnabledChanged              uint32 = 0x0112
+	ComponentEventA11yAction         uint32 = 0x0113
+	EventConfirmed                   uint32 = 0x0114
+	EventCanceled                    uint32 = 0x0115
+	EventShown                       uint32 = 0x0116
+	EventHidden                      uint32 = 0x0117
+	ComponentEventAnimationCompleted uint32 = 0x0118
+	EventExpandedChanged             uint32 = 0x0119
+)
+
+// Component event flags.
+const (
+	ComponentEventFlagNone     uint32 = 0
+	ComponentEventFlagRepeat   uint32 = 1 << 0
+	ComponentEventFlagSecure   uint32 = 1 << 1
+	ComponentEventFlagRawInput uint32 = 1 << 2
+)
+
+// Component type IDs (WY_TYPE_*).
+const (
+	TypeComponent    uint32 = 1
+	TypeButton       uint32 = 2
+	TypeIconButton   uint32 = 3
+	TypeCheckbox     uint32 = 4
+	TypeRadio        uint32 = 5
+	TypeToggle       uint32 = 6
+	TypeRange        uint32 = 7
+	TypeInput        uint32 = 8
+	TypeTextArea     uint32 = 9
+	TypeScrollArea   uint32 = 10
+	TypeScrollBar    uint32 = 11
+	TypeList         uint32 = 12
+	TypeText         uint32 = 13
+	TypeProgressBar  uint32 = 14
+	TypeSpinner      uint32 = 15
+	TypeBadge        uint32 = 16
+	TypeDivider      uint32 = 17
+	TypeSpacer       uint32 = 18
+	TypeTooltip      uint32 = 19
+	TypeModal        uint32 = 20
+	TypeNotification uint32 = 21
+	TypeFocusScope   uint32 = 22
+	TypeRow          uint32 = 23
+	TypeColumn       uint32 = 24
+	TypeContainer    uint32 = 25
+)
+
+// Property IDs (WY_PROP_*).
+const (
+	PropVisible         uint32 = 0x0001
+	PropEnabled         uint32 = 0x0002
+	PropFocusable       uint32 = 0x0003
+	PropFocused         uint32 = 0x0004
+	PropDebugName       uint32 = 0x0005
+	PropStyleScope      uint32 = 0x0006
+	PropParent          uint32 = 0x0007
+	PropChildCount      uint32 = 0x0008
+	PropTypeID          uint32 = 0x0009
+	PropStableID        uint32 = 0x000A
+	PropTooltip         uint32 = 0x000B
+	PropCursor          uint32 = 0x000C
+	PropOpacity         uint32 = 0x000D
+	PropZIndex          uint32 = 0x000E
+	PropStyle           uint32 = 0x000F
+	PropLayoutRect      uint32 = 0x0010
+	PropBounds          uint32 = 0x0011
+	PropLifecycleState  uint32 = 0x0012
+	PropText            uint32 = 0x0101
+	PropTextStyle       uint32 = 0x0102
+	PropPlaceholder     uint32 = 0x0103
+	PropTextAlign       uint32 = 0x0104
+	PropTextWrap        uint32 = 0x0105
+	PropLineHeight      uint32 = 0x0106
+	PropLetterSpacing   uint32 = 0x0107
+	PropTextColor       uint32 = 0x0108
+	PropTextSize        uint32 = 0x0109
+	PropFont            uint32 = 0x010A
+	PropLabel           uint32 = 0x010B
+	PropTitle           uint32 = 0x010C
+	PropMessage         uint32 = 0x010D
+	PropDescription     uint32 = 0x010E
+	PropIcon            uint32 = 0x010F
+	PropValueText       uint32 = 0x0110
+	PropDisplayText     uint32 = 0x0111
+	PropMaxLength       uint32 = 0x0112
+	PropReadOnly        uint32 = 0x0113
+	PropSecure          uint32 = 0x0114
+	PropInputScope      uint32 = 0x0115
+	PropCaret           uint32 = 0x0116
+	PropSelectionStart  uint32 = 0x0117
+	PropSelectionEnd    uint32 = 0x0118
+	PropValue           uint32 = 0x0201
+	PropMin             uint32 = 0x0202
+	PropMax             uint32 = 0x0203
+	PropStep            uint32 = 0x0204
+	PropProgress        uint32 = 0x0205
+	PropCount           uint32 = 0x0206
+	PropMaxCount        uint32 = 0x0207
+	PropDurationMS      uint32 = 0x0208
+	PropDelayMS         uint32 = 0x0209
+	PropSize            uint32 = 0x020A
+	PropThickness       uint32 = 0x020B
+	PropVertical        uint32 = 0x020C
+	PropColor           uint32 = 0x020D
+	PropOffset          uint32 = 0x020E
+	PropMaxOffset       uint32 = 0x020F
+	PropViewportExtent  uint32 = 0x0210
+	PropContentExtent   uint32 = 0x0211
+	PropItemHeight      uint32 = 0x0212
+	PropSelectedIndex   uint32 = 0x0213
+	PropItemCount       uint32 = 0x0214
+	PropChecked         uint32 = 0x0301
+	PropSelected        uint32 = 0x0302
+	PropPressed         uint32 = 0x0303
+	PropHovered         uint32 = 0x0304
+	PropOpen            uint32 = 0x0305
+	PropExpanded        uint32 = 0x0306
+	PropIndeterminate   uint32 = 0x0307
+	PropGroupID         uint32 = 0x0308
+	PropRadioGroup      uint32 = 0x0309
+	PropLastAccepted    uint32 = 0x030A
+	PropActive          uint32 = 0x030B
+	PropFocusTrap       uint32 = 0x030C
+	PropReturnFocus     uint32 = 0x030D
+	PropDragging        uint32 = 0x0310
+	PropGap             uint32 = 0x0407
+	PropPadding         uint32 = 0x0408
+	PropMargin          uint32 = 0x0409
+	PropBackground      uint32 = 0x040A
+	PropBorderColor     uint32 = 0x040B
+	PropBorderWidth     uint32 = 0x040C
+	PropBorderRadius    uint32 = 0x040D
+	PropAlignItems      uint32 = 0x0410
+	PropJustifyContent  uint32 = 0x0411
+	PropAnchor          uint32 = 0x0601
+	PropModal           uint32 = 0x0605
+	PropCloseOnEscape   uint32 = 0x0606
+	PropCloseOnBackdrop uint32 = 0x0607
+	PropConfirmLabel    uint32 = 0x0608
+	PropCancelLabel     uint32 = 0x0609
+	PropQueueMax        uint32 = 0x060A
+	PropFocusScope      uint32 = 0x0901
+	PropFocusableCount  uint32 = 0x0902
+	PropFocusIndex      uint32 = 0x0903
+	PropA11yRole        uint32 = 0x0B01
+	PropA11yName        uint32 = 0x0B02
+	PropA11yDescription uint32 = 0x0B03
+	PropA11yFlags       uint32 = 0x0B04
+	PropA11yValueNow    uint32 = 0x0B05
+)
+
+// Action IDs (WY_ACTION_*).
+const (
+	ActionFocus           uint32 = 0x0001
+	ActionBlur            uint32 = 0x0002
+	ActionActivate        uint32 = 0x0003
+	ActionToggle          uint32 = 0x0004
+	ActionSetValue        uint32 = 0x0005
+	ActionIncrement       uint32 = 0x0006
+	ActionDecrement       uint32 = 0x0007
+	ActionOpen            uint32 = 0x0008
+	ActionClose           uint32 = 0x0009
+	ActionDismiss         uint32 = 0x000A
+	ActionSubmit          uint32 = 0x000B
+	ActionCancel          uint32 = 0x000C
+	ActionConfirm         uint32 = 0x000D
+	ActionSelect          uint32 = 0x000E
+	ActionScrollTo        uint32 = 0x0010
+	ActionScrollBy        uint32 = 0x0011
+	ActionEnsureVisible   uint32 = 0x0012
+	ActionSelectIndex     uint32 = 0x0013
+	ActionCopy            uint32 = 0x0014
+	ActionCut             uint32 = 0x0015
+	ActionPaste           uint32 = 0x0016
+	ActionUndo            uint32 = 0x0017
+	ActionRedo            uint32 = 0x0018
+	ActionClear           uint32 = 0x0019
+	ActionRefresh         uint32 = 0x001B
+	ActionShow            uint32 = 0x001C
+	ActionHide            uint32 = 0x001D
+	ActionTick            uint32 = 0x001E
+	ActionBeginEdit       uint32 = 0x001F
+	ActionEndEdit         uint32 = 0x0020
+	ActionCommitText      uint32 = 0x0021
+	ActionSetSelection    uint32 = 0x0022
+	ActionSetCaret        uint32 = 0x0023
+	ActionFocusFirst      uint32 = 0x0024
+	ActionFocusLast       uint32 = 0x0025
+	ActionFocusNext       uint32 = 0x0026
+	ActionFocusPrev       uint32 = 0x0027
+	ActionAddFocusable    uint32 = 0x0028
+	ActionRemoveFocusable uint32 = 0x0029
+	ActionClearFocusables uint32 = 0x002A
+	ActionActivateScope   uint32 = 0x002B
+	ActionDeactivateScope uint32 = 0x002C
+	ActionAppendItem      uint32 = 0x002D
+	ActionRemoveItem      uint32 = 0x002E
+	ActionClearItems      uint32 = 0x002F
+	ActionSetItemCount    uint32 = 0x0030
+	ActionSetItemText     uint32 = 0x0031
+	ActionSetTextProvider uint32 = 0x0032
+	ActionAdvance         uint32 = 0x0037
+)
+
+// Query IDs (WY_QUERY_*).
+const (
+	QueryInfo          uint32 = 0x0001
+	QueryLayout        uint32 = 0x0002
+	QueryBounds        uint32 = 0x0003
+	QueryA11y          uint32 = 0x0004
+	QueryComputedStyle uint32 = 0x0005
+	QueryStyle         uint32 = 0x0006
+	QueryChildren      uint32 = 0x0008
+	QueryParent        uint32 = 0x0009
+	QueryState         uint32 = 0x000A
+	QuerySlots         uint32 = 0x0010
+	QueryItemCount     uint32 = 0x0201
+	QueryItemAt        uint32 = 0x0202
+	QueryVisibleRange  uint32 = 0x0203
+	QueryItemText      uint32 = 0x0204
+	QueryItemRect      uint32 = 0x0205
+	QueryScrollMetrics uint32 = 0x0206
+)
+
+// Pointer event types used by wy_context_inject_pointer.
+const (
+	EventPointerDown  int32 = 0
+	EventPointerUp    int32 = 1
+	EventPointerMove  int32 = 2
+	EventPointerEnter int32 = 3
+	EventPointerLeave int32 = 4
+	EventWheel        int32 = 5
+	EventKeyDown      int32 = 6
+	EventKeyUp        int32 = 7
+	EventTextInput    int32 = 8
+	EventTextEditing  int32 = 9
+	EventFocusIn      int32 = 10
+	EventFocusOut     int32 = 11
+	EventScroll       int32 = 12
+)
+
+// Query result callback return codes.
+const (
+	QueryContinue int = 0
+	QueryStop     int = 1
+)
+
+// Str is wy_str: explicit-length borrowed UTF-8 bytes.
+type Str struct {
+	Len   uint32
+	Flags uint32
+	Data  *byte
+}
+
+// Color is wy_color.
+type Color struct {
+	R, G, B, A uint8
+}
+
+// Point is wy_point.
+type Point struct {
+	X, Y float32
+}
+
+// Rect is wy_rect.
+type Rect struct {
+	X, Y, W, H float32
+}
+
+// Insets is wy_insets.
+type Insets struct {
+	Top, Right, Bottom, Left float32
+}
+
+// Length is wy_length.
+type Length struct {
+	Kind  int32
+	Value float32
+}
+
+// Style is wy_style. Layout matches the public C header exactly.
+type Style struct {
+	StructSize     uint32
+	Display        int32
+	Position       int32
+	BoxSizing      int32
+	Width          Length
+	Height         Length
+	Left           Length
+	Top            Length
+	Right          Length
+	Bottom         Length
+	MinWidth       Length
+	MinHeight      Length
+	MaxWidth       Length
+	MaxHeight      Length
+	Margin         [4]float32
+	Padding        [4]float32
+	BorderWidth    [4]float32
+	Background     Color
+	BorderColor    Color
+	BorderRadius   [4]float32
+	Gap            float32
+	FlexGrow       float32
+	FlexShrink     float32
+	FlexBasis      Length
+	AlignItems     int32
+	AlignSelf      int32
+	JustifyContent int32
+	OverflowX      int32
+	OverflowY      int32
+	Opacity        float32
+	ZIndex         int32
+	Transform      [6]float32
+	Cursor         int32
+	BlendMode      int32
+	BlurRadius     float32
+	ShadowColor    Color
+	ShadowOffsetX  float32
+	ShadowOffsetY  float32
+	ShadowBlur     float32
+}
+
+// TextStyle is wy_text_style.
+type TextStyle struct {
+	StructSize    uint32
+	Font          uint64
+	Size          float32
+	LineHeight    float32
+	Color         Color
+	Align         int32
+	Wrap          int32
+	LetterSpacing float32
+}
+
+// Config is wy_config.
+type Config struct {
+	StructSize            uint32
+	Width                 int32
+	Height                int32
+	Renderer              int32
+	PresentMode           int32
+	AllowSoftwareFallback uint8
+	Headless              uint8
+	GPUDriver             *byte
+	ContentScale          float32
+	MaxFPS                uint32
+	RasterThreads         uint32
+	MaxFramesInFlight     uint8
+	FontDir               *byte
+	PlatformID            *byte
+	BackendID             *byte
+	OutputColorSpace      int32
+}
+
+// WindowDesc is wy_window_desc.
+type WindowDesc struct {
+	StructSize    uint32
+	Title         *byte
+	Width         int32
+	Height        int32
+	Resizable     uint8
+	HighDPI       uint8
+	Hidden        uint8
+	Fullscreen    uint8
+	PresentMode   int32
+	DisplayIndex  uint32
+	X             int32
+	Y             int32
+	Positioned    uint8
+	Centered      uint8
+	FitToWorkArea uint8
+	Maximized     uint8
+	CustomChrome  uint8
+	Parent        unsafe.Pointer
+	Modal         uint8
+}
+
+// WindowEvent is wy_window_event.
+type WindowEvent struct {
+	StructSize uint32
+	Type       int32
+	Width      int32
+	Height     int32
+	Scale      float32
+	Timestamp  float64
+}
+
+// CanvasDesc is wy_canvas_desc.
+type CanvasDesc struct {
+	StructSize uint32
+	Style      Style
+	Antialias  uint8
+}
+
+// Stroke is wy_stroke.
+type Stroke struct {
+	StructSize uint32
+	Width      float32
+	Color      Color
+	Cap        int32
+	Join       int32
+	MiterLimit float32
+	Dash       *float32
+	DashCount  uint32
+	DashOffset float32
+}
+
+// Value is wy_value.
+type Value struct {
+	StructSize uint32
+	Kind       uint32
+	Flags      uint32
+	Domain     uint32
+	I64        int64
+	U64        uint64
+	F64        float64
+	Str        Str
+	Color      Color
+	Rect       Rect
+	Insets     Insets
+	Ptr        unsafe.Pointer
+	Handle     uint64
+	Reserved   [2]uint64
+}
+
+// Prop is wy_prop.
+type Prop struct {
+	StructSize uint32
+	ID         uint32
+	Value      Value
+}
+
+// Slot is wy_slot.
+type Slot struct {
+	StructSize uint32
+	SlotID     uint32
+	Flags      uint32
+	Reserved0  uint32
+	Child      uint64
+	Name       Str
+	Reserved   [2]uint64
+}
+
+// ComponentDesc is wy_component_desc.
+type ComponentDesc struct {
+	StructSize uint32
+	TypeID     uint32
+	Flags      uint32
+	Reserved0  uint32
+	Parent     uint64
+	DebugName  Str
+	A11yName   Str
+	A11yRole   int32
+	A11yFlags  uint32
+	Props      *Prop
+	PropCount  uint32
+	Reserved1  uint32
+	Slots      *Slot
+	SlotCount  uint32
+	Reserved2  uint32
+	Style      *Style
+	TextStyle  *TextStyle
+	Reserved   [4]uint64
+}
+
+// ComponentInfo is wy_component_info.
+type ComponentInfo struct {
+	StructSize uint32
+	TypeID     uint32
+	NodeKind   uint32
+	Flags      uint32
+	State      uint32
+	Reserved0  uint32
+	Parent     uint64
+	Window     unsafe.Pointer
+	StableID   uint64
+	ChildCount uint32
+	Index      uint32
+	Reserved   [2]uint64
+}
+
+// ComponentEvent is wy_component_event.
+type ComponentEvent struct {
+	StructSize        uint32
+	EventID           uint32
+	EventClass        uint32
+	Phase             uint32
+	Flags             uint32
+	Reserved0         uint32
+	Target            uint64
+	CurrentTarget     uint64
+	TimestampUS       uint64
+	Modifiers         uint64
+	Payload           Value
+	Text              Str
+	Strings           *Str
+	StringCount       uint32
+	Index             int32
+	PointerX          float32
+	PointerY          float32
+	DeltaX            float32
+	DeltaY            float32
+	Pressure          float32
+	GestureScale      float32
+	PointerID         int32
+	PointerType       int32
+	Button            int32
+	Key               int32
+	Repeat            uint32
+	Gesture           int32
+	SelectionStart    int32
+	SelectionEnd      int32
+	CompositionStart  int32
+	CompositionEnd    int32
+	CandidateCount    int32
+	SelectedCandidate int32
+	Reserved          [2]uint64
+}
+
+// QueryItem is wy_query_item.
+type QueryItem struct {
+	StructSize uint32
+	QueryID    uint32
+	Index      uint32
+	Count      uint32
+	Flags      uint32
+	Reserved0  uint32
+	Key        Str
+	Value      Value
+	Text       Str
+	Data       unsafe.Pointer
+	DataSize   uint64
+	Reserved   [2]uint64
+}
+
+// Error is wy_error.
+type Error struct {
+	StructSize uint32
+	Status     int32
+	Domain     int32
+	Code       int32
+	Severity   int32
+	Message    Str
+	Operation  Str
+	Detail     uint64
+	Reserved   [2]uint64
+}
+
+// A11yInfo is wy_a11y_info.
+type A11yInfo struct {
+	StructSize  uint32
+	Role        int32
+	Flags       uint32
+	Name        *byte
+	Description *byte
+	ValueMin    float32
+	ValueMax    float32
+	ValueNow    float32
+	InputScope  int32
+}
+
+// ABIIdentity is wy_abi_identity.
+type ABIIdentity struct {
+	StructSize   uint32
+	ABIMajor     uint32
+	ABIMinor     uint32
+	ABIRevision  uint32
+	FeatureLevel uint32
+	Flags        uint32
+	BuildID      Str
+	LockHash     Str
+	Capabilities [4]uint64
+	Reserved     [4]uint64
+}
+
+// AppConfig is wy_app_config.
+type AppConfig struct {
+	StructSize uint32
+	Flags      uint32
+	Context    unsafe.Pointer
+	Reserved   [2]uint64
+}
+
+// ScaleInfo is wy_scale_info.
+type ScaleInfo struct {
+	StructSize      uint32
+	LayoutWidth     int32
+	LayoutHeight    int32
+	PhysicalWidth   int32
+	PhysicalHeight  int32
+	DeviceScale     float32
+	PageZoom        float32
+	PinchZoom       float32
+	RenderScale     float32
+	ContentOffsetX  float32
+	ContentOffsetY  float32
+	LayoutPasses    uint64
+	LayoutSkips     uint64
+	ScaleEpoch      uint64
+	TileCacheResets uint64
+}
+
+// Sizes of public C records, computed once from the Go definitions.
+var (
+	SizeofStyle          = uint32(unsafe.Sizeof(Style{}))
+	SizeofTextStyle      = uint32(unsafe.Sizeof(TextStyle{}))
+	SizeofConfig         = uint32(unsafe.Sizeof(Config{}))
+	SizeofWindowDesc     = uint32(unsafe.Sizeof(WindowDesc{}))
+	SizeofWindowEvent    = uint32(unsafe.Sizeof(WindowEvent{}))
+	SizeofCanvasDesc     = uint32(unsafe.Sizeof(CanvasDesc{}))
+	SizeofStroke         = uint32(unsafe.Sizeof(Stroke{}))
+	SizeofValue          = uint32(unsafe.Sizeof(Value{}))
+	SizeofProp           = uint32(unsafe.Sizeof(Prop{}))
+	SizeofComponentDesc  = uint32(unsafe.Sizeof(ComponentDesc{}))
+	SizeofComponentInfo  = uint32(unsafe.Sizeof(ComponentInfo{}))
+	SizeofComponentEvent = uint32(unsafe.Sizeof(ComponentEvent{}))
+	SizeofQueryItem      = uint32(unsafe.Sizeof(QueryItem{}))
+	SizeofError          = uint32(unsafe.Sizeof(Error{}))
+	SizeofA11yInfo       = uint32(unsafe.Sizeof(A11yInfo{}))
+	SizeofABIIdentity    = uint32(unsafe.Sizeof(ABIIdentity{}))
+	SizeofAppConfig      = uint32(unsafe.Sizeof(AppConfig{}))
+	SizeofScaleInfo      = uint32(unsafe.Sizeof(ScaleInfo{}))
+)
+
+// DefaultStyle mirrors wy_style_init in the public core.
+func DefaultStyle() Style {
+	return Style{
+		StructSize:     SizeofStyle,
+		Display:        DisplayBlock,
+		Position:       PositionRelative,
+		BoxSizing:      BoxBorderBox,
+		Width:          Length{Kind: LengthAuto},
+		Height:         Length{Kind: LengthAuto},
+		Left:           Length{Kind: LengthAuto},
+		Top:            Length{Kind: LengthAuto},
+		Right:          Length{Kind: LengthAuto},
+		Bottom:         Length{Kind: LengthAuto},
+		MinWidth:       Length{Kind: LengthAuto},
+		MinHeight:      Length{Kind: LengthAuto},
+		MaxWidth:       Length{Kind: LengthAuto},
+		MaxHeight:      Length{Kind: LengthAuto},
+		FlexBasis:      Length{Kind: LengthAuto},
+		FlexShrink:     1,
+		AlignItems:     AlignStretch,
+		AlignSelf:      AlignAuto,
+		JustifyContent: JustifyStart,
+		OverflowX:      OverflowVisible,
+		OverflowY:      OverflowVisible,
+		Opacity:        1,
+		Transform:      [6]float32{1, 0, 0, 1, 0, 0},
+		BlendMode:      BlendSrcOver,
+	}
+}
+
+// DefaultTextStyle mirrors wy_text_style_init in the public core.
+func DefaultTextStyle() TextStyle {
+	return TextStyle{
+		StructSize: SizeofTextStyle,
+		Size:       16,
+		Color:      Color{0, 0, 0, 255},
+		Align:      TextAlignLeft,
+		Wrap:       1,
+	}
+}
+
+// DefaultCanvasDesc mirrors wy_canvas_desc_init in the public core.
+func DefaultCanvasDesc() CanvasDesc {
+	return CanvasDesc{
+		StructSize: SizeofCanvasDesc,
+		Style:      DefaultStyle(),
+		Antialias:  1,
+	}
+}
+
+// DefaultConfig mirrors wy_config_init in the public core.
+func DefaultConfig() Config {
+	return Config{
+		StructSize:            SizeofConfig,
+		Width:                 800,
+		Height:                600,
+		Renderer:              RendererAuto,
+		PresentMode:           0,
+		AllowSoftwareFallback: 1,
+		MaxFramesInFlight:     2,
+		OutputColorSpace:      0,
+	}
+}
+
+// DefaultWindowDesc mirrors wy_window_desc_init in the public core.
+func DefaultWindowDesc() WindowDesc {
+	return WindowDesc{
+		StructSize:   SizeofWindowDesc,
+		Width:        800,
+		Height:       600,
+		Resizable:    1,
+		HighDPI:      1,
+		PresentMode:  0,
+		DisplayIndex: 0xffffffff,
+		Centered:     1,
+	}
+}
+
+// DefaultAppConfig mirrors wy_app_config_init.
+func DefaultAppConfig() AppConfig {
+	return AppConfig{StructSize: SizeofAppConfig}
+}
+
+// MakeI64 builds a wy_value carrying an int64.
+func MakeI64(v int64) Value {
+	return Value{StructSize: SizeofValue, Kind: ValueI64, I64: v}
+}
+
+// MakeF64 builds a wy_value carrying a float64.
+func MakeF64(v float64) Value {
+	return Value{StructSize: SizeofValue, Kind: ValueF64, F64: v}
+}
+
+// MakeBool builds a wy_value carrying a boolean.
+func MakeBool(v bool) Value {
+	u := uint64(0)
+	if v {
+		u = 1
+	}
+	return Value{StructSize: SizeofValue, Kind: ValueBool, U64: u}
+}
+
+// MakeHandle builds a wy_value carrying a handle.
+func MakeHandle(v uint64) Value {
+	return Value{StructSize: SizeofValue, Kind: ValueHandle, Handle: v}
+}
+
+// MakeStr builds a wy_value carrying borrowed UTF-8 bytes.
+func MakeStr(data *byte, n uint32) Value {
+	return Value{
+		StructSize: SizeofValue,
+		Kind:       ValueStr,
+		Str:        Str{Len: n, Flags: StrBorrowed, Data: data},
+	}
+}
+
+// MakeColor builds a wy_value carrying a color.
+func MakeColor(c Color) Value {
+	return Value{StructSize: SizeofValue, Kind: ValueColor, Color: c}
+}
