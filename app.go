@@ -39,6 +39,8 @@ type AppOptions struct {
 }
 
 // WindowOptions configures a framework window or a headless scene window.
+// Boolean fields are literal: set Show true for a visible native window and
+// HighDPI true to render at the display device scale.
 type WindowOptions struct {
 	Title         string
 	Width, Height int
@@ -52,9 +54,13 @@ type WindowOptions struct {
 type RunOptions struct {
 	MaxFrames  int
 	MaxSeconds float64
-	Present    bool
-	OnFrame    func(dt float64)
-	OnEvent    func(WindowEvent)
+	// Present calls wy_window_present after each nonzero visible commit. Set it
+	// to true for interactive visible windows; headless runs ignore it. (The
+	// zero value is false, so a visible loop that omits this never swaps out its
+	// initial frame.)
+	Present bool
+	OnFrame func(dt float64)
+	OnEvent func(WindowEvent)
 }
 
 // WindowEventType mirrors wy_window_event_type.
