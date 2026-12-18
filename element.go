@@ -167,6 +167,16 @@ func (e *Element) Handle() uint64 {
 	return e.handle
 }
 
+// App returns the App that owns this element's scene, or nil when the wrapper
+// is uninitialized. It lets component kits resolve per-App state such as loaded
+// font handles without package-global fallbacks.
+func (e *Element) App() *App {
+	if e == nil {
+		return nil
+	}
+	return e.app
+}
+
 // TypeID returns the WY_TYPE_* id recorded for this element.
 func (e *Element) TypeID() uint32 {
 	if e == nil {

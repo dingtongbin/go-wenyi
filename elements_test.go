@@ -875,3 +875,20 @@ func TestOverlayControls(t *testing.T) {
 		t.Fatalf("notification SetOpen false err=%v open=%v", err, notification.Open())
 	}
 }
+
+func TestElementAppAccessor(t *testing.T) {
+	app := newHeadlessTestApp(t)
+	window := newHeadlessTestWindow(t, app)
+	root := window.Root()
+	if root == nil || root.App() != app {
+		t.Fatalf("root App() = %v, want %p", root.App(), app)
+	}
+	child := NewContainer(root, NewStyle().Width(40).Height(20))
+	if child.Err() != nil || child.App() != app {
+		t.Fatalf("child App() = %v (err %v), want %p", child.App(), child.Err(), app)
+	}
+	var nilElement *Element
+	if nilElement.App() != nil {
+		t.Fatal("nil Element App() should be nil")
+	}
+}
