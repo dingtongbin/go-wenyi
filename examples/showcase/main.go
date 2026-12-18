@@ -255,13 +255,12 @@ func buildShowcase(app *wenyi.App, window *wenyi.Window) (*showcaseState, error)
 	state.area = must(wenyi.NewScrollArea(scrollRow, 100, true, wenyi.NewStyle().Width(424).Height(100).
 		Background(white).Border(1, line).Radius(4).Overflow(wenyi.OverflowHidden)))
 	_ = state.area.SetDebugName("showcase.scrollarea")
-	scrollContent := must(wenyi.NewColumn(state.area, wenyi.NewStyle().WidthPercent(100).Gap(2).Padding(4)))
+	scrollContent := must(wenyi.NewColumn(state.area, wenyi.NewStyle().WidthPercent(100).FlexShrink(0).Gap(2).Padding(4)))
 	for i := 1; i <= 10; i++ {
 		must(wenyi.NewText(scrollContent, fmt.Sprintf("Scroll row %d — wheel or ScrollBy/ScrollTo", i),
 			wenyi.NewStyle().WidthPercent(100).Height(22).FlexShrink(0), labelStyle))
 	}
-	scrollBar := must(wenyi.NewScrollBar(scrollRow, true, 0.2, 0, 1, 12,
-		wenyi.NewStyle().Width(12).Height(100).Background(wenyi.RGB(235, 235, 235)).Radius(6)))
+	scrollBar := must(wenyi.NewScrollBar(scrollRow, true, 0.2, 0, 1, 0, wenyi.NewStyle()))
 	_ = scrollBar.SetDebugName("showcase.scrollbar")
 	scrollControls := must(wenyi.NewRow(right, wenyi.NewStyle().WidthPercent(100).Height(30).Gap(8).AlignItems(wenyi.AlignCenter)))
 	scrollDown := must(wenyi.NewButton(scrollControls, "Scroll +40", wenyi.NewStyle().Width(100).Height(30).PaddingHV(4, 10).
