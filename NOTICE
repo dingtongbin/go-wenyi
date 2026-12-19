@@ -1,0 +1,8 @@
+go-wenyi
+Copyright 2026 dingtongbin
+
+This product includes third-party software:
+
+- github.com/ebitengine/purego v0.11.3, licensed under the Apache License 2.0.
+
+Third-party license texts are available in the corresponding module sources.

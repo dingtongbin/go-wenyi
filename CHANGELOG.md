@@ -1,0 +1,28 @@
+# Changelog
+
+All notable user-visible changes are documented here.
+
+## [0.1.0] - 2026-12-19
+
+Initial release line of the Go binding.
+
+### Go binding
+
+- Pure-Go `github.com/dingtongbin/go-wenyi` host over the public wenyi C ABI
+  tiers (`wenyi.h`, `wenyi_components.h`, `wenyi_app.h`,
+  `wenyi_diagnostics.h`) using `purego` v0.11.3 with `CGO_ENABLED=0` desktop
+  builds.
+- Typed value/style builders, `App`/`Window` lifecycle, 25 base component
+  constructors and convenience methods, Canvas recording, event subscriptions,
+  tree dumps and BMP captures.
+- Coarse application-runtime facade: AppStore slices/transactions/selectors/
+  bindings, runtime component definitions/instances/effects/slots/reconcile,
+  pages/router/loaders/view state, window registry, typed messages/request-reply
+  and owner-thread tasks/timers.
+- Optional `config` service (validated layered configuration over native
+  AppStore) and `i18n` service (locale resolution, catalogs, plurals and
+  formatting over native AppStore).
+- Native library loading/resolution for Windows amd64 and partial Android
+  Go-side harness support; exact Go/C layout tests and no-cgo checks.
+- `examples/showcase` desktop capability probe with paced visible frame loop,
+  scrollable sections and deterministic headless captures.

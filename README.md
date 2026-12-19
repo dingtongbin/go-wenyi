@@ -1,0 +1,1093 @@
+# go-wenyi
+
+Pure-Go binding and component composition host over the public
+[wenyi](https://github.com/dingtongbin/wenyi) C ABI, loaded dynamically with
+[`purego`](https://github.com/ebitengine/purego) (`v0.11.3`). Desktop builds use
+no cgo and no C toolchain; Android builds require `CGO_ENABLED=1` with the
+Android NDK clang because purego v0.11.3 implements Android `dlopen` through
+cgo (see [Android](#android-partial-emulator-evidence-only)). No private
+headers and no second UI runtime.
+
+- Module: `github.com/dingtongbin/go-wenyi`
+- Public package: `wenyi` (repository root)
+- Framework service packages: `config` (`config/`) and `i18n` (`i18n/`) - optional
+  Go-side application configuration/localization services over the public
+  runtime Store, outside the wenyi core C ABI
+- Native dependency: `libwenyi.dll` (+ `SDL3.dll`, `libfreetype-6.dll`,
+  `libharfbuzz-0.dll`) built from wenyi commit `a9a1791+`, unified public ABI
+  `0.1.0`. Android uses `libwenyi.so` + `libSDL3.so` from the wenyi
+  `android-x86_64` / `android` CMake presets.
+
+## What this is
+
+`go-wenyi` is a thin host over the public wenyi application C ABI
+(`include/wenyi/wenyi.h`, `wenyi_components.h`, `wenyi_app.h` and the public
+diagnostics tier `wenyi_diagnostics.h`):
+
+- Every component, style, layout pass, event, Canvas command, frame commit,
+  capture, tree dump and application-runtime operation (state store,
+  transactions, selectors, bindings, components, pages, router, windows,
+  messages, tasks) is executed by the native wenyi library.
+- The Go layer owns only convenience composition: value-style builders, typed
+  wrappers, per-App component kits, callback closure lifetime and library
+  loading. It holds handles and copied values, never a second state graph,
+  router, page stack, window bus or scheduler.
+- `config` and `i18n` are optional Go-side framework services over the public
+  runtime Store/transaction/native-binding/coarse-callback APIs. They add no
+  native ABI symbols, own no package-global state, and keep live configuration
+  and active locale values in native application-scoped AppStore slices. Per
+  `D:\code\wenyi\docs\APP_FRAMEWORK.md` §5, translation catalogs, app
+  formatting and application/product configuration are outside the wenyi core
+  C ABI; these packages are Go ecosystem services, not wenyi core features.
+- The Go API is coarse-grained and composition-oriented: use transactions and
+  batch calls (`Store.Transaction`, `SetProps`, `ReconcileChildren`,
+  `Router.Restore`, `Task`/message `Pump`), native property bindings, and
+  coarse lifecycle/effect/message/loader callbacks. There is no per-frame Go
+  state synchronization and no per-property Go callback.
+- There is **no theme** and **no package-global component registry**. Kits are
+  installed per App (`App.Use`, `App.RegisterComponent`) and component names
+  are qualified (`<namespace>.<component>`).
+- All comments/sources are English; all Go files carry
+  `SPDX-License-Identifier: Apache-2.0`.
+
+## Public ABI boundary
+
+Only these public headers define the boundary used by the binding:
+
+| Header | Used for |
+| --- | --- |
+| `wenyi/wenyi.h` | context, window, style, layout, Canvas, fonts, buffers |
+| `wenyi/wenyi_components.h` | generic component runtime, values, props, actions, queries, subscriptions, `wy_value_release` |
+| `wenyi/wenyi_app.h` | full 123-function application runtime tier: Store/transactions/selectors/bindings, application components, pages/router/loaders/view state, window registry, message bus/request-reply, tasks/timers |
+| `wenyi/wenyi_diagnostics.h` | tree dump, BMP capture, deterministic input injection (tests/demo) |
+
+`internal/cabi` declares the matching Go structs and purego function tables for
+all 123 `wenyi_app.h` exports plus the diagnostics/core symbols used above.
+Callback registration uses one process-wide `purego.NewCallback` thunk per C
+callback signature and an integer-id closure registry, so native callback slots
+are bounded by the ABI signature count rather than subscriptions/instances.
+Windows struct-by-value callback parameters (for example `wy_str` in component
+and page error callbacks) are received as pointers to the caller temporary,
+matching the Windows x64 aggregate ABI; every Go callback thunk returns a
+`uintptr` status/result because the Go runtime's Windows callback bridge requires
+one pointer-sized result.
+No private wenyi header, C++ implementation detail, or alternate scene/layout/
+input/state runtime is copied or imported. The C++ client headers under
+`D:\code\wenyi\clients\cpp\include\wenyi` were used only as call-sequence
+reference.
+
+### Verified C layout
+
+`layout_test.go` checks the Go struct sizes and offsets against values measured
+from the public C headers with the MSYS2 UCRT64 C++ compiler:
+
+| Record | Size | Notes |
+| --- | ---: | --- |
+| `wy_color` / `wy_point` / `wy_rect` / `wy_insets` | 4 / 8 / 16 / 16 | fixed value types |
+| `wy_length` | 8 | `kind` + `value` |
+| `wy_style` | 268 | matches `Style` |
+| `wy_text_style` | 40 | `font` at offset 8 |
+| `wy_config` | 80 | |
+| `wy_window_desc` | 72 | |
+| `wy_window_event` | 32 | |
+| `wy_canvas_desc` / `wy_stroke` | 276 / 40 | |
+| `wy_str` / `wy_value` / `wy_prop` | 16 / 128 / 136 | |
+| `wy_component_desc` / `wy_component_info` | 144 / 72 | |
+| `wy_component_event` | 304 | |
+| `wy_query_item` | 216 | |
+| `wy_error` / `wy_abi_identity` | 80 / 120 | |
+| `wy_a11y_info` / `wy_app_config` / `wy_scale_info` | 48 / 32 / 80 | |
+| `wy_system_theme` / `wy_info` / `wy_window_metrics` | 28 / 104 / 36 | public platform/capability and window metric records |
+
+Every descriptor created by the binding sets `struct_size` to the exact record
+size. String C arguments are NUL-terminated (or explicit-length) and kept alive
+across the purego call with `runtime.KeepAlive`. Returned borrowed strings and
+buffers are copied before returning to Go.
+
+## Architecture
+
+```text
+.
+├── doc.go, errors.go, loader.go       library resolution, purego binding load, status/error
+├── loader_android.go, loader_notandroid.go  /proc/self/maps Android native library dir discovery
+├── platform.go                        PlatformInfo, WindowMetrics, SetIMEArea, SetFullscreen, cap bits
+├── values.go                          Color, Style/TextStyle builders, enums, Rect
+├── app.go                             App, Window, owner-thread Run loop, fonts, loading
+├── runtime.go                         App.Runtime, feature/info/error/context/pump, scene bridges
+├── runtime_values.go                  public Value/ValueKind, AppValue, ABI encode/decode/own
+├── runtime_callbacks.go               purego runtime thunks + closure registry
+├── runtime_store.go                   Store slices, transactions, selectors, subscriptions, bindings
+├── runtime_components.go              definitions, instances, props/state/slots/context/effects/keyed children
+├── runtime_router.go                  routes, router stacks (app/window), pages, loaders, view state
+├── runtime_window_registry.go         runtime window registry and lifecycle metadata
+├── runtime_messages.go                typed message bus, request/reply, cancellation
+├── runtime_tasks.go                   owner-thread tasks, delayed timers, injectable clock
+├── runtime_props.go                   public WY_PROP_* property constants
+├── element.go                         Element, 25 base constructors + convenience methods
+├── events.go                          Event, Subscription, typed event helpers
+├── callbacks.go                       core component/window callback thunks + registries
+├── canvas.go                          Canvas node + CanvasDraw retained display-list API
+├── registry.go                        per-App Kit / ComponentDef registry
+├── config/                            Go-side config service (schema/layers/reload/watch/bind over native Store)
+├── i18n/                              Go-side i18n service (locales/catalogs/plural/format over native Store)
+├── internal/cabi/                     public C structs/constants, purego API tables (app_api/app_types), loader
+├── examples/showcase/                 capability showcase (app bar + scrollable sections, headless + visible + tests)
+├── examples/androidprobe/             pure-Go Android headless binding probe (no cgo source)
+├── examples/androidapp/               separate Go module + AGP shell: c-shared JNI host harness
+├── scripts/stage.ps1, stage.sh        stage libwenyi + sibling DLLs into ignored bin/
+├── scripts/build-android.ps1          cross-build Android probe + Go c-shared library with NDK clang
+├── *_test.go                          loader/layout/app/element/events/canvas/registry/runtime tests
+└── artifacts/                         ignored headless captures, tree dumps and Android emulator evidence
+```
+
+The runtime window registry source file was renamed from `runtime_windows.go`
+to `runtime_window_registry.go`; the old name was excluded by Go's `_windows`
+GOOS filename rule on non-Windows targets (including Android).
+
+### Threading and lifetime
+
+- The wenyi context is **owner-thread confined**. `NewApp` calls
+  `runtime.LockOSThread()` before creating the context; `App.Close` destroys the
+  context and calls `runtime.UnlockOSThread()`.
+- Use an `App`, its windows, elements, canvases and subscriptions from the
+  goroutine that created the App. Callbacks run synchronously on that owner
+  thread during pump/commit/action calls.
+- `Element` wrappers are non-owning views. Closing a `Window` or `App` marks the
+  associated scene dead; wrapper methods then return `WY_ERR_INVALID_HANDLE`
+  style errors instead of touching destroyed native memory.
+- Subscriptions allocate a small integer callback id and dispatch through one
+  process-wide `purego.NewCallback` thunk per callback signature. This avoids
+  the fixed Windows callback-slot limit and keeps Go closures alive until
+  `Subscription.Close`, `Window.Close` or `App.Close`.
+
+### Library resolution
+
+`ResolveLibraryPath` applies this order (first existing regular file wins):
+
+1. `AppOptions.LibraryPath` (or `Load(path)`), exclusive when set.
+2. `WENYI_LIBRARY`, exclusive when set.
+3. `WENYI_ROOT/build/shared[/(Release|Debug)]`, `WENYI_ROOT`;
+   on Android, directories of mapped `.so` files from `/proc/self/maps` (the
+   APK native library directory);
+   `./bin`, `./lib`; `<exe-dir>/bin`, `<exe-dir>/lib`, `<exe-dir>`; `./`.
+4. Development fallback `../wenyi/build/shared` and
+   `../../wenyi/build/shared` relative to the working directory and executable
+   directory.
+
+On Windows the loader calls `LoadLibraryExW` with
+`LOAD_WITH_ALTERED_SEARCH_PATH` and prepends the library directory to `PATH`, so
+sibling dependencies (`SDL3.dll`, `libfreetype-6.dll`, `libharfbuzz-0.dll`)
+resolve from the same directory. On Android and Unix, purego calls `dlopen`
+with `RTLD_NOW`; sibling `libSDL3.so` must be resolvable by the platform linker
+namespace (APK `jniLibs` directory, or `LD_LIBRARY_PATH` for adb-shell binaries).
+The first successful load is process-wide; `LoadedLibraryPath()` reports it.
+Resolution and load failures are structured `*wenyi.Error` values:
+`ResolveLibraryPath` / `WY_ERR_NOT_FOUND` for missing files (message lists tried
+paths), `LoadLibrary` / `WY_ERR_PLATFORM` for `dlopen` failure with
+`GOOS/GOARCH` context, and `BindPublicABI` / `WY_ERR_UNSUPPORTED` for symbol
+binding failure.
+
+### Staging the native library
+
+No DLL is committed to git (`bin/` and `*.dll` are ignored). Choose one:
+
+```powershell
+# Option A: stage into ignored bin/ (resolved automatically by tests and demos)
+powershell -ExecutionPolicy Bypass -File scripts\stage.ps1
+# or with an explicit source directory
+powershell -ExecutionPolicy Bypass -File scripts\stage.ps1 -Source D:\code\wenyi\build\shared
+
+# Option B: point at the shared build directly (sibling DLLs resolve automatically)
+$env:WENYI_LIBRARY = "D:\code\wenyi\build\shared\libwenyi.dll"
+
+# Option C: use a wenyi checkout root
+$env:WENYI_ROOT = "D:\code\wenyi"
+```
+
+## Android (partial; emulator + real-device evidence)
+
+Android is a **partial** platform row in wenyi core (not a support pass). The
+Go-side layer below has been verified on the local Android 15 x86_64 emulator
+(`wenyi_api35`) and, on 2026-12-19, on a real vivo V2301A (Android 16/SDK 36,
+arm64-v8a, 1260x2800, density 560 / 3.50 scale, 104px top cutout) over adb.
+Real-device evidence covers the arm64 headless Go probe, the Go APK harness
+(including GPU/Vulkan, soft keyboard/ASCII input, rotation and Home/resume
+repaint) and the wenyi core probe. `go-wenyi-vant` and `examples/showcase`
+were not built or run on Android; release gaps are listed below.
+
+### purego / cgo finding
+
+`purego v0.11.3` does not support Android with `CGO_ENABLED=0`:
+
+- `purego/dlfcn.go` and the no-cgo Linux stubs are gated off by `!android`;
+  `purego/dlfcn_android.go` forwards `Dlopen`/`Dlsym`/`Dlclose` to
+  `internal/cgo`, whose implementation is cgo-only (`import "C"`).
+- Measured cross-build (Go 1.25.9, `CGO_ENABLED=0 GOOS=android GOARCH=arm64
+  go build ./...`) fails in the dependency with:
+  `purego@v0.11.3/dlfcn_android.go:21:13: undefined: cgo.Dlopen` (also
+  `Dlsym`, `Dlclose`).
+- With `CGO_ENABLED=1` and NDK clang `28.2.13676358` as `CC`, the binding
+  builds for `android/amd64` and `android/arm64` and both callbacks and
+  `RegisterFunc` work. Desktop builds remain `CGO_ENABLED=0` purego; the
+  binding module still contains no `import "C"`.
+
+Use NDK 35-target clang wrappers (`x86_64-linux-android35-clang.cmd`,
+`aarch64-linux-android35-clang.cmd`) from
+`$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/windows-x86_64/bin`.
+`GOARCH` is Go's `amd64` for x86_64 (ABI `x86_64`) and `arm64` (ABI
+`arm64-v8a`).
+
+### Loading and platform hooks
+
+- Android resolves `libwenyi.so` via `AppOptions.LibraryPath`/`Load(path)`
+  (exclusive), `WENYI_LIBRARY` (exclusive), `WENYI_ROOT`, then directories of
+  mapped `.so` files parsed from `/proc/self/maps` (the APK native library
+  directory, e.g. `/data/app/.../lib/x86_64`), then the regular candidates.
+  The Go probe on adb shell ran with
+  `LD_LIBRARY_PATH=/data/local/tmp/wenyi-go` and
+  `WENYI_LIBRARY=/data/local/tmp/wenyi-go/libwenyi.so`. The APK harness ran
+  without `WENYI_LIBRARY`/`LibraryPath` and resolved `libwenyi.so` from the APK
+  native library directory discovered through `/proc/self/maps`.
+- `App.PlatformInfo()` wraps `wy_context_get_info` (`wy_info`): selected
+  `PlatformID` (`"android"` for the Android SDL3 profile, `"sdl3"` alias,
+  `"headless"` for headless contexts), `BackendID`, renderer, driver/adapter,
+  pixel size/scale, and input/service/font capability masks. `AppOptions`
+  already exposes `PlatformID`/`BackendID`; an explicit missing adapter returns
+  `WY_ERR_UNSUPPORTED`.
+- `Window.Metrics()` wraps `wy_window_get_metrics`: logical/pixel client size,
+  combined and display scale, focused/visible/minimized/fullscreen/maximized.
+- `WindowOptions.Fullscreen` and `Window.SetFullscreen(bool)` wrap the public
+  window fullscreen field/`wy_window_set_fullscreen` call.
+- `Window.SetIMEArea(rect, caretX)` wraps `wy_context_set_ime_area` for custom
+  input placement; framework text inputs also trigger core IME placement
+  automatically on focus.
+- `Window.Run` pumps plus dispatches input through `wy_window_pump_events`;
+  `RunOptions.OnEvent` receives `WindowEvent` lifecycle records:
+  Android rotation is `WindowEventResized` (observed `1080x2400 -> 2400x1080`
+  and back on emulator; `1260x2800 -> 2800x1260` and back on the real device),
+  background/resume are minimized/restored plus focus lost/gained, and back is
+  normalized to `WY_KEY_ESCAPE` (`27`) key-down delivered to the focused
+  element subscription. Real-device Home/resume repaints after wenyi core
+  requests a frame on restored/exposed events and retries SDL's transient
+  Android surface-loss swapchain acquire. `Event` also decodes touch/pen
+  pointer `PointerID`/`PointerType`/`Pressure`, gesture
+  `Gesture`/`GestureScale`, IME composition offsets and candidate metadata
+  (`Candidates` strings) on the existing component callbacks. No
+  per-frame/per-property sync was added; the new platform queries are explicit
+  coarse calls.
+- Public C ABI gaps (not bypassed in Go): there is no safe-area/cutout inset,
+  status bar/system bar visibility or color, or orientation-lock field in
+  `wy_window_metrics`, `wy_info`, `wy_scale_info` or `wy_window_desc`
+  (`wy_insets` is a generic value variant, not a window safe-area query), and
+  no Android `AccessibilityNodeInfo` bridge (`a11y_available()` reports false;
+  core returns `WY_ERR_UNSUPPORTED`). A future core app ABI addition would be
+  needed to expose those without platform code moving into Go.
+
+### Build, probe and harness
+
+```powershell
+# Cross-build probe + c-shared harness for x86_64 and arm64-v8a
+powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -Arch all -StageJniLibs
+# Single ABI
+powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -Arch amd64 -StageJniLibs
+```
+
+Outputs: `artifacts/android/x86_64/{wenyi-androidprobe,libwengigo.so,libwengigo.h}`
+and `artifacts/android/arm64-v8a/{wenyi-androidprobe,libwengigo.so,libwengigo.h}`
+(the header is generated by cgo for `-buildmode=c-shared`). With
+`-StageJniLibs`, the script copies `libwengigo.so`, wenyi core
+`build/android-x86_64/libwenyi.so` + `_deps/sdl3/libSDL3.so` (or
+`build/android/...` for arm64) into
+`examples/androidapp/android/app/src/main/jniLibs/<abi>/`.
+
+Headless probe on emulator (emulator only):
+
+```powershell
+$adb = 'D:\tools\android-sdk\platform-tools\adb.exe'
+& $adb shell 'mkdir -p /data/local/tmp/wenyi-go'
+& $adb push artifacts/android/x86_64/wenyi-androidprobe /data/local/tmp/wenyi-go/
+& $adb push D:\code\wenyi\build\android-x86_64\libwenyi.so /data/local/tmp/wenyi-go/
+& $adb push D:\code\wenyi\build\android-x86_64\_deps\sdl3\libSDL3.so /data/local/tmp/wenyi-go/
+& $adb shell 'chmod 755 /data/local/tmp/wenyi-go/wenyi-androidprobe && cd /data/local/tmp/wenyi-go && LD_LIBRARY_PATH=/data/local/tmp/wenyi-go WENYI_LIBRARY=/data/local/tmp/wenyi-go/libwenyi.so ./wenyi-androidprobe --capture probe.bmp --tree probe.json'
+```
+
+Measured (emulator `wenyi_api35`, Android 15 x86_64, 2026-12-19):
+library `/data/local/tmp/wenyi-go/libwenyi.so`, version `0.1.0`, ABI `0.1.0`,
+feature `1`, platform `headless`, backend `software`, renderer `2`, pixel
+`640x480`, tree `2173` bytes, capture `1228854` bytes, 3 frames. Cross-built
+artifacts: x86_64 probe `3542064` bytes, `libwengigo.so` `3479592` bytes;
+arm64-v8a probe `3442600` bytes, `libwengigo.so` `3384384` bytes.
+
+Real arm64 device (`vivo V2301A`, Android 16, `10AD8R04UC00230`): pushed
+`artifacts/android/arm64-v8a/wenyi-androidprobe` plus the current
+`build/android/libwenyi.so` and `libSDL3.so` to `/data/local/tmp/wenyi-go` and
+ran the same command; output: `library=/data/local/tmp/wenyi-go/libwenyi.so
+version=0.1.0 abi=0.1.0 feature=1`, `platform=headless backend=software
+renderer=2 driver=software adapter=cpu pixel=640x480 scale=1.00 input=0x0
+services=0x0 fonts=0x1 software_fallback=false`, `tree_bytes=2173`,
+`capture=probe.bmp bytes=1228854`, `frames=3 layout_passes=1 ok`. Local
+evidence: `build/android_evidence/real_device/go_androidprobe_arm64.{txt,bmp}`
+and `go_androidprobe_arm64_tree.json`.
+
+Full window/input/lifecycle harness (separate Go module
+`examples/androidapp`, c-shared `libwengigo.so` + AGP shell extending SDL's
+`SDLActivity`): see [`examples/androidapp/README.md`](examples/androidapp/README.md).
+Measured emulator-only logcat (`adb logcat -s wenyi-go`) with the x86_64 APK:
+
+```text
+platform=android backend=software renderer=2 driver=software adapter=cpu pixel=800x600 scale=1.00 input=0x3f services=0x3d fonts=0x1 software_fallback=true
+metrics logical=411x914 pixel=1080x2400 scale=2.62 display_scale=2.62 focused=true visible=true fullscreen=false minimized=false
+window_event type=6/8/9 ... (focus gained, resized, DPI changed)
+pointer event=0x23/0x20/0x21 id=2 type=touch ... pressure=1.00/0.00
+key_down key=104/101/108/111 ...; text event=0x32 text="h"...; key_down key=27 (back/Escape)
+window_event type=8 width=2400 height=1080 ... (rotation) and back to 1080x2400
+HOME/resume: window_event types 7/6 (focus) and 3/4 (minimized/restored)
+```
+
+The screenshot showed the focused `Input` with typed text (`hello`) and the
+Android soft keyboard. `RendererGPU` requested the GPU backend with the default
+software fallback; the emulator run selected `backend=software`
+`software_fallback=true` (emulator started with
+`-gpu swiftshader_indirect -feature -Vulkan`). Core GPU/Vulkan emulator
+evidence is separate in the wenyi repository.
+
+Real arm64 device (`vivo V2301A`, Android 16/SDK 36, 1260x2800, density 560):
+the arm64-only APK (`4,465,609` bytes) rendered through
+`libwenyi.so` loaded from the APK native library directory, showed the
+on-device soft keyboard, accepted `adb shell input text hello` / `abc`, and
+after HOME/resume kept the text/keyboard active and repainted; rotation
+rendered in landscape. This exercised the wenyi core fixes for SDL3 Android
+surface-loss swapchain retry (`src/render/gpu/gpu_renderer.cpp`) and
+restored/exposed repaint requests (`src/core/window.cpp`). Local screenshots
+are under `D:\code\wenyi\build\android_evidence\real_device\`
+(`go_fresh_abc.png`, `go_resume_abc_def.png`, `go_fixed_rotation2.png`).
+
+Final debug APK with both `arm64-v8a` and `x86_64` jniLibs (`libSDL3.so`,
+`libwengigo.so`, `libwenyi.so` each): `8,607,216` bytes, built by AGP 9.0.1 /
+Gradle 9.1.0; installed and launched on the x86_64 emulator. Local evidence
+under ignored `artifacts/android/evidence/`: `androidprobe_headless.{bmp,txt}`,
+`androidprobe_headless_tree.json`, `androidapp_final.logcat.txt`,
+`androidapp_session.logcat.txt`, `androidapp_window.png` (keyboard/text `hello`)
+and `androidapp_window_final.png`.
+
+Limitations: cgo required for the Android Go build; Android debug APK only
+(no release signing/AAB); full QWERTY/CJK IME composition and candidate
+selection are not asserted beyond observed soft keyboard/ASCII input;
+AccessibilityNodeInfo bridge not wired; safe-area/status-bar/cutout ABI
+missing (content starts under the 104px status bar/cutout); bundled Android
+font/CJK/emoji corpus unverified; no Android performance budgets or
+device-loss/soak evidence.
+
+## Quick start
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/dingtongbin/go-wenyi"
+)
+
+func main() {
+    app, err := wenyi.NewApp(wenyi.AppOptions{
+        Width: 800, Height: 600, Headless: true, Renderer: wenyi.RendererSoftware,
+    })
+    if err != nil {
+        panic(err)
+    }
+    defer app.Close()
+
+    win, err := app.NewWindow(wenyi.WindowOptions{Title: "hello", Show: false})
+    if err != nil {
+        panic(err)
+    }
+    defer win.Close()
+
+    clicks := 0
+    label := wenyi.NewText(win.Root(), "Clicks: 0",
+        wenyi.NewStyle().Width(120).Height(24),
+        wenyi.NewTextStyle().Size(14).Color(wenyi.RGB(20, 20, 20)))
+    button := wenyi.NewButton(win.Root(), "Increment",
+        wenyi.NewStyle().Width(110).Height(34).PaddingHV(6, 12).
+            Background(wenyi.RGB(239, 239, 239)).Border(1, wenyi.RGB(118, 118, 118)).Radius(4),
+        wenyi.NewTextStyle().Size(13).Color(wenyi.RGB(20, 20, 20)))
+    _, _ = button.OnActivate(func(wenyi.Event) {
+        clicks++
+        _ = label.SetText(fmt.Sprintf("Clicks: %d", clicks))
+    })
+    _ = button.Activate()
+
+    _ = win.Commit(true)
+    _ = win.CaptureBMP("artifacts/hello.bmp")
+    tree, _ := win.DumpTree()
+    fmt.Println(len(tree), "bytes of tree JSON")
+}
+```
+
+## API surface
+
+### Values and builders
+
+`Color` (`RGB`, `RGBA`, `HexColor`, `WithAlpha`, `String`), `Font`, `Rect`,
+`Style` (`NewStyle`), `TextStyle` (`NewTextStyle`).
+
+`Style` is an opaque value matching `wy_style`; the zero `Style{}` and
+`TextStyle{}` are valid and normalize to native defaults. All contract builders
+are implemented: `Display`, `Position`, `Absolute`, `Relative`, `Width`,
+`Height`, `WidthPercent`, `HeightPercent`, `MinWidth`, `MaxWidth`, `MinHeight`,
+`MaxHeight`, `Left`, `Top`, `Right`, `Bottom`, `Margin`, `MarginHV`,
+`MarginTRBL`, `Padding`, `PaddingHV`, `PaddingTRBL`, `Gap`, `Background`,
+`Border`, `BorderWidth`, `BorderWidthTRBL`, `BorderColor`, `Radius`,
+`RadiusCorners`, `FlexGrow`, `FlexShrink`, `FlexBasis`, `AlignItems`,
+`AlignSelf`, `JustifyContent`, `Overflow`, `Opacity`, `ZIndex`, `Shadow`,
+`Cursor`, plus additive `Blur`, `Transform`, `Translate`, `FillWidth`,
+`FillHeight`, `Clip`, `OverflowXY`.
+
+Enums: `Display*`, `Position*`, `Align*`, `Justify*`, `Overflow*`, `Cursor*`,
+`TextAlign*`, `State*` (`StateNormal`=1 .. `StateError`=7), `Renderer*`,
+`A11yRole*`.
+
+### App and Window
+
+`NewApp(AppOptions)` creates the context and attached application runtime;
+`App.Close` is idempotent. `App` also exposes `NewWindow`, `RequestFrame`,
+`LoadFontFile`, `DefaultFont`, the per-App registry
+(`Use`, `RegisterComponent`, `ComponentDef`, `ComponentNames`,
+`CreateComponent`, plus `InstalledKits`).
+
+`Window` exposes `Root`, `Commit(force)`, `Present`, `RequestFrame`,
+`CaptureBMP`, `DumpTree`, `Run(RunOptions)`, `SetTitle`, `Close`,
+`LayoutPasses` (plus `Headless`). `Run` pumps lifecycle events/runtime tasks,
+calls `OnFrame(dt)`, commits, presents when `Present` is true and non-headless,
+and idle-waits via `wy_context_wait_idle` when nothing is dirty.
+
+Platform/mobile additions: `App.PlatformInfo() (PlatformInfo, error)` (from
+`wy_context_get_info`), `Window.Metrics() (WindowMetrics, error)` (from
+`wy_window_get_metrics`), `Window.SetFullscreen(bool) error`,
+`Window.SetIMEArea(rect, caretX) error` (from `wy_context_set_ime_area`), and
+input/service/font capability bit constants (`InputCap*`, `ServiceCap*`,
+`FontCap*`). `WindowOptions` booleans are literal: `Show`, `Resizable`,
+`HighDPI`, `Fullscreen` default to `false` in a zero struct; set them
+explicitly (the showcase does).
+
+### Application runtime (`wenyi_app.h`, all 123 functions)
+
+`App.Runtime()` returns `*Runtime`; the runtime is owner-thread confined and
+invalidated by `App.Close`. `Runtime` exposes `Info()`, `Supports(feature)`,
+`LastError()`, `ClearError()`, `Context()`, `RequestFrame()` and
+`Pump(max) (PumpResult, error)`, plus coarse feature groups:
+
+- **Values**: `Value`/`ValueKind`, `AppValue`, constructors `NoneValue`,
+  `IntValue`, `UintValue`, `FloatValue`, `BoolValue`, `StringValue`,
+  `ColorValue`, `RectValue`, `InsetsValue`, `HandleValue`, `PointerValue`,
+  `DurationValue`, `IndexValue`, `OpaqueValue`. Strings and opaque payloads are
+  copied in both directions; owned native values are released via
+  `wy_value_release`. `Property` constants (`PropText`, `PropVisible`,
+  `PropEnabled`, ...) mirror `WY_PROP_*`.
+- **Store** (`Runtime.Store()`): `CreateSlice`/`DestroySlice`, `Set`/`Remove`/
+  `Get`/`Contains`, `Transaction(func(*StoreTx) error)` (automatic rollback on
+  error or panic, read-your-writes inside, single coalesced dispatch on commit),
+  explicit `BeginTransaction`/`StoreTx.Set`/`SetMany`/`Commit`/`Rollback`,
+  `Subscribe` (`StoreKeyAny` or exact key), `Unsubscribe`, `CreateSelector`/
+  `DestroySelector`/`SelectorGet`/`SubscribeSelector`/`UnsubscribeSelector`, and
+  reactive property bindings `Bind`, `BindSlice`, `BindSelector`, `Unbind`
+  (`BindingDesc.SourceKind` is slice or selector; optional `BindingResetOnMissing`).
+- **Components** (`Runtime.Components()`): `RegisterDefinition`/`UnregisterDefinition`
+  with props/state/slots schemas, `Build` lifecycle callback, update policy and
+  optional `RequireContext`; `CreateInstance`/`CreateOn`/`DestroyInstance`;
+  batch `SetProps` and `GetProps` (plus `GetProp`/`SetKey`/`FindChild`);
+  `GetState`/`SetState`; `AddEffect`/`RemoveEffect`/`RunEffects`; `AttachSlot`/
+  `GetSlot`/`DetachSlot`; `SetContext`/`GetContext`; one-call
+  `ReconcileChildren` for keyed child collections; `SetErrorHandler`,
+  `GetError`, `SetErrorBoundary`, `RetryComponent`, `GetBoundaryInfo`;
+  `RequestRebuild`, `GetRoot`. Builders receive `ComponentBuildContext` and
+  compose ordinary base components through `ParentElement()`.
+- **Router and Pages** (`Runtime.Router()`, `Runtime.RouterFor(window)`,
+  `Runtime.Pages()`): `RouterAPI.Register`/`Unregister`, `Navigate`/
+  `NavigatePath`, `Replace`, `PushModal`/`PopModal`, `Back`/`Forward`, `Current`,
+  `StackSize`/`StackAt`, whole-stack `Restore`. App-level and per-window stacks
+  share the same `RouterAPI` type. `PagesAPI` provides `SetLoader`,
+  `CompleteLoad`, `RetryLoad`, `LoadState`, `SetErrorBoundary`, `RetryPage`,
+  `BoundaryInfo`, `CaptureViewState`/`RestoreViewState`/`ViewState`/
+  `ScrollState`, and `GetRoot`/`GetRoute`/`GetParam`/`GetWindow`. Page builders
+  and hooks receive `PageContext` with `ParentElement()` and `Param(key)`.
+- **Windows** (`Runtime.Windows()`): `Register`, `Unregister`, `Info`, `Count`,
+  `At`, `All`, `SetNative`, `SetParent`, `RequestFocus`, `RequestClose`,
+  `CancelClose`, `SyncNative` over `AppWindow` handles.
+- **Messages** (`Runtime.Messages()`): `Send`, `Broadcast`, `Subscribe`
+  (normal handlers with exact ID or `MessageAny`), `SubscribeRequests`,
+  `Unsubscribe`, asynchronous `Request(MessageRequest)` + `Reply`,
+  `CancelRequest`, and `Pump(max)`. Requests/replies use the same ordered queue;
+  no-handler replies complete with `StatusNotFound`, closed targets with
+  `StatusCanceled`.
+- **Tasks** (`Runtime.Tasks()`): `Post`, `PostForWindow`, `PostAfter`
+  (`time.Duration`), `PostForPage`, `Cancel`, `Pump(max)`, `Now` (ns) and
+  deterministic `SetClock`/`ClearClock`.
+
+Coarse-grained contract: the Go layer contains no state graph, router, page
+stack, window table, message queue or scheduler, and does not synchronize
+properties or state per frame. Transactions group mutations and dispatch once;
+`SetProps`/`GetProps`/`ReconcileChildren`/`Restore` are native batch calls;
+bindings update component properties inside native C++ commits without Go
+callbacks; runtime callbacks are limited to coarse lifecycle/build/effect/
+message/request/loader/view-boundary events. `Store.Set`/`Get` and
+`Components.GetProp`/`SetState` remain single-key calls because the C ABI has
+no batch form for those operations; wrap related writes in `Store.Transaction`
+or `StoreTx.SetMany` to avoid repeated commits. Callbacks run synchronously on
+the owner thread; reentrancy follows the native rules (mutating during store
+notification returns `StatusReentrant`). During `App.Close` the native runtime
+is destroyed before framework windows with Go callback closures still
+registered for dispose/effect cleanup, and then all callback registrations are
+released.
+
+### Elements and events
+
+All 25 public base component types are constructible and valid:
+
+`NewContainer`, `NewComponent`, `NewRow`, `NewColumn`, `NewText`, `NewButton`,
+`NewIconButton`, `NewInput`, `NewTextArea`, `NewCheckbox`, `NewRadio`,
+`NewToggle`, `NewRange`, `NewProgressBar`, `NewSpinner`, `NewBadge`,
+`NewDivider`, `NewSpacer`, `NewList`, `NewScrollArea`, `NewScrollBar`,
+`NewTooltip`, `NewModal`, `NewNotification`, `NewFocusScope` — each returns a
+non-nil `*Element`; construction/property errors are available through
+`Element.Err()`, and `NewTextE` / `NewButtonE` / `NewInputE` return explicit
+errors.
+
+Common methods: `Valid`, `Handle`, `SetStyle`, `SetTextStyle`, `SetStateStyle`,
+`ClearStateStyle`, `SetEnabled`/`Enabled`, `SetVisible`/`Visible`, `Layout`,
+`ApplyStyle`, `Err`, `TypeID`, `Info`, `Destroy`, `Add`, `Focus`/`Blur`,
+`SetDebugName`/`DebugName`, `SetA11y`, `SetTooltip`, plus state-style aliases
+`SetHoverStyle`, `SetPressedStyle`, `SetFocusStyle`, `SetDisabledStyle`.
+
+Events: `Subscribe(classMask, eventID, fn)`, `OnActivate`, `OnToggle`,
+`OnValueChange`, `OnSelect`, `OnTextInput`, `OnHoverChange`, `OnPressedChange`,
+`OnFocusChange`, `OnEnabledChange`, `OnScroll`, `OnItemSelected`,
+`OnItemActivated`, `OnDismissed`. `EventClassMask` and event class/event ID
+constants are exported. `Event` carries pointer/touch fields (`PointerID`,
+`PointerType` with `PointerType*` constants, `Pressure`, `IsTouch()`,
+`IsPen()`), gesture fields (`Gesture`/`GestureKind` constants, `GestureScale`),
+key fields (`Key`, `Repeat`, `Button`, `Modifiers`) and IME fields
+(`CompositionStart`/`CompositionEnd`, `CandidateCount`,
+`SelectedCandidate`, `Candidates`). `Subscription.Close()` unsubscribes and
+releases the Go closure; `Window.Close` / `App.Close` release remaining
+subscriptions safely.
+
+Convenience methods: see `element.go` for the full contract list (labels,
+values, placeholders, checked/group/select, range bounds/step/increment,
+progress/spinner/badge, list items/selection/offset, scroll area/scrollbar,
+overlay open/title/message/show/hide, focus-scope actions).
+
+### Canvas
+
+`NewCanvas(parent, style)` creates a raw `wy_canvas_create` node.
+`Canvas.Update(draw)` calls `wy_canvas_begin` (resetting the previous display
+list), invokes `CanvasDraw` (`Save`, `Restore`, `Translate`, `Scale`, `Rotate`,
+`SetOpacity`, `BeginPath`, `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`,
+`ClosePath`, `Rect`, `Circle`, `Ellipse`, `Fill`, `Stroke`, `Clip`, `DrawText`)
+and calls `wy_canvas_end`. Canvas nodes do not implement a second UI runtime;
+hit-testing/event routing stays with the parent component.
+
+### Per-App kit registry
+
+```go
+type Kit interface {
+    Name() string
+    Install(app *App) error
+}
+type ComponentDef struct {
+    Name    string // "<namespace>.<component>"
+    Summary string
+    Factory func(parent *Element, options any) (*Element, error)
+}
+```
+
+`App.Use` is transactional: duplicate kit/component names are rejected, and a
+failing or panicking `Install` rolls back every component registered during
+that call. `App.CreateComponent` returns structured errors for unknown names,
+invalid parents, rejected options or panicking/nil factories.
+
+## Go-side framework services (`config`, `i18n`)
+
+`config` (`github.com/dingtongbin/go-wenyi/config`) and `i18n`
+(`github.com/dingtongbin/go-wenyi/i18n`) are optional, per-App framework
+service packages layered on the public application runtime. They do not add
+symbols to `wenyi.h`, `wenyi_components.h`, `wenyi_app.h` or the diagnostics
+tier, do not create a second UI runtime, do not add a theme, and keep no
+package-global configuration/locale state. Per `D:\code\wenyi\docs\APP_FRAMEWORK.md` §5,
+translation catalogs, app formatting and application/product configuration
+libraries belong outside the wenyi core C ABI; these packages are the Go-side
+application services for those concerns.
+
+Shared coarse-grained contract:
+
+- Live config values and the active locale tag are stored in application-scoped
+  native AppStore slices created through `Runtime.Store().CreateSlice`. Reads
+  use native `Store.Get`, updates use native `Store.Transaction`/transactions,
+  watchers/subscriptions use native `Store.Subscribe`, and `Bind`/`BindLocale`
+  use native slice-key property bindings applied inside native commits.
+- Notifications are coarse post-commit callbacks (one per changed config key or
+  locale switch), never per-frame polling. Mutating the store from inside a
+  notification is rejected by the native runtime with `WY_ERR_REENTRANT`.
+- Services are owner-thread confined like the runtime: other goroutines receive
+  structured `WY_ERR_WRONG_THREAD` errors (or `WY_ERR_INVALID_HANDLE` from the
+  `Element.Valid` precheck used by `Bind`/`BindLocale`), and operations after
+  `Close`/`App.Close` return `WY_ERR_INVALID_HANDLE`. `Close` is idempotent and
+  destroys the owned slice. Native slice IDs must be unique for one App
+  lifetime; destroyed slice IDs are not reused inside that App.
+- The native store is authoritative. Direct writes through the exposed slice
+  handle/locale key are observed by the service and native bindings. Default
+  slice IDs are `config.DefaultSliceID` and `i18n.DefaultSliceID`, overridable
+  via `config.WithSliceID` / `i18n.Options.SliceID`.
+
+### `config`
+
+```go
+schema, err := config.NewSchema(
+    config.StringField("app.locale", "en-US").WithEnv("LOCALE"),
+    config.IntField("ui.width", 1200).WithValidate(func(v wenyi.Value) error {
+        if v.Int64 < 320 || v.Int64 > 7680 {
+            return errors.New("width out of range")
+        }
+        return nil
+    }),
+)
+cfg, err := config.NewWithSources(app, schema, config.Sources{
+    File: "app.json",          // flat JSON object: {"ui.width": 1440}
+    EnvPrefix: "APP_",         // EnvVar "LOCALE" -> APP_LOCALE
+    Env: map[string]string{"APP_LOCALE": "zh-CN"},
+    Overrides: map[string]wenyi.Value{"ui.width": wenyi.IntValue(1600)},
+})
+```
+
+API surface:
+
+- Schema: `NewSchema`, `Schema.Keys/Fields/Field/StoreKey/Len`;
+  `Field` kinds `KindBool`, `KindInt64`, `KindFloat64`, `KindString`,
+  `KindColor`, `KindOpaque`; constructors `BoolField`, `IntField`, `FloatField`,
+  `StringField`, `ColorField`, `OpaqueField` and modifiers `WithValidate`,
+  `WithID`, `WithEnv`, `WithDescription`. Defaults are validated at schema
+  construction; `Field.ID` zero derives a deterministic FNV-1a 64-bit native key.
+- Sources: `Sources{File, Env, EnvPrefix, EnvLookup, Overrides}` merged with
+  deterministic precedence defaults < file < env < overrides. Every provided
+  layer value is parsed and validated even when overridden by a higher layer.
+  `Env` (copied map) and `EnvLookup` (for example `os.LookupEnv`) are mutually
+  exclusive.
+- Service: `New(app, schema, opts...)`, `NewWithSources(app, schema, sources,
+  opts...)`, `WithSliceID`, `WithSliceName`; `Schema`, `Slice`, `SliceID`,
+  `StoreKey`, `Snapshot`, `Get`, typed getters `Bool/Int64/Float64/String/
+  Color/Opaque`, `Set`, batch `Apply(...Update)`, transactional
+  `Update(func(*Tx) error)` (`Tx.Set`/`Tx.Get` with read-your-writes),
+  `Reload`, `Watch`/`WatchKey`, `Bind`, `Close`. `Change{Key, NativeKey, Old,
+  New}` and `Subscription.Close/Handle`.
+- Validation/rollback: `Set`/`Apply`/`Update` validate before commit and use
+  native transactions; error/panic rollback leaves live values and observers
+  untouched. `Reload` re-reads the file, re-queries env, re-validates copied
+  overrides and commits the merged snapshot in one native transaction; parse or
+  validation failures change nothing and dispatch no notification. Unchanged
+  keys are skipped by the native store. Structured `FieldError` wraps sentinels
+  `ErrSchema`, `ErrUnknownKey`, `ErrTypeMismatch`, `ErrInvalidValue`,
+  `ErrInvalidSource`, `ErrDuplicateKey`.
+
+Limitations (honest scope):
+
+- Sources are Go-side application configuration, not a UI DSL. JSON files must
+  be a single flat object keyed by metadata key; nested objects, arrays, `null`,
+  duplicate keys, unknown keys and trailing data are rejected. JSON integers
+  require integer syntax (`1.5`/`1e3` rejected), floats must be finite. Colors
+  are strings `#RRGGBB`/`#RRGGBBAA`; opaque bytes are standard base64 strings.
+- Environment values are strict strings parsed per kind (`strconv.ParseBool`,
+  base-10 int64, finite float64, raw string, hex color, base64 opaque); empty
+  values for non-string kinds fail. Derived env names upper-case ASCII letters,
+  map `.`/`-`/`/` to `_`, and prepend `EnvPrefix`; `Field.EnvVar` overrides the
+  suffix. Unrelated env variables are ignored.
+- The service does not watch files or the environment; call `Reload` explicitly.
+  `Reload` replaces live values from the layer stack (runtime `Set` changes are
+  not sticky across reload unless placed in `Sources.Overrides`). Custom
+  validators run on the owner thread and must be deterministic; panics are
+  converted to validation errors.
+- Config fields are native string/bool/int64/float64/color/opaque values; there
+  are no arrays/objects/optional-absent encodings. The service declares all
+  fields writable, so external native removal of a field leaves that field
+  absent until set/reloaded and typed getters surface the native error.
+- `Bind` uses `wenyi.Store.BindSlice`, so a nil/stale element or an element
+  wrapper used off the owner thread reports `WY_ERR_INVALID_HANDLE` from the
+  public `Element.Valid` precheck rather than `WY_ERR_WRONG_THREAD`.
+
+### `i18n`
+
+```go
+tr, err := i18n.New(app, i18n.Options{
+    DefaultLocale: "en-US",
+    InitialLocale: "zh-Hans-CN",
+    Missing:       i18n.MissingReturnKey,
+})
+err = tr.LoadJSONCatalog("zh-Hans", []byte(`{
+    "home": {"title": "你好 {name}"},
+    "items": {"one": "{count} 个", "other": "{count} 个"}
+}`))
+text, err := tr.Translate("home.title", i18n.Args{"name": "Ada"})
+items, err := tr.TranslatePlural("items", 1000, nil)
+// Locale switch commits once in the native store, updates native bindings,
+// and notifies coarse subscribers on the owner thread.
+sub, err := tr.Subscribe(func(change i18n.LocaleChange) { /* refresh UI */ })
+err = tr.BindLocale(localeLabel, wenyi.PropText, 0)
+err = tr.SetLocale("zh-Hans-CN")
+```
+
+API surface:
+
+- Locales: `Locale`, `ParseLocale`, `FallbackChain`, `Language`, `Script`,
+  `Region`, `String`. `Locale.FallbackChain` truncates subtags
+  (`zh-Hans-CN -> zh-Hans -> zh`); the service tries the active chain then the
+  configured default locale chain with duplicates removed.
+- Options/Service: `Options{DefaultLocale (required), InitialLocale, Missing,
+  PluralRules, NumberFormat, DateFormat, SliceID, SliceName}`; `New`,
+  `DefaultLocale`, `Slice`, `SliceID`, `CurrentLocale`, `SetLocale` (one native
+  transaction), `Translate`, `T`, `TranslatePlural`, `TPlural`,
+  `PluralCategory`, `FormatNumber`, `FormatDate`, `LoadCatalog`,
+  `LoadNestedCatalog`, `LoadJSONCatalog`, `LoadJSONCatalogFile`,
+  `CatalogLocales`, `Subscribe`, `BindLocale`, `Close`.
+- Messages: `Args map[string]any`; `{name}` interpolation; `{{`/`}}` escape
+  literal braces; missing args, empty/malformed placeholders and unmatched
+  braces are preserved literally. Float args use the number hook/formatter,
+  `time.Time` args use the date hook/formatter, nil becomes empty, other values
+  use `String()`/`fmt.Sprint`. `MissingPolicy` is `MissingReturnKey` (default)
+  or `MissingReturnEmpty`; `Translate`/`TranslatePlural` return policy fallback
+  text plus `*MissingKeyError{Key, Category, Locale, Tried, Policy,
+  FallbackText}` (wrapping `ErrMissingKey`). `T`/`TPlural` return policy fallback
+  text for missing keys and the key for runtime errors.
+- Catalogs: flat `map[string]string`, nested `map[string]any` (also accepts
+  nested `map[string]string`), flat/nested JSON objects, or JSON files (stdlib
+  `encoding/json`). Nested objects flatten with `.`; keys must have non-empty
+  dotted segments and values must be valid UTF-8 strings. Loads replace one
+  locale atomically; failed loads keep the previous catalog. Sentinels:
+  `ErrInvalidLocale`, `ErrInvalidCatalog`, `ErrInvalidKey`, `ErrCatalogIO`,
+  `ErrMissingKey`, `ErrInvalidOption`.
+- Pluralization: catalog keys use category suffixes (`items.count.one`,
+  `items.count.other`). `TranslatePlural` selects the category with the active
+  locale's `PluralRule`, then tries `<key>.<category>` then `<key>.other` per
+  locale in fallback order. Unless `args["count"]` is supplied, implicit
+  `count` is formatted with the number formatter/hook. Built-ins:
+  `EnglishPluralRule` (`abs(n)==1 -> one`, else `other`) and
+  `ChinesePluralRule` (simplified `0 -> zero`, `abs(n)==1 -> one`, else
+  `other`); custom `PluralRule`/`PluralRuleFunc` map entries in
+  `Options.PluralRules` take precedence along the fallback chain. Unknown
+  languages fall back to the English one/other rule.
+- Formatting: `NumberFormatFunc`/`DateFormatFunc` hooks receive the canonical
+  active locale; built-ins `DefaultNumberFormat` (en/zh comma + dot, de dot +
+  comma, fr U+202F + comma; other languages fall back to en) and
+  `DefaultDateFormat` (en `"Jan 2, 2006"`, zh `"2006年1月2日"`; other languages
+  fall back to en; no timezone conversion).
+- Locale switching: `SetLocale` canonicalizes and commits via one native
+  transaction; canonical no-op switches dispatch no notification. Native
+  `BindLocale` updates bound properties inside the native commit; `Subscribe`
+  creates one native store subscription on `LocaleKey` delivering
+  `LocaleChange{Old, New}` once per commit. Unrelated store keys and frame
+  commits do not fire callbacks.
+
+Limitations (honest scope):
+
+- Locale grammar is BCP47-like only: `language[-script][-region][-variant...]`
+  with ASCII subtags, underscore accepted and normalized; extensions,
+  private-use singleton subtags, grandfathered tags and duplicate variants are
+  rejected. There is no language negotiation against platform settings; pass
+  and switch locales explicitly.
+- Catalog keys are flat dotted strings (nested input is flattened); values are
+  strings only. There is no ICU MessageFormat, plural/select object syntax,
+  number skeleton or format specifier syntax inside messages; plural forms use
+  category-suffixed keys. Interpolation supports simple named `{name}` tokens
+  with brace escaping only.
+- Built-in plural rules are intentionally small: English one/other and a
+  simplified Chinese zero/one/other rule (not a strict CLDR claim; CLDR Chinese
+  has only `other`). Other languages need custom `PluralRule` entries; unknown
+  languages use the English one/other fallback. Non-finite counts select
+  `other` in built-ins. Plural lookup gives locale precedence over the `other`
+  fallback within that locale.
+- Built-in number/date data covers only the listed language separators and
+  patterns; it is not a CLDR/ICU database, does not format currency/percent/
+  time zones, and falls back to English for unspecified languages. Provide
+  hooks for full locale coverage; hooks must be deterministic, must not block,
+  and must not re-enter the service.
+- Catalog loading is owner-thread confined like all mutating service methods
+  and verifies native slice liveness first. Catalog tables are Go-owned
+  immutable maps swapped under a mutex; the service does not watch catalog
+  files (reload them explicitly).
+- `i18n` does not automatically subscribe to `config`. A clean integration is
+  to read a config string at startup and pass it as `Options.InitialLocale`, or
+  bridge changes explicitly on the owner thread (for example via a runtime
+  task) because calling `SetLocale` from inside a config store notification is
+  rejected as reentrant by the native store.
+- `BindLocale` uses `wenyi.Store.BindSlice`; its `Element.Valid` precheck reports
+  a nil/stale element or an element wrapper used off the owner thread as
+  `WY_ERR_INVALID_HANDLE`.
+
+## Contract deviations (additive, Go-specific)
+
+Go does not support method overloading, so four method names shared by multiple
+component types use polymorphic signatures, with statically typed aliases where
+useful:
+
+| Contract name | Implementation |
+| --- | --- |
+| `SetValue` (Input/TextArea: string; Range/ScrollBar: float64) | `SetValue(v any) error` accepts `string` or numeric values; typed aliases `SetStringValue(string) error` and `SetFloatValue(float64) error` are provided. |
+| `Value` (Input/TextArea: string; Range/ScrollBar: float64) | `Value() any` returns `string` for text controls and `float64` for Range/ScrollBar/ProgressBar; typed aliases `StringValue() string`, `FloatValue() float64`, `Text() string` are provided. |
+| `Select` (Radio: no args; List: index) | `Select(args ...any) error` selects a List index when called with an index on a List, otherwise selects a Radio (optional group argument). |
+| `Tick(seconds float64)` | Shared by ProgressBar, Spinner, Tooltip and Notification; invokes `WY_ACTION_TICK` with milliseconds. |
+
+Other implementation notes:
+
+- `IconButton` has no `WY_PROP_LABEL` property in the public component contract.
+  `NewIconButton`/`SetLabel`/`Label` update a plain child `Text` glyph and the
+  accessibility name, as the C++ UI wrapper does.
+- `Notification` exposes only `WY_PROP_MESSAGE` (no title property); the wrapper
+  composes `title + "\n" + message` into the native message text and keeps both
+  values for `Title()`/`Message()`. `Tooltip.SetTitle`/`SetMessage` map to the
+  native `WY_PROP_TEXT` property.
+- `OnTextInput` ignores the raw-input phase of `WY_COMPONENT_EVENT_TEXT_INPUT`
+  so the callback fires once for the committed semantic event.
+- `NewApp` keeps the owning goroutine locked to its OS thread until
+  `App.Close`; all UI calls must stay on that owner goroutine.
+
+### Runtime notes and limits
+
+- `App.Close` destroys the `wy_app` runtime before closing framework windows so
+  associated native windows always outlive runtime window records, then
+  releases every Go callback registration. A runtime operation after close
+  returns `StatusInvalidHandle`.
+- Store transactions batch notifications but single-key mutations still use
+  `wy_store_set`/`wy_store_remove` per key because the public ABI has no array
+  setter. Property bindings, `SetProps`, `GetProps`, `ReconcileChildren`,
+  `Restore` and pump calls are native batch operations.
+- Component context providers are implemented; page/window-seeded context
+  providers remain outside the core runtime residual scope documented in
+  `D:\code\wenyi\docs\COMPONENT_MODEL.md`.
+- The message bus is the in-process owner-thread transport only; cross-process
+  transport is explicitly outside `wenyi_app.h` in the core runtime and is not
+  emulated in Go.
+- `Windows.Register` never creates a native window; `NativeWindow` /
+  `Windows.SetNative` optionally associate a live framework `*Window`
+  (headless windows have no native handle and are rejected). The runtime never
+  destroys the associated window.
+- Store/selector `Get`/`GetProps`/`LoadState`/`GetParam`/`GetContext` return
+  Go-owned copies; callbacks receive copied values valid for the callback or
+  beyond at Go's discretion. No Go wrapper retains borrowed C pointers.
+
+## Demo
+
+`examples/showcase` is a plain base-component capability showcase built from
+public wenyi base components with neutral browser-like styling. It has no
+theme, design system, custom palette/token layer, package-global registry or
+demo-side optimization. It exercises all 25 base component types in
+rows/columns/containers, live events/state updates (button counters, input and
+textarea events, checkbox/toggle/radio state, range→progress sync, list
+append/select, scroll area, spinner tick), Canvas drawing, Modal/Notification/
+Tooltip overlays, and the per-App registry with a tiny local `sample` kit whose
+`sample.stat` component is created through `App.CreateComponent`.
+
+### Information architecture
+
+The showcase uses one documented shell and one shared section/panel template
+(`examples/showcase/showcase.go`, `examples/showcase/sections.go`):
+
+- **Persistent app bar** (`showcase.appbar`): title, concise subtitle,
+  version/runtime/renderer badges (`wenyi 0.1.0`, `Go 1.25.9 · purego ·
+  CGO_ENABLED=0`, `renderer: software|gpu|...`) and a right-aligned live status
+  line mirrored from the current example status. A 1px `Divider`
+  (`showcase.appbar.divider`) separates it from the scrollable content.
+- **Scrollable content viewport**: a core `ScrollArea`
+  (`showcase.content.scroll`) owns the vertical scroll; its unified core
+  scrollbar defaults are left untouched. The content column
+  (`showcase.content`) uses 24px side padding, 20px top padding, 40px bottom
+  padding and a 20px section rhythm.
+- **Six named sections**, each with a title/description header and two example
+  panels built from the same `panelSpec` template (title, purpose sentence,
+  demo column) and `exampleRow` template (96px label column, control column,
+  status lines aligned under the control column):
+
+| Section | Panels | Capability probe |
+| --- | --- | --- |
+| Actions & feedback | Buttons & live events; Spinner & badges | Button/IconButton activation, hover/pressed/disabled styles, disable switch, live clicks/status, ticking Spinner, Badge |
+| Text & inputs | Text input; Text area | Input + Clear + live status; multi-line TextArea + byte-count status |
+| Selection & range | Selection controls; Range & progress | Checkbox/Toggle/Radio state line; Range→ProgressBar sync |
+| Lists & scrolling | List; Scroll area & scrollbar | Virtualized List append/selection in a FocusScope; nested ScrollArea + standalone ScrollBar on unified core defaults |
+| Canvas & overlays | Canvas; Overlays | Retained Canvas display list; Modal/Notification/Tooltip mounted under the window root |
+| Component runtime & registry | Per-App registry; Composition primitives | `sample.stat` via `App.Use`/`App.CreateComponent`; Container/Component/Row/Column/Divider/Spacer composition |
+
+- **Responsive rules**: at launch width `>= 1000px` panels use two equal
+  columns with a 16px gutter and pixel-exact cell widths; `< 1000px` stacks to
+  one column. The app bar uses two rows at `>= 940px` and a compact three-row
+  layout below 940px so every badge and the live status stay inside the window.
+- **Size ramp** (documented constants in `showcase.go`): row controls
+  (Button, 32×32 IconButton, Input, Checkbox, Radio, Toggle) are 32px tall;
+  specialized controls keep their native proportions: Range 28px, ProgressBar
+  12px, Badge/Spinner 22px, TextArea 72px, List 122px with 24px rows, nested
+  ScrollArea 120px, standalone ScrollBar unified default width, Canvas box
+  96px, status lines 18px, panel padding 16px with a 1px border. Panels in one
+  grid row stretch to the same height.
+- **Shared interaction wiring**: all controls are built first, then one
+  `wireEvents` step attaches callbacks and initial live labels; no theme,
+  global registry or second runtime is introduced.
+
+### Captures and flags
+
+Headless capture (writes to ignored `artifacts/`):
+
+```powershell
+$env:CGO_ENABLED = "0"
+$env:WENYI_LIBRARY = "D:\code\wenyi\build\shared\libwenyi.dll"
+$env:PATH = "D:\code\wenyi\build\shared;" + $env:PATH
+go build -o artifacts/showcase.exe ./examples/showcase
+
+# Software: default 1040x820 and narrow 820x820
+.\artifacts\showcase.exe --headless --frames 3 --renderer software `
+  --width 1040 --height 820 --capture artifacts/showcase.bmp --tree artifacts/showcase.json
+.\artifacts\showcase.exe --headless --frames 3 --renderer software `
+  --width 820 --height 820 --capture artifacts/showcase-narrow.bmp --tree artifacts/showcase-narrow.json
+
+# GPU (D3D12 on this host): same scene at default and narrow sizes
+.\artifacts\showcase.exe --headless --frames 3 --renderer gpu --gpu-driver d3d12 `
+  --width 1040 --height 820 --capture artifacts/showcase-gpu.bmp --tree artifacts/showcase-gpu.json
+.\artifacts\showcase.exe --headless --frames 3 --renderer gpu --gpu-driver d3d12 `
+  --width 820 --height 820 --capture artifacts/showcase-gpu-narrow.bmp --tree artifacts/showcase-gpu-narrow.json
+```
+
+`artifacts/` is ignored; captures and tree JSON files are local evidence. The
+inspected software and GPU captures match at both sizes: the app bar stays fixed
+while the content column scrolls, all six sections stack cleanly at 820px, and
+no panel, control, status line or overlay is clipped horizontally.
+
+Flags: `--headless`, `--frames N`, `--seconds S`, `--capture file.bmp`,
+`--tree file.json`, `--renderer auto|gpu|software|null`,
+`--gpu-driver d3d12|vulkan`, `--width`, `--height`, `--title`, `--library`.
+Headless defaults to 3 frames when neither `--frames`
+nor `--seconds` is given, and `auto` renderer falls back to software in
+headless mode unless `--renderer` is explicit.
+
+Visible interactive launch (runs until the window is closed):
+
+```powershell
+go run ./examples/showcase
+# or bounded visible smoke check:
+go run ./examples/showcase --seconds 2
+```
+
+### Showcase tests
+
+`examples/showcase/showcase_test.go` runs headless software rendering and
+asserts:
+
+- ordered section/panel catalog and responsive breakpoints/metrics;
+- all 25 base component types instantiated, app-bar content, all six sections
+  and twelve panels, List items, Canvas commands, hidden-then-open overlays,
+  `sample.stat` registry isolation, and unified standalone ScrollBar defaults
+  (no background/border/radius/padding overrides);
+- grid geometry, equal-height panel rows, label/control/status column
+  alignment, 32px control ramp, FocusScope-wrapped List actions and no
+  horizontal clipping at 1040, 820 and 640px widths;
+- main content scrolling keeps the app bar/scroll viewport fixed while sections
+  shift, plus nested ScrollArea button/status updates;
+- interactions: increment/reset/icon buttons, disable switch, range→progress,
+  checkbox/toggle/radio, input clear, list append/wrap selection, modal
+  open/confirm/cancel/hide, notification show/dismiss, tooltip show/hide,
+  spinner frame hook and committed live status text;
+- headless BMP capture dimensions and non-blank pixels at default and narrow
+  widths.
+
+Breakpoints are resolved at build time from the launch width (`--width`); a
+visible native window resize does not rebuild the page.
+
+## Tests
+
+```powershell
+$env:CGO_ENABLED = "0"
+# Optional: stage first or set WENYI_LIBRARY; the ../wenyi fallback works on this host
+powershell -ExecutionPolicy Bypass -File scripts\stage.ps1
+go test ./...
+go vet ./...
+```
+
+Coverage includes:
+
+- purego dynamic loading, resolution order (`AppOptions.LibraryPath`,
+  `WENYI_LIBRARY`, `WENYI_ROOT`, local `bin/`, dev fallback), version `0.1.0`,
+  ABI identity;
+- exact Go/C struct sizes and offsets for all used public records;
+- headless App/Window lifecycle, forced commit, layout passes, non-blank BMP
+  capture (pixel-verified), valid JSON tree dump, `Run` frame bounds;
+- all 25 base constructors and convenience methods, state styles, fonts;
+- programmatic activate/toggle/value/selection/text callbacks, pointer
+  injection for hover/pressed/focus/enabled, unsubscribe and close cleanup;
+- Canvas recording and tree presence;
+- per-App registry isolation, duplicate rejection, rollback on failed and
+  panicking installs, mixed kit + base creation;
+- full `wenyi_app.h` ABI surface coverage: 123/123 public runtime symbols bound
+  and runtime struct sizes/offsets verified against the C headers;
+- AppStore transactions (read-your-writes, coalesced notifications, rollback on
+  error and panic, explicit begin/commit/rollback), subscriptions, lazy
+  selectors and native slice/selector property bindings;
+- component definitions/instances: batch props, local state, dependency
+  effects/cleanup/errors, slots, context provider inheritance and REBUILD
+  consumer filtering, one-call keyed reconcile with identity/state retention,
+  component error boundary fallback and bounded retry;
+- routes: lifecycle callbacks, typed path parameters, navigate-path/override,
+  replace, modal push/pop, guards/denial, retained roots, app/window stacks,
+  history restore, async loaders (completion/retry/stale/cancel/start failure),
+  page error boundary fallback/retry/limit, page-scoped slices/tasks, view-state
+  capture/restore and scroll state;
+- runtime window registry: IDs, parent/modal/cycle validation, focus/close
+  metadata, child blocking, window-scoped slice/task teardown and running-task
+  BUSY;
+- typed messages: targeted/app/broadcast delivery, wildcard and exact filters,
+  payload copies and kind rejection, unsubscribe/window cleanup, request/reply
+  immediate/deferred/NotFound/Canceled, cancel semantics and window-close
+  cancellation;
+- tasks/timers: FIFO pump limits, idempotent queued cancellation, deterministic
+  clock and delayed-task ordering without sleeping, clock replacement BUSY,
+  window/page-scoped tasks, and batched `Runtime.Pump`;
+- coarse-grained ABI audit test counting wrapped ABI calls to prove batch
+  props/reconcile/transactions/pump and zero Go `ComponentSet` calls during
+  native binding updates;
+- Android Go-side layer: `libraryFileNameFor`/Android `libwenyi.so` selection,
+  `/proc/self/maps` native library dir parsing, Android resolution order
+  (`WENYI_LIBRARY`/override/`WENYI_ROOT`/mapped dirs), structured
+  `ResolveLibraryPath`/`LoadLibrary` errors, `App.PlatformInfo()` capability
+  snapshots, `Window.SetIMEArea`/headless unsupported status paths, and
+  touch/gesture/IME `Event` decoding; Android cross-compile was verified
+  separately with NDK clang (`CGO_ENABLED=1`) because purego v0.11.3's Android
+  loader requires cgo.
+- integrated headless composition test combining page builder, base components,
+  application component instance, store selector binding, action-triggered
+  transactions, effects and page tasks through one commit/tree dump;
+- `config` service: schema/default validation, deterministic layer precedence
+  (defaults < file < env < overrides), strict JSON/env parse errors, custom
+  validator and transaction rollback, coalesced `Apply`/`Update` notifications,
+  atomic `Reload` and rollback/no-notify on failures, watch/unsubscribe and
+  reentrancy, native property binding updates, native-authoritative reads,
+  service/App close safety and off-thread errors;
+- `i18n` service: locale parsing/canonicalization and fallback-chain resolution,
+  missing-key policies and deterministic `MissingKeyError` diagnostics,
+  interpolation edge cases, plural rules/translation (English, simplified
+  Chinese zero/one/other, custom rules), number/date default formatters and
+  hooks, flat/nested Go-map and JSON catalog loading/error atomicity,
+  transaction-backed locale switching with native bindings and coalesced
+  callbacks, reentrancy/unsubscribe, concurrent off-thread misuse rejection and
+  close/App.Close safety;
+- no-cgo proof for the binding module: no `import "C"` sources in the root
+  module (nested module `examples/androidapp` holds the cgo JNI export harness)
+  and the test suite passes with `CGO_ENABLED=0`.
+
+## Community
+
+- [Contributing](CONTRIBUTING.md) - development, tests and pull-request process.
+- [Governance](GOVERNANCE.md) - roles and decision making.
+- [AI contribution policy](AI_POLICY.md) - authorship and merge gates.
+- [Maintainers](MAINTAINERS.md) - current maintainers and review routing.
+- [Release policy](RELEASES.md) - versioning and compatibility.
+- [Security](SECURITY.md) - private vulnerability reporting.
+- [Code of conduct](CODE_OF_CONDUCT.md) - community behavior and enforcement.
+- [Support](SUPPORT.md) - support scope and issue guidance.
+- [Changelog](CHANGELOG.md) - user-visible changes.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

@@ -1,0 +1,56 @@
+name: Bug report
+description: Report a correctness, binding, runtime, build or platform bug.
+title: "[bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read CONTRIBUTING.md before reporting.
+        Do not include security details here; follow SECURITY.md for vulnerabilities.
+        For conduct issues, follow CODE_OF_CONDUCT.md.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What is broken?
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: Version and platform
+      description: go-wenyi commit/module version, wenyi native library version/ABI, Go version, OS and architecture.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Native library path, renderer/backend, driver/GPU, display scale, cgo setting and dependencies.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproducer
+      description: Exact commands and minimal Go code or scene.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Tree/display/event/capture/stats dumps, logs, status codes or screenshots.

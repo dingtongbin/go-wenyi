@@ -1,0 +1,259 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package cabi
+
+import (
+	"fmt"
+	"unsafe"
+
+	"github.com/ebitengine/purego"
+)
+
+// API holds typed purego bindings for the public wenyi C ABI symbols used by
+// the Go binding. Only public headers are referenced; no private symbol is
+// resolved.
+type API struct {
+	AppRuntimeAPI
+
+	// Core version/ABI/status.
+	Version    func() uint32
+	StatusName func(status int32, out *Str) int32
+	ABIQuery   func(out *ABIIdentity) int32
+
+	// Context lifecycle and frame control.
+	ContextCreateEx      func(config *Config, out *unsafe.Pointer) int32
+	ContextDestroy       func(ctx unsafe.Pointer)
+	ContextGetError      func(ctx unsafe.Pointer, out *Error) int32
+	ContextLastError     func(ctx unsafe.Pointer) *byte
+	ContextClearError    func(ctx unsafe.Pointer) int32
+	ContextCommit        func(ctx unsafe.Pointer, flags uint32) uint64
+	ContextFrame         func(ctx unsafe.Pointer, dt float64) int32
+	ContextRequestFrame  func(ctx unsafe.Pointer)
+	ContextRequestQuit   func(ctx unsafe.Pointer)
+	ContextShouldQuit    func(ctx unsafe.Pointer) uint8
+	ContextPollEvents    func(ctx unsafe.Pointer) int32
+	ContextWaitIdle      func(ctx unsafe.Pointer, timeoutMS uint32) int32
+	ContextRoot          func(ctx unsafe.Pointer) uint64
+	ContextIsOwnerThread func(ctx unsafe.Pointer) int32
+	ContextPresent       func(ctx unsafe.Pointer) int32
+	ContextCaptureBMP    func(ctx unsafe.Pointer, path *byte) int32
+	ContextDumpTree      func(ctx unsafe.Pointer, out *unsafe.Pointer) int32
+	ContextGetScaleInfo  func(ctx unsafe.Pointer, out *ScaleInfo) int32
+	ContextGetInfo       func(ctx unsafe.Pointer, out *Info) int32
+	ContextSetIMEArea    func(ctx unsafe.Pointer, rect Rect, caretX float32) int32
+
+	// Diagnostics input injection (public wenyi_diagnostics.h tier).
+	ContextInjectPointer func(ctx unsafe.Pointer, eventType int32, x, y float32, button uint32) int32
+	ContextInjectKey     func(ctx unsafe.Pointer, eventType int32, key int32, modifiers uint32) int32
+	ContextInjectText    func(ctx unsafe.Pointer, utf8 *byte, length uint32) int32
+	ContextInjectWheel   func(ctx unsafe.Pointer, x, y, dx, dy float32, modifiers uint32) int32
+
+	// Buffer helpers.
+	BufferData    func(buffer unsafe.Pointer, size *uint32) *byte
+	BufferRelease func(buffer unsafe.Pointer)
+
+	// Windows.
+	WindowCreate        func(ctx unsafe.Pointer, desc *WindowDesc, out *unsafe.Pointer) int32
+	WindowDestroy       func(window unsafe.Pointer)
+	WindowShow          func(window unsafe.Pointer, show uint8) int32
+	WindowSetTitle      func(window unsafe.Pointer, title *byte) int32
+	WindowPumpEvents    func(window unsafe.Pointer, fn uintptr, user uintptr) int32
+	WindowContext       func(window unsafe.Pointer) unsafe.Pointer
+	WindowRoot          func(window unsafe.Pointer) uint64
+	WindowCommit        func(window unsafe.Pointer, flags uint32) uint64
+	WindowFrame         func(window unsafe.Pointer, dt float64) int32
+	WindowRequestFrame  func(window unsafe.Pointer)
+	WindowNeedsFrame    func(window unsafe.Pointer) uint8
+	WindowPresent       func(window unsafe.Pointer) int32
+	WindowCaptureBMP    func(window unsafe.Pointer, path *byte) int32
+	WindowDumpTree      func(window unsafe.Pointer, out *unsafe.Pointer) int32
+	WindowRequestClose  func(window unsafe.Pointer) int32
+	WindowGetMetrics    func(window unsafe.Pointer, out *WindowMetrics) int32
+	WindowSetFullscreen func(window unsafe.Pointer, fullscreen uint8) int32
+
+	// Fonts.
+	FontDefault func(ctx unsafe.Pointer) uint64
+	FontLoad    func(ctx unsafe.Pointer, data unsafe.Pointer, size uint64) uint64
+	FontRelease func(ctx unsafe.Pointer, font uint64)
+
+	// Application runtime (used for owner-thread tasks/messages in the loop).
+	AppCreate       func(config *AppConfig, out *unsafe.Pointer) int32
+	AppDestroy      func(app unsafe.Pointer)
+	AppPumpTasks    func(app unsafe.Pointer, maxTasks uint32, outRan *uint32) int32
+	AppPumpMessages func(app unsafe.Pointer, maxMessages uint32, outDelivered *uint32) int32
+
+	// Generic component runtime.
+	ComponentCreate          func(ctx unsafe.Pointer, desc *ComponentDesc, out *uint64) int32
+	ComponentDestroy         func(ctx unsafe.Pointer, component uint64) int32
+	ComponentIsValid         func(ctx unsafe.Pointer, component uint64) int32
+	ComponentGetInfo         func(ctx unsafe.Pointer, component uint64, out *ComponentInfo) int32
+	ComponentSet             func(ctx unsafe.Pointer, component uint64, prop uint32, value *Value) int32
+	ComponentGet             func(ctx unsafe.Pointer, component uint64, prop uint32, out *Value) int32
+	ComponentSubscribe       func(ctx unsafe.Pointer, component uint64, classMask uint64, eventID uint32, fn uintptr, user uintptr, out *uint64) int32
+	ComponentUnsubscribe     func(ctx unsafe.Pointer, subscription uint64) int32
+	ComponentInvoke          func(ctx unsafe.Pointer, component uint64, action uint32, args *Value, argc uint32, result *Value) int32
+	ComponentQuery           func(ctx unsafe.Pointer, component uint64, query uint32, args *Value, argc uint32, fn uintptr, user uintptr) int32
+	ComponentSetStyle        func(ctx unsafe.Pointer, component uint64, style *Style) int32
+	ComponentGetStyle        func(ctx unsafe.Pointer, component uint64, out *Style) int32
+	ComponentSetStateStyle   func(ctx unsafe.Pointer, component uint64, state uint32, style *Style) int32
+	ComponentClearStateStyle func(ctx unsafe.Pointer, component uint64, state uint32) int32
+	ComponentSetTextStyle    func(ctx unsafe.Pointer, component uint64, style *TextStyle) int32
+	ComponentGetTextStyle    func(ctx unsafe.Pointer, component uint64, out *TextStyle) int32
+	ComponentSetA11y         func(ctx unsafe.Pointer, component uint64, info *A11yInfo) int32
+	ComponentGetA11y         func(ctx unsafe.Pointer, component uint64, out *A11yInfo) int32
+	ComponentSetParent       func(ctx unsafe.Pointer, component uint64, parent uint64, index uint32) int32
+
+	// Canvas and raw scene node helpers.
+	CanvasCreate     func(ctx unsafe.Pointer, parent uint64, desc *CanvasDesc) uint64
+	NodeSetVisible   func(ctx unsafe.Pointer, node uint64, visible uint8) int32
+	CanvasBegin      func(ctx unsafe.Pointer, node uint64) unsafe.Pointer
+	CanvasEnd        func(canvas unsafe.Pointer) int32
+	CanvasSave       func(canvas unsafe.Pointer) int32
+	CanvasRestore    func(canvas unsafe.Pointer) int32
+	CanvasTranslate  func(canvas unsafe.Pointer, x, y float32)
+	CanvasScale      func(canvas unsafe.Pointer, sx, sy float32)
+	CanvasRotate     func(canvas unsafe.Pointer, radians float32)
+	CanvasSetOpacity func(canvas unsafe.Pointer, opacity float32)
+	CanvasBeginPath  func(canvas unsafe.Pointer)
+	CanvasMoveTo     func(canvas unsafe.Pointer, x, y float32)
+	CanvasLineTo     func(canvas unsafe.Pointer, x, y float32)
+	CanvasQuadTo     func(canvas unsafe.Pointer, cx, cy, x, y float32)
+	CanvasCubicTo    func(canvas unsafe.Pointer, c1x, c1y, c2x, c2y, x, y float32)
+	CanvasClose      func(canvas unsafe.Pointer)
+	CanvasRect       func(canvas unsafe.Pointer, rect Rect, rx, ry float32)
+	CanvasCircle     func(canvas unsafe.Pointer, cx, cy, r float32)
+	CanvasEllipse    func(canvas unsafe.Pointer, cx, cy, rx, ry float32)
+	CanvasFill       func(canvas unsafe.Pointer, color Color, rule int32)
+	CanvasStroke     func(canvas unsafe.Pointer, stroke *Stroke)
+	CanvasClip       func(canvas unsafe.Pointer, rule int32)
+	CanvasDrawText   func(canvas unsafe.Pointer, utf8 *byte, length uint32, pos Point, style *TextStyle)
+}
+
+// Bind resolves every required public symbol from handle and registers typed
+// purego callables into a fresh API.
+func Bind(handle uintptr) (*API, error) {
+	api := &API{}
+	var firstErr error
+	bindFn := func(name string, ptr any) {
+		if firstErr != nil {
+			return
+		}
+		addr, err := LoadSymbol(handle, name)
+		if err != nil {
+			firstErr = fmt.Errorf("resolve %s: %w", name, err)
+			return
+		}
+		purego.RegisterFunc(ptr, addr)
+	}
+
+	bindFn("wy_version", &api.Version)
+	bindFn("wy_status_name", &api.StatusName)
+	bindFn("wy_abi_query", &api.ABIQuery)
+
+	bindFn("wy_context_create_ex", &api.ContextCreateEx)
+	bindFn("wy_context_destroy", &api.ContextDestroy)
+	bindFn("wy_context_get_error", &api.ContextGetError)
+	bindFn("wy_context_last_error", &api.ContextLastError)
+	bindFn("wy_context_clear_error", &api.ContextClearError)
+	bindFn("wy_context_commit", &api.ContextCommit)
+	bindFn("wy_context_frame", &api.ContextFrame)
+	bindFn("wy_context_request_frame", &api.ContextRequestFrame)
+	bindFn("wy_context_request_quit", &api.ContextRequestQuit)
+	bindFn("wy_context_should_quit", &api.ContextShouldQuit)
+	bindFn("wy_context_poll_events", &api.ContextPollEvents)
+	bindFn("wy_context_wait_idle", &api.ContextWaitIdle)
+	bindFn("wy_context_root", &api.ContextRoot)
+	bindFn("wy_context_is_owner_thread", &api.ContextIsOwnerThread)
+	bindFn("wy_context_present", &api.ContextPresent)
+	bindFn("wy_context_capture_bmp", &api.ContextCaptureBMP)
+	bindFn("wy_context_dump_tree", &api.ContextDumpTree)
+	bindFn("wy_context_get_scale_info", &api.ContextGetScaleInfo)
+	bindFn("wy_context_get_info", &api.ContextGetInfo)
+	bindFn("wy_context_set_ime_area", &api.ContextSetIMEArea)
+
+	bindFn("wy_context_inject_pointer", &api.ContextInjectPointer)
+	bindFn("wy_context_inject_key", &api.ContextInjectKey)
+	bindFn("wy_context_inject_text", &api.ContextInjectText)
+	bindFn("wy_context_inject_wheel", &api.ContextInjectWheel)
+
+	bindFn("wy_buffer_data", &api.BufferData)
+	bindFn("wy_buffer_release", &api.BufferRelease)
+
+	bindFn("wy_window_create", &api.WindowCreate)
+	bindFn("wy_window_destroy", &api.WindowDestroy)
+	bindFn("wy_window_show", &api.WindowShow)
+	bindFn("wy_window_set_title", &api.WindowSetTitle)
+	bindFn("wy_window_pump_events", &api.WindowPumpEvents)
+	bindFn("wy_window_context", &api.WindowContext)
+	bindFn("wy_window_root", &api.WindowRoot)
+	bindFn("wy_window_commit", &api.WindowCommit)
+	bindFn("wy_window_frame", &api.WindowFrame)
+	bindFn("wy_window_request_frame", &api.WindowRequestFrame)
+	bindFn("wy_window_needs_frame", &api.WindowNeedsFrame)
+	bindFn("wy_window_present", &api.WindowPresent)
+	bindFn("wy_window_capture_bmp", &api.WindowCaptureBMP)
+	bindFn("wy_window_dump_tree", &api.WindowDumpTree)
+	bindFn("wy_window_request_close", &api.WindowRequestClose)
+	bindFn("wy_window_get_metrics", &api.WindowGetMetrics)
+	bindFn("wy_window_set_fullscreen", &api.WindowSetFullscreen)
+
+	bindFn("wy_font_default", &api.FontDefault)
+	bindFn("wy_font_load", &api.FontLoad)
+	bindFn("wy_font_release", &api.FontRelease)
+
+	bindFn("wy_app_create", &api.AppCreate)
+	bindFn("wy_app_destroy", &api.AppDestroy)
+	bindFn("wy_app_pump_tasks", &api.AppPumpTasks)
+	bindFn("wy_app_pump_messages", &api.AppPumpMessages)
+
+	bindFn("wy_component_create", &api.ComponentCreate)
+	bindFn("wy_component_destroy", &api.ComponentDestroy)
+	bindFn("wy_component_is_valid", &api.ComponentIsValid)
+	bindFn("wy_component_get_info", &api.ComponentGetInfo)
+	bindFn("wy_component_set", &api.ComponentSet)
+	bindFn("wy_component_get", &api.ComponentGet)
+	bindFn("wy_component_subscribe", &api.ComponentSubscribe)
+	bindFn("wy_component_unsubscribe", &api.ComponentUnsubscribe)
+	bindFn("wy_component_invoke", &api.ComponentInvoke)
+	bindFn("wy_component_query", &api.ComponentQuery)
+	bindFn("wy_component_set_style", &api.ComponentSetStyle)
+	bindFn("wy_component_get_style", &api.ComponentGetStyle)
+	bindFn("wy_component_set_state_style", &api.ComponentSetStateStyle)
+	bindFn("wy_component_clear_state_style", &api.ComponentClearStateStyle)
+	bindFn("wy_component_set_text_style", &api.ComponentSetTextStyle)
+	bindFn("wy_component_get_text_style", &api.ComponentGetTextStyle)
+	bindFn("wy_component_set_a11y", &api.ComponentSetA11y)
+	bindFn("wy_component_get_a11y", &api.ComponentGetA11y)
+	bindFn("wy_component_set_parent", &api.ComponentSetParent)
+
+	bindFn("wy_canvas_create", &api.CanvasCreate)
+	bindFn("wy_node_set_visible", &api.NodeSetVisible)
+	bindFn("wy_canvas_begin", &api.CanvasBegin)
+	bindFn("wy_canvas_end", &api.CanvasEnd)
+	bindFn("wy_canvas_save", &api.CanvasSave)
+	bindFn("wy_canvas_restore", &api.CanvasRestore)
+	bindFn("wy_canvas_translate", &api.CanvasTranslate)
+	bindFn("wy_canvas_scale", &api.CanvasScale)
+	bindFn("wy_canvas_rotate", &api.CanvasRotate)
+	bindFn("wy_canvas_set_opacity", &api.CanvasSetOpacity)
+	bindFn("wy_canvas_begin_path", &api.CanvasBeginPath)
+	bindFn("wy_canvas_move_to", &api.CanvasMoveTo)
+	bindFn("wy_canvas_line_to", &api.CanvasLineTo)
+	bindFn("wy_canvas_quad_to", &api.CanvasQuadTo)
+	bindFn("wy_canvas_cubic_to", &api.CanvasCubicTo)
+	bindFn("wy_canvas_close", &api.CanvasClose)
+	bindFn("wy_canvas_rect", &api.CanvasRect)
+	bindFn("wy_canvas_circle", &api.CanvasCircle)
+	bindFn("wy_canvas_ellipse", &api.CanvasEllipse)
+	bindFn("wy_canvas_fill", &api.CanvasFill)
+	bindFn("wy_canvas_stroke", &api.CanvasStroke)
+	bindFn("wy_canvas_clip", &api.CanvasClip)
+	bindFn("wy_canvas_draw_text", &api.CanvasDrawText)
+
+	bindAppRuntime(api, bindFn)
+
+	if firstErr != nil {
+		return nil, firstErr
+	}
+	return api, nil
+}
