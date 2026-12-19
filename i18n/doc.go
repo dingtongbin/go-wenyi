@@ -15,9 +15,11 @@
 // current locale. Translation, locale, formatting, binding and subscription
 // methods touch the native store on the owner thread and return
 // WY_ERR_WRONG_THREAD from other goroutines (or WY_ERR_INVALID_HANDLE after
-// Close/App.Close). Catalog loading also verifies native owner-thread/liveness
-// before mutating the Go catalog table, so every mutating method follows the
-// same owner-thread rule.
+// Close/App.Close). BindLocale goes through wenyi.Store.BindSlice's
+// Element.Valid precheck, which reports an element wrapper used off the owner
+// thread as WY_ERR_INVALID_HANDLE. Catalog loading also verifies native
+// owner-thread/liveness before mutating the Go catalog table, so every
+// mutating method follows the same owner-thread rule.
 //
 // # Locales and fallback
 //

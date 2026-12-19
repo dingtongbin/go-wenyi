@@ -13,7 +13,9 @@
 // A service is owned per App instance and per Config value. There is no
 // package-global configuration state. All runtime operations are owner-thread
 // confined by the native store and return WY_ERR_WRONG_THREAD (or
-// WY_ERR_INVALID_HANDLE after App.Close) from other goroutines.
+// WY_ERR_INVALID_HANDLE after App.Close) from other goroutines. Bind goes
+// through wenyi.Store.BindSlice's Element.Valid precheck, which reports an
+// element wrapper used off the owner thread as WY_ERR_INVALID_HANDLE.
 //
 // # Schema and layers
 //

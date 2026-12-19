@@ -7,6 +7,9 @@ toolchain, no private headers, no second UI runtime.
 
 - Module: `github.com/dingtongbin/go-wenyi`
 - Public package: `wenyi` (repository root)
+- Framework service packages: `config` (`config/`) and `i18n` (`i18n/`) — optional
+  Go-side application configuration/localization services over the public
+  runtime Store, outside the wenyi core C ABI
 - Native dependency: `libwenyi.dll` (+ `SDL3.dll`, `libfreetype-6.dll`,
   `libharfbuzz-0.dll`) built from wenyi commit `eb09739`, unified public ABI
   `0.1.0`.
@@ -25,6 +28,13 @@ diagnostics tier `wenyi_diagnostics.h`):
   wrappers, per-App component kits, callback closure lifetime and library
   loading. It holds handles and copied values, never a second state graph,
   router, page stack, window bus or scheduler.
+- `config` and `i18n` are optional Go-side framework services over the public
+  runtime Store/transaction/native-binding/coarse-callback APIs. They add no
+  native ABI symbols, own no package-global state, and keep live configuration
+  and active locale values in native application-scoped AppStore slices. Per
+  `D:\code\wenyi\docs\APP_FRAMEWORK.md` §5, translation catalogs, app
+  formatting and application/product configuration are outside the wenyi core
+  C ABI; these packages are Go ecosystem services, not wenyi core features.
 - The Go API is coarse-grained and composition-oriented: use transactions and
   batch calls (`Store.Transaction`, `SetProps`, `ReconcileChildren`,
   `Router.Restore`, `Task`/message `Pump`), native property bindings, and
@@ -111,6 +121,8 @@ buffers are copied before returning to Go.
 ├── callbacks.go                       core component/window callback thunks + registries
 ├── canvas.go                          Canvas node + CanvasDraw retained display-list API
 ├── registry.go                        per-App Kit / ComponentDef registry
+├── config/                            Go-side config service (schema/layers/reload/watch/bind over native Store)
+├── i18n/                              Go-side i18n service (locales/catalogs/plural/format over native Store)
 ├── internal/cabi/                     public C structs/constants, purego API tables (app_api/app_types), loader
 ├── examples/showcase/                 capability showcase (headless + visible)
 ├── scripts/stage.ps1, stage.sh        stage libwenyi + sibling DLLs into ignored bin/
@@ -385,6 +397,221 @@ failing or panicking `Install` rolls back every component registered during
 that call. `App.CreateComponent` returns structured errors for unknown names,
 invalid parents, rejected options or panicking/nil factories.
 
+## Go-side framework services (`config`, `i18n`)
+
+`config` (`github.com/dingtongbin/go-wenyi/config`) and `i18n`
+(`github.com/dingtongbin/go-wenyi/i18n`) are optional, per-App framework
+service packages layered on the public application runtime. They do not add
+symbols to `wenyi.h`, `wenyi_components.h`, `wenyi_app.h` or the diagnostics
+tier, do not create a second UI runtime, do not add a theme, and keep no
+package-global configuration/locale state. Per `D:\code\wenyi\docs\APP_FRAMEWORK.md` §5,
+translation catalogs, app formatting and application/product configuration
+libraries belong outside the wenyi core C ABI; these packages are the Go-side
+application services for those concerns.
+
+Shared coarse-grained contract:
+
+- Live config values and the active locale tag are stored in application-scoped
+  native AppStore slices created through `Runtime.Store().CreateSlice`. Reads
+  use native `Store.Get`, updates use native `Store.Transaction`/transactions,
+  watchers/subscriptions use native `Store.Subscribe`, and `Bind`/`BindLocale`
+  use native slice-key property bindings applied inside native commits.
+- Notifications are coarse post-commit callbacks (one per changed config key or
+  locale switch), never per-frame polling. Mutating the store from inside a
+  notification is rejected by the native runtime with `WY_ERR_REENTRANT`.
+- Services are owner-thread confined like the runtime: other goroutines receive
+  structured `WY_ERR_WRONG_THREAD` errors (or `WY_ERR_INVALID_HANDLE` from the
+  `Element.Valid` precheck used by `Bind`/`BindLocale`), and operations after
+  `Close`/`App.Close` return `WY_ERR_INVALID_HANDLE`. `Close` is idempotent and
+  destroys the owned slice. Native slice IDs must be unique for one App
+  lifetime; destroyed slice IDs are not reused inside that App.
+- The native store is authoritative. Direct writes through the exposed slice
+  handle/locale key are observed by the service and native bindings. Default
+  slice IDs are `config.DefaultSliceID` and `i18n.DefaultSliceID`, overridable
+  via `config.WithSliceID` / `i18n.Options.SliceID`.
+
+### `config`
+
+```go
+schema, err := config.NewSchema(
+    config.StringField("app.locale", "en-US").WithEnv("LOCALE"),
+    config.IntField("ui.width", 1200).WithValidate(func(v wenyi.Value) error {
+        if v.Int64 < 320 || v.Int64 > 7680 {
+            return errors.New("width out of range")
+        }
+        return nil
+    }),
+)
+cfg, err := config.NewWithSources(app, schema, config.Sources{
+    File: "app.json",          // flat JSON object: {"ui.width": 1440}
+    EnvPrefix: "APP_",         // EnvVar "LOCALE" -> APP_LOCALE
+    Env: map[string]string{"APP_LOCALE": "zh-CN"},
+    Overrides: map[string]wenyi.Value{"ui.width": wenyi.IntValue(1600)},
+})
+```
+
+API surface:
+
+- Schema: `NewSchema`, `Schema.Keys/Fields/Field/StoreKey/Len`;
+  `Field` kinds `KindBool`, `KindInt64`, `KindFloat64`, `KindString`,
+  `KindColor`, `KindOpaque`; constructors `BoolField`, `IntField`, `FloatField`,
+  `StringField`, `ColorField`, `OpaqueField` and modifiers `WithValidate`,
+  `WithID`, `WithEnv`, `WithDescription`. Defaults are validated at schema
+  construction; `Field.ID` zero derives a deterministic FNV-1a 64-bit native key.
+- Sources: `Sources{File, Env, EnvPrefix, EnvLookup, Overrides}` merged with
+  deterministic precedence defaults < file < env < overrides. Every provided
+  layer value is parsed and validated even when overridden by a higher layer.
+  `Env` (copied map) and `EnvLookup` (for example `os.LookupEnv`) are mutually
+  exclusive.
+- Service: `New(app, schema, opts...)`, `NewWithSources(app, schema, sources,
+  opts...)`, `WithSliceID`, `WithSliceName`; `Schema`, `Slice`, `SliceID`,
+  `StoreKey`, `Snapshot`, `Get`, typed getters `Bool/Int64/Float64/String/
+  Color/Opaque`, `Set`, batch `Apply(...Update)`, transactional
+  `Update(func(*Tx) error)` (`Tx.Set`/`Tx.Get` with read-your-writes),
+  `Reload`, `Watch`/`WatchKey`, `Bind`, `Close`. `Change{Key, NativeKey, Old,
+  New}` and `Subscription.Close/Handle`.
+- Validation/rollback: `Set`/`Apply`/`Update` validate before commit and use
+  native transactions; error/panic rollback leaves live values and observers
+  untouched. `Reload` re-reads the file, re-queries env, re-validates copied
+  overrides and commits the merged snapshot in one native transaction; parse or
+  validation failures change nothing and dispatch no notification. Unchanged
+  keys are skipped by the native store. Structured `FieldError` wraps sentinels
+  `ErrSchema`, `ErrUnknownKey`, `ErrTypeMismatch`, `ErrInvalidValue`,
+  `ErrInvalidSource`, `ErrDuplicateKey`.
+
+Limitations (honest scope):
+
+- Sources are Go-side application configuration, not a UI DSL. JSON files must
+  be a single flat object keyed by metadata key; nested objects, arrays, `null`,
+  duplicate keys, unknown keys and trailing data are rejected. JSON integers
+  require integer syntax (`1.5`/`1e3` rejected), floats must be finite. Colors
+  are strings `#RRGGBB`/`#RRGGBBAA`; opaque bytes are standard base64 strings.
+- Environment values are strict strings parsed per kind (`strconv.ParseBool`,
+  base-10 int64, finite float64, raw string, hex color, base64 opaque); empty
+  values for non-string kinds fail. Derived env names upper-case ASCII letters,
+  map `.`/`-`/`/` to `_`, and prepend `EnvPrefix`; `Field.EnvVar` overrides the
+  suffix. Unrelated env variables are ignored.
+- The service does not watch files or the environment; call `Reload` explicitly.
+  `Reload` replaces live values from the layer stack (runtime `Set` changes are
+  not sticky across reload unless placed in `Sources.Overrides`). Custom
+  validators run on the owner thread and must be deterministic; panics are
+  converted to validation errors.
+- Config fields are native string/bool/int64/float64/color/opaque values; there
+  are no arrays/objects/optional-absent encodings. The service declares all
+  fields writable, so external native removal of a field leaves that field
+  absent until set/reloaded and typed getters surface the native error.
+- `Bind` uses `wenyi.Store.BindSlice`, so a nil/stale element or an element
+  wrapper used off the owner thread reports `WY_ERR_INVALID_HANDLE` from the
+  public `Element.Valid` precheck rather than `WY_ERR_WRONG_THREAD`.
+
+### `i18n`
+
+```go
+tr, err := i18n.New(app, i18n.Options{
+    DefaultLocale: "en-US",
+    InitialLocale: "zh-Hans-CN",
+    Missing:       i18n.MissingReturnKey,
+})
+err = tr.LoadJSONCatalog("zh-Hans", []byte(`{
+    "home": {"title": "你好 {name}"},
+    "items": {"one": "{count} 个", "other": "{count} 个"}
+}`))
+text, err := tr.Translate("home.title", i18n.Args{"name": "Ada"})
+items, err := tr.TranslatePlural("items", 1000, nil)
+// Locale switch commits once in the native store, updates native bindings,
+// and notifies coarse subscribers on the owner thread.
+sub, err := tr.Subscribe(func(change i18n.LocaleChange) { /* refresh UI */ })
+err = tr.BindLocale(localeLabel, wenyi.PropText, 0)
+err = tr.SetLocale("zh-Hans-CN")
+```
+
+API surface:
+
+- Locales: `Locale`, `ParseLocale`, `FallbackChain`, `Language`, `Script`,
+  `Region`, `String`. `Locale.FallbackChain` truncates subtags
+  (`zh-Hans-CN -> zh-Hans -> zh`); the service tries the active chain then the
+  configured default locale chain with duplicates removed.
+- Options/Service: `Options{DefaultLocale (required), InitialLocale, Missing,
+  PluralRules, NumberFormat, DateFormat, SliceID, SliceName}`; `New`,
+  `DefaultLocale`, `Slice`, `SliceID`, `CurrentLocale`, `SetLocale` (one native
+  transaction), `Translate`, `T`, `TranslatePlural`, `TPlural`,
+  `PluralCategory`, `FormatNumber`, `FormatDate`, `LoadCatalog`,
+  `LoadNestedCatalog`, `LoadJSONCatalog`, `LoadJSONCatalogFile`,
+  `CatalogLocales`, `Subscribe`, `BindLocale`, `Close`.
+- Messages: `Args map[string]any`; `{name}` interpolation; `{{`/`}}` escape
+  literal braces; missing args, empty/malformed placeholders and unmatched
+  braces are preserved literally. Float args use the number hook/formatter,
+  `time.Time` args use the date hook/formatter, nil becomes empty, other values
+  use `String()`/`fmt.Sprint`. `MissingPolicy` is `MissingReturnKey` (default)
+  or `MissingReturnEmpty`; `Translate`/`TranslatePlural` return policy fallback
+  text plus `*MissingKeyError{Key, Category, Locale, Tried, Policy,
+  FallbackText}` (wrapping `ErrMissingKey`). `T`/`TPlural` return policy fallback
+  text for missing keys and the key for runtime errors.
+- Catalogs: flat `map[string]string`, nested `map[string]any` (also accepts
+  nested `map[string]string`), flat/nested JSON objects, or JSON files (stdlib
+  `encoding/json`). Nested objects flatten with `.`; keys must have non-empty
+  dotted segments and values must be valid UTF-8 strings. Loads replace one
+  locale atomically; failed loads keep the previous catalog. Sentinels:
+  `ErrInvalidLocale`, `ErrInvalidCatalog`, `ErrInvalidKey`, `ErrCatalogIO`,
+  `ErrMissingKey`, `ErrInvalidOption`.
+- Pluralization: catalog keys use category suffixes (`items.count.one`,
+  `items.count.other`). `TranslatePlural` selects the category with the active
+  locale's `PluralRule`, then tries `<key>.<category>` then `<key>.other` per
+  locale in fallback order. Unless `args["count"]` is supplied, implicit
+  `count` is formatted with the number formatter/hook. Built-ins:
+  `EnglishPluralRule` (`abs(n)==1 -> one`, else `other`) and
+  `ChinesePluralRule` (simplified `0 -> zero`, `abs(n)==1 -> one`, else
+  `other`); custom `PluralRule`/`PluralRuleFunc` map entries in
+  `Options.PluralRules` take precedence along the fallback chain. Unknown
+  languages fall back to the English one/other rule.
+- Formatting: `NumberFormatFunc`/`DateFormatFunc` hooks receive the canonical
+  active locale; built-ins `DefaultNumberFormat` (en/zh comma + dot, de dot +
+  comma, fr U+202F + comma; other languages fall back to en) and
+  `DefaultDateFormat` (en `"Jan 2, 2006"`, zh `"2006年1月2日"`; other languages
+  fall back to en; no timezone conversion).
+- Locale switching: `SetLocale` canonicalizes and commits via one native
+  transaction; canonical no-op switches dispatch no notification. Native
+  `BindLocale` updates bound properties inside the native commit; `Subscribe`
+  creates one native store subscription on `LocaleKey` delivering
+  `LocaleChange{Old, New}` once per commit. Unrelated store keys and frame
+  commits do not fire callbacks.
+
+Limitations (honest scope):
+
+- Locale grammar is BCP47-like only: `language[-script][-region][-variant...]`
+  with ASCII subtags, underscore accepted and normalized; extensions,
+  private-use singleton subtags, grandfathered tags and duplicate variants are
+  rejected. There is no language negotiation against platform settings; pass
+  and switch locales explicitly.
+- Catalog keys are flat dotted strings (nested input is flattened); values are
+  strings only. There is no ICU MessageFormat, plural/select object syntax,
+  number skeleton or format specifier syntax inside messages; plural forms use
+  category-suffixed keys. Interpolation supports simple named `{name}` tokens
+  with brace escaping only.
+- Built-in plural rules are intentionally small: English one/other and a
+  simplified Chinese zero/one/other rule (not a strict CLDR claim; CLDR Chinese
+  has only `other`). Other languages need custom `PluralRule` entries; unknown
+  languages use the English one/other fallback. Non-finite counts select
+  `other` in built-ins. Plural lookup gives locale precedence over the `other`
+  fallback within that locale.
+- Built-in number/date data covers only the listed language separators and
+  patterns; it is not a CLDR/ICU database, does not format currency/percent/
+  time zones, and falls back to English for unspecified languages. Provide
+  hooks for full locale coverage; hooks must be deterministic, must not block,
+  and must not re-enter the service.
+- Catalog loading is owner-thread confined like all mutating service methods
+  and verifies native slice liveness first. Catalog tables are Go-owned
+  immutable maps swapped under a mutex; the service does not watch catalog
+  files (reload them explicitly).
+- `i18n` does not automatically subscribe to `config`. A clean integration is
+  to read a config string at startup and pass it as `Options.InitialLocale`, or
+  bridge changes explicitly on the owner thread (for example via a runtime
+  task) because calling `SetLocale` from inside a config store notification is
+  rejected as reentrant by the native store.
+- `BindLocale` uses `wenyi.Store.BindSlice`; its `Element.Valid` precheck reports
+  a nil/stale element or an element wrapper used off the owner thread as
+  `WY_ERR_INVALID_HANDLE`.
+
 ## Contract deviations (additive, Go-specific)
 
 Go does not support method overloading, so four method names shared by multiple
@@ -523,6 +750,20 @@ Coverage includes:
 - integrated headless composition test combining page builder, base components,
   application component instance, store selector binding, action-triggered
   transactions, effects and page tasks through one commit/tree dump;
+- `config` service: schema/default validation, deterministic layer precedence
+  (defaults < file < env < overrides), strict JSON/env parse errors, custom
+  validator and transaction rollback, coalesced `Apply`/`Update` notifications,
+  atomic `Reload` and rollback/no-notify on failures, watch/unsubscribe and
+  reentrancy, native property binding updates, native-authoritative reads,
+  service/App close safety and off-thread errors;
+- `i18n` service: locale parsing/canonicalization and fallback-chain resolution,
+  missing-key policies and deterministic `MissingKeyError` diagnostics,
+  interpolation edge cases, plural rules/translation (English, simplified
+  Chinese zero/one/other, custom rules), number/date default formatters and
+  hooks, flat/nested Go-map and JSON catalog loading/error atomicity,
+  transaction-backed locale switching with native bindings and coalesced
+  callbacks, reentrancy/unsubscribe, concurrent off-thread misuse rejection and
+  close/App.Close safety;
 - no-cgo proof: no `import "C"` sources and the test suite passes with
   `CGO_ENABLED=0`.
 
