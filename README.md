@@ -124,7 +124,7 @@ buffers are copied before returning to Go.
 ├── config/                            Go-side config service (schema/layers/reload/watch/bind over native Store)
 ├── i18n/                              Go-side i18n service (locales/catalogs/plural/format over native Store)
 ├── internal/cabi/                     public C structs/constants, purego API tables (app_api/app_types), loader
-├── examples/showcase/                 capability showcase (headless + visible)
+├── examples/showcase/                 capability showcase (app bar + scrollable sections, headless + visible + tests)
 ├── scripts/stage.ps1, stage.sh        stage libwenyi + sibling DLLs into ignored bin/
 ├── *_test.go                          loader/layout/app/element/events/canvas/registry/runtime tests
 └── artifacts/                         ignored headless captures and tree dumps
@@ -665,21 +665,87 @@ Other implementation notes:
 
 ## Demo
 
-`examples/showcase` is a plain base-component capability showcase (no theme, no
-custom palette/design system). It exercises all 25 base component types in
+`examples/showcase` is a plain base-component capability showcase built from
+public wenyi base components with neutral browser-like styling. It has no
+theme, design system, custom palette/token layer, package-global registry or
+demo-side optimization. It exercises all 25 base component types in
 rows/columns/containers, live events/state updates (button counters, input and
 textarea events, checkbox/toggle/radio state, range→progress sync, list
 append/select, scroll area, spinner tick), Canvas drawing, Modal/Notification/
 Tooltip overlays, and the per-App registry with a tiny local `sample` kit whose
 `sample.stat` component is created through `App.CreateComponent`.
 
+### Information architecture
+
+The showcase uses one documented shell and one shared section/panel template
+(`examples/showcase/showcase.go`, `examples/showcase/sections.go`):
+
+- **Persistent app bar** (`showcase.appbar`): title, concise subtitle,
+  version/runtime/renderer badges (`wenyi 0.1.0`, `Go 1.25.9 · purego ·
+  CGO_ENABLED=0`, `renderer: software|gpu|...`) and a right-aligned live status
+  line mirrored from the current example status. A 1px `Divider`
+  (`showcase.appbar.divider`) separates it from the scrollable content.
+- **Scrollable content viewport**: a core `ScrollArea`
+  (`showcase.content.scroll`) owns the vertical scroll; its unified core
+  scrollbar defaults are left untouched. The content column
+  (`showcase.content`) uses 24px side padding, 20px top padding, 40px bottom
+  padding and a 20px section rhythm.
+- **Six named sections**, each with a title/description header and two example
+  panels built from the same `panelSpec` template (title, purpose sentence,
+  demo column) and `exampleRow` template (96px label column, control column,
+  status lines aligned under the control column):
+
+| Section | Panels | Capability probe |
+| --- | --- | --- |
+| Actions & feedback | Buttons & live events; Spinner & badges | Button/IconButton activation, hover/pressed/disabled styles, disable switch, live clicks/status, ticking Spinner, Badge |
+| Text & inputs | Text input; Text area | Input + Clear + live status; multi-line TextArea + byte-count status |
+| Selection & range | Selection controls; Range & progress | Checkbox/Toggle/Radio state line; Range→ProgressBar sync |
+| Lists & scrolling | List; Scroll area & scrollbar | Virtualized List append/selection in a FocusScope; nested ScrollArea + standalone ScrollBar on unified core defaults |
+| Canvas & overlays | Canvas; Overlays | Retained Canvas display list; Modal/Notification/Tooltip mounted under the window root |
+| Component runtime & registry | Per-App registry; Composition primitives | `sample.stat` via `App.Use`/`App.CreateComponent`; Container/Component/Row/Column/Divider/Spacer composition |
+
+- **Responsive rules**: at launch width `>= 1000px` panels use two equal
+  columns with a 16px gutter and pixel-exact cell widths; `< 1000px` stacks to
+  one column. The app bar uses two rows at `>= 940px` and a compact three-row
+  layout below 940px so every badge and the live status stay inside the window.
+- **Size ramp** (documented constants in `showcase.go`): row controls
+  (Button, 32×32 IconButton, Input, Checkbox, Radio, Toggle) are 32px tall;
+  specialized controls keep their native proportions: Range 28px, ProgressBar
+  12px, Badge/Spinner 22px, TextArea 72px, List 122px with 24px rows, nested
+  ScrollArea 120px, standalone ScrollBar unified default width, Canvas box
+  96px, status lines 18px, panel padding 16px with a 1px border. Panels in one
+  grid row stretch to the same height.
+- **Shared interaction wiring**: all controls are built first, then one
+  `wireEvents` step attaches callbacks and initial live labels; no theme,
+  global registry or second runtime is introduced.
+
+### Captures and flags
+
 Headless capture (writes to ignored `artifacts/`):
 
 ```powershell
 $env:CGO_ENABLED = "0"
-go run ./examples/showcase --headless --frames 3 `
-  --capture artifacts/showcase.bmp --tree artifacts/showcase.json --renderer software
+$env:WENYI_LIBRARY = "D:\code\wenyi\build\shared\libwenyi.dll"
+$env:PATH = "D:\code\wenyi\build\shared;" + $env:PATH
+go build -o artifacts/showcase.exe ./examples/showcase
+
+# Software: default 1040x820 and narrow 820x820
+.\artifacts\showcase.exe --headless --frames 3 --renderer software `
+  --width 1040 --height 820 --capture artifacts/showcase.bmp --tree artifacts/showcase.json
+.\artifacts\showcase.exe --headless --frames 3 --renderer software `
+  --width 820 --height 820 --capture artifacts/showcase-narrow.bmp --tree artifacts/showcase-narrow.json
+
+# GPU (D3D12 on this host): same scene at default and narrow sizes
+.\artifacts\showcase.exe --headless --frames 3 --renderer gpu --gpu-driver d3d12 `
+  --width 1040 --height 820 --capture artifacts/showcase-gpu.bmp --tree artifacts/showcase-gpu.json
+.\artifacts\showcase.exe --headless --frames 3 --renderer gpu --gpu-driver d3d12 `
+  --width 820 --height 820 --capture artifacts/showcase-gpu-narrow.bmp --tree artifacts/showcase-gpu-narrow.json
 ```
+
+`artifacts/` is ignored; captures and tree JSON files are local evidence. The
+inspected software and GPU captures match at both sizes: the app bar stays fixed
+while the content column scrolls, all six sections stack cleanly at 820px, and
+no panel, control, status line or overlay is clipped horizontally.
 
 Flags: `--headless`, `--frames N`, `--seconds S`, `--capture file.bmp`,
 `--tree file.json`, `--renderer auto|gpu|software|null`,
@@ -695,6 +761,31 @@ go run ./examples/showcase
 # or bounded visible smoke check:
 go run ./examples/showcase --seconds 2
 ```
+
+### Showcase tests
+
+`examples/showcase/showcase_test.go` runs headless software rendering and
+asserts:
+
+- ordered section/panel catalog and responsive breakpoints/metrics;
+- all 25 base component types instantiated, app-bar content, all six sections
+  and twelve panels, List items, Canvas commands, hidden-then-open overlays,
+  `sample.stat` registry isolation, and unified standalone ScrollBar defaults
+  (no background/border/radius/padding overrides);
+- grid geometry, equal-height panel rows, label/control/status column
+  alignment, 32px control ramp, FocusScope-wrapped List actions and no
+  horizontal clipping at 1040, 820 and 640px widths;
+- main content scrolling keeps the app bar/scroll viewport fixed while sections
+  shift, plus nested ScrollArea button/status updates;
+- interactions: increment/reset/icon buttons, disable switch, range→progress,
+  checkbox/toggle/radio, input clear, list append/wrap selection, modal
+  open/confirm/cancel/hide, notification show/dismiss, tooltip show/hide,
+  spinner frame hook and committed live status text;
+- headless BMP capture dimensions and non-blank pixels at default and narrow
+  widths.
+
+Breakpoints are resolved at build time from the launch width (`--width`); a
+visible native window resize does not rebuild the page.
 
 ## Tests
 
