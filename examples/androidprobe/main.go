@@ -14,7 +14,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/dingtongbin/go-wenyi"
+	"github.com/dingtongbin/go-wenyi/pkg/wenyi"
 )
 
 func fail(op string, err error) {

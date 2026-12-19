@@ -47,7 +47,8 @@ bundle and prohibited shortcuts.
 - Desktop packages load the native library through `purego` with
   `CGO_ENABLED=0`; do not add `import "C"` to root desktop packages. Android
   cgo is limited to the existing loader/build path required by purego.
-- Keep `github.com/dingtongbin/go-wenyi` as the public root package plus the
+- Keep `github.com/dingtongbin/go-wenyi/pkg/wenyi` as the public binding
+  package plus the
   optional `config` and `i18n` Go-side services over the public native Store.
 - Do not add a `Theme`, theme tokens, theme scopes, ambient design state or
   package-global component registry. Kits are explicit per-App values.
@@ -66,7 +67,7 @@ bundle and prohibited shortcuts.
 ## Where things live
 
 ```text
-*.go                         public root package (wenyi): App/Window/Element,
+pkg/wenyi/                   public package (wenyi): App/Window/Element,
                              runtime bindings, values and events
 config/                      Go-side configuration service over native Store
 i18n/                        Go-side localization service over native Store

@@ -49,9 +49,9 @@ unsupported and are not implied by a Windows or Android pass.
 
 ## Compatibility
 
-Public Go packages in this module (`github.com/dingtongbin/go-wenyi`, its
+Public Go packages in this module (`github.com/dingtongbin/go-wenyi/pkg/wenyi`, its
 `config` and `i18n` services) follow Semantic Versioning once a release line is
-established. The root package is a thin binding over the public wenyi C ABI;
+established. The public `pkg/wenyi` package is a thin binding over the public wenyi C ABI;
 private headers, internal packages and raw C ABI declarations are not public
 contracts. Pre-1.0 releases may still make incompatible changes with a clear
 changelog entry, but published compatibility rules should be followed where
