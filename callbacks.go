@@ -4,6 +4,7 @@ package wenyi
 
 import (
 	"sync"
+	"unsafe"
 
 	"github.com/dingtongbin/go-wenyi/internal/cabi"
 	"github.com/ebitengine/purego"
@@ -27,6 +28,13 @@ type Event struct {
 	DeltaX   float32
 	DeltaY   float32
 	Pressure float32
+	// PointerID/PointerType identify touch, pen and mouse pointers. Mobile
+	// multi-touch events carry a distinct PointerID per active contact.
+	PointerID   int32
+	PointerType PointerType
+
+	Gesture      GestureKind
+	GestureScale float32
 
 	Key    int32
 	Repeat bool
@@ -36,6 +44,13 @@ type Event struct {
 
 	SelectionStart int32
 	SelectionEnd   int32
+
+	// IME composition byte offsets and candidate metadata.
+	CompositionStart  int32
+	CompositionEnd    int32
+	CandidateCount    int32
+	SelectedCandidate int32
+	Candidates        []string
 
 	// Additional decoded context (additive to the shared contract).
 	Target        uint64
@@ -47,24 +62,32 @@ type Event struct {
 
 func decodeEvent(raw *cabi.ComponentEvent) Event {
 	ev := Event{
-		ID:             raw.EventID,
-		Class:          raw.EventClass,
-		Phase:          raw.Phase,
-		Flags:          raw.Flags,
-		PointerX:       raw.PointerX,
-		PointerY:       raw.PointerY,
-		DeltaX:         raw.DeltaX,
-		DeltaY:         raw.DeltaY,
-		Pressure:       raw.Pressure,
-		Key:            raw.Key,
-		Repeat:         raw.Repeat != 0,
-		Button:         raw.Button,
-		Modifiers:      raw.Modifiers,
-		SelectionStart: raw.SelectionStart,
-		SelectionEnd:   raw.SelectionEnd,
-		Target:         raw.Target,
-		CurrentTarget:  raw.CurrentTarget,
-		PayloadKind:    raw.Payload.Kind,
+		ID:                raw.EventID,
+		Class:             raw.EventClass,
+		Phase:             raw.Phase,
+		Flags:             raw.Flags,
+		PointerX:          raw.PointerX,
+		PointerY:          raw.PointerY,
+		DeltaX:            raw.DeltaX,
+		DeltaY:            raw.DeltaY,
+		Pressure:          raw.Pressure,
+		PointerID:         raw.PointerID,
+		PointerType:       PointerType(raw.PointerType),
+		Gesture:           GestureKind(raw.Gesture),
+		GestureScale:      raw.GestureScale,
+		Key:               raw.Key,
+		Repeat:            raw.Repeat != 0,
+		Button:            raw.Button,
+		Modifiers:         raw.Modifiers,
+		SelectionStart:    raw.SelectionStart,
+		SelectionEnd:      raw.SelectionEnd,
+		CompositionStart:  raw.CompositionStart,
+		CompositionEnd:    raw.CompositionEnd,
+		CandidateCount:    raw.CandidateCount,
+		SelectedCandidate: raw.SelectedCandidate,
+		Target:            raw.Target,
+		CurrentTarget:     raw.CurrentTarget,
+		PayloadKind:       raw.Payload.Kind,
 	}
 	switch raw.Payload.Kind {
 	case cabi.ValueBool:
@@ -93,8 +116,76 @@ func decodeEvent(raw *cabi.ComponentEvent) Event {
 	if raw.Text.Data != nil && raw.Text.Len != 0 {
 		ev.Text = cStringN(raw.Text.Data, raw.Text.Len)
 	}
+	if raw.Strings != nil && raw.StringCount > 0 {
+		n := raw.StringCount
+		const maxCandidates = 4096
+		if n > maxCandidates {
+			n = maxCandidates
+		}
+		candidates := unsafe.Slice(raw.Strings, int(n))
+		ev.Candidates = make([]string, 0, len(candidates))
+		for i := range candidates {
+			if candidates[i].Data != nil && candidates[i].Len != 0 {
+				ev.Candidates = append(ev.Candidates, cStringN(candidates[i].Data, candidates[i].Len))
+			} else {
+				ev.Candidates = append(ev.Candidates, "")
+			}
+		}
+	}
 	return ev
 }
+
+// PointerType identifies the raw pointer source for pointer events.
+type PointerType int32
+
+const (
+	PointerTypeUnknown PointerType = PointerType(cabi.PointerTypeUnknown)
+	PointerTypeMouse   PointerType = PointerType(cabi.PointerTypeMouse)
+	PointerTypeTouch   PointerType = PointerType(cabi.PointerTypeTouch)
+	PointerTypePen     PointerType = PointerType(cabi.PointerTypePen)
+)
+
+// String returns the stable pointer type name.
+func (p PointerType) String() string {
+	switch p {
+	case PointerTypeUnknown:
+		return "unknown"
+	case PointerTypeMouse:
+		return "mouse"
+	case PointerTypeTouch:
+		return "touch"
+	case PointerTypePen:
+		return "pen"
+	default:
+		return "pointer"
+	}
+}
+
+// GestureKind mirrors wy_gesture_kind for WY_EVENT_GESTURE payloads.
+type GestureKind int32
+
+const (
+	GesturePinch GestureKind = GestureKind(cabi.GesturePinch)
+	GesturePan   GestureKind = GestureKind(cabi.GesturePan)
+)
+
+// String returns the stable gesture kind name.
+func (g GestureKind) String() string {
+	switch g {
+	case GesturePinch:
+		return "pinch"
+	case GesturePan:
+		return "pan"
+	default:
+		return "gesture"
+	}
+}
+
+// IsTouch reports whether the event came from a touch pointer.
+func (e Event) IsTouch() bool { return e.PointerType == PointerTypeTouch }
+
+// IsPen reports whether the event came from a pen/stylus pointer.
+func (e Event) IsPen() bool { return e.PointerType == PointerTypePen }
 
 // componentCallbackRegistry maps small integer callback ids to Go closures. A
 // single process-wide purego callback thunk dispatches through this table, so

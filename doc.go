@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package wenyi is a pure-Go binding and component composition host over the
-// public wenyi C ABI, loaded dynamically with purego (no cgo).
+// Package wenyi is a thin Go binding and component composition host over the
+// public wenyi C ABI, loaded dynamically with purego. Desktop builds use no
+// cgo; Android builds require CGO_ENABLED=1 with an Android NDK clang as CC
+// because purego v0.11.3's Android dlopen path uses cgo. The binding source
+// itself contains no cgo.
 //
 // The package wraps only the public headers include/wenyi/wenyi.h,
 // wenyi_components.h, wenyi_app.h and the public diagnostics tier

@@ -2,17 +2,21 @@
 
 Pure-Go binding and component composition host over the public
 [wenyi](https://github.com/dingtongbin/wenyi) C ABI, loaded dynamically with
-[`purego`](https://github.com/ebitengine/purego) (`v0.11.3`). No cgo, no C
-toolchain, no private headers, no second UI runtime.
+[`purego`](https://github.com/ebitengine/purego) (`v0.11.3`). Desktop builds use
+no cgo and no C toolchain; Android builds require `CGO_ENABLED=1` with the
+Android NDK clang because purego v0.11.3 implements Android `dlopen` through
+cgo (see [Android](#android-partial-emulator-evidence-only)). No private
+headers and no second UI runtime.
 
 - Module: `github.com/dingtongbin/go-wenyi`
 - Public package: `wenyi` (repository root)
-- Framework service packages: `config` (`config/`) and `i18n` (`i18n/`) — optional
+- Framework service packages: `config` (`config/`) and `i18n` (`i18n/`) - optional
   Go-side application configuration/localization services over the public
   runtime Store, outside the wenyi core C ABI
 - Native dependency: `libwenyi.dll` (+ `SDL3.dll`, `libfreetype-6.dll`,
-  `libharfbuzz-0.dll`) built from wenyi commit `eb09739`, unified public ABI
-  `0.1.0`.
+  `libharfbuzz-0.dll`) built from wenyi commit `a9a1791+`, unified public ABI
+  `0.1.0`. Android uses `libwenyi.so` + `libSDL3.so` from the wenyi
+  `android-x86_64` / `android` CMake presets.
 
 ## What this is
 
@@ -93,6 +97,7 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_query_item` | 216 | |
 | `wy_error` / `wy_abi_identity` | 80 / 120 | |
 | `wy_a11y_info` / `wy_app_config` / `wy_scale_info` | 48 / 32 / 80 | |
+| `wy_system_theme` / `wy_info` / `wy_window_metrics` | 28 / 104 / 36 | public platform/capability and window metric records |
 
 Every descriptor created by the binding sets `struct_size` to the exact record
 size. String C arguments are NUL-terminated (or explicit-length) and kept alive
@@ -104,6 +109,8 @@ buffers are copied before returning to Go.
 ```text
 .
 ├── doc.go, errors.go, loader.go       library resolution, purego binding load, status/error
+├── loader_android.go, loader_notandroid.go  /proc/self/maps Android native library dir discovery
+├── platform.go                        PlatformInfo, WindowMetrics, SetIMEArea, SetFullscreen, cap bits
 ├── values.go                          Color, Style/TextStyle builders, enums, Rect
 ├── app.go                             App, Window, owner-thread Run loop, fonts, loading
 ├── runtime.go                         App.Runtime, feature/info/error/context/pump, scene bridges
@@ -112,7 +119,7 @@ buffers are copied before returning to Go.
 ├── runtime_store.go                   Store slices, transactions, selectors, subscriptions, bindings
 ├── runtime_components.go              definitions, instances, props/state/slots/context/effects/keyed children
 ├── runtime_router.go                  routes, router stacks (app/window), pages, loaders, view state
-├── runtime_windows.go                 runtime window registry and lifecycle metadata
+├── runtime_window_registry.go         runtime window registry and lifecycle metadata
 ├── runtime_messages.go                typed message bus, request/reply, cancellation
 ├── runtime_tasks.go                   owner-thread tasks, delayed timers, injectable clock
 ├── runtime_props.go                   public WY_PROP_* property constants
@@ -125,10 +132,17 @@ buffers are copied before returning to Go.
 ├── i18n/                              Go-side i18n service (locales/catalogs/plural/format over native Store)
 ├── internal/cabi/                     public C structs/constants, purego API tables (app_api/app_types), loader
 ├── examples/showcase/                 capability showcase (app bar + scrollable sections, headless + visible + tests)
+├── examples/androidprobe/             pure-Go Android headless binding probe (no cgo source)
+├── examples/androidapp/               separate Go module + AGP shell: c-shared JNI host harness
 ├── scripts/stage.ps1, stage.sh        stage libwenyi + sibling DLLs into ignored bin/
+├── scripts/build-android.ps1          cross-build Android probe + Go c-shared library with NDK clang
 ├── *_test.go                          loader/layout/app/element/events/canvas/registry/runtime tests
-└── artifacts/                         ignored headless captures and tree dumps
+└── artifacts/                         ignored headless captures, tree dumps and Android emulator evidence
 ```
+
+The runtime window registry source file was renamed from `runtime_windows.go`
+to `runtime_window_registry.go`; the old name was excluded by Go's `_windows`
+GOOS filename rule on non-Windows targets (including Android).
 
 ### Threading and lifetime
 
@@ -153,6 +167,8 @@ buffers are copied before returning to Go.
 1. `AppOptions.LibraryPath` (or `Load(path)`), exclusive when set.
 2. `WENYI_LIBRARY`, exclusive when set.
 3. `WENYI_ROOT/build/shared[/(Release|Debug)]`, `WENYI_ROOT`;
+   on Android, directories of mapped `.so` files from `/proc/self/maps` (the
+   APK native library directory);
    `./bin`, `./lib`; `<exe-dir>/bin`, `<exe-dir>/lib`, `<exe-dir>`; `./`.
 4. Development fallback `../wenyi/build/shared` and
    `../../wenyi/build/shared` relative to the working directory and executable
@@ -161,8 +177,15 @@ buffers are copied before returning to Go.
 On Windows the loader calls `LoadLibraryExW` with
 `LOAD_WITH_ALTERED_SEARCH_PATH` and prepends the library directory to `PATH`, so
 sibling dependencies (`SDL3.dll`, `libfreetype-6.dll`, `libharfbuzz-0.dll`)
-resolve from the same directory. The first successful load is process-wide;
-`LoadedLibraryPath()` reports it.
+resolve from the same directory. On Android and Unix, purego calls `dlopen`
+with `RTLD_NOW`; sibling `libSDL3.so` must be resolvable by the platform linker
+namespace (APK `jniLibs` directory, or `LD_LIBRARY_PATH` for adb-shell binaries).
+The first successful load is process-wide; `LoadedLibraryPath()` reports it.
+Resolution and load failures are structured `*wenyi.Error` values:
+`ResolveLibraryPath` / `WY_ERR_NOT_FOUND` for missing files (message lists tried
+paths), `LoadLibrary` / `WY_ERR_PLATFORM` for `dlopen` failure with
+`GOOS/GOARCH` context, and `BindPublicABI` / `WY_ERR_UNSUPPORTED` for symbol
+binding failure.
 
 ### Staging the native library
 
@@ -180,6 +203,150 @@ $env:WENYI_LIBRARY = "D:\code\wenyi\build\shared\libwenyi.dll"
 # Option C: use a wenyi checkout root
 $env:WENYI_ROOT = "D:\code\wenyi"
 ```
+
+## Android (partial, emulator evidence only)
+
+Android is a **partial** platform row in wenyi core (not a support pass), and
+the Go-side layer below is verified only on the local Android 15 x86_64
+emulator (`wenyi_api35`). No Android hardware was attached; emulator-only
+evidence does not satisfy the real-device gate. `go-wenyi-vant` and
+`examples/showcase` were not built or run on Android.
+
+### purego / cgo finding
+
+`purego v0.11.3` does not support Android with `CGO_ENABLED=0`:
+
+- `purego/dlfcn.go` and the no-cgo Linux stubs are gated off by `!android`;
+  `purego/dlfcn_android.go` forwards `Dlopen`/`Dlsym`/`Dlclose` to
+  `internal/cgo`, whose implementation is cgo-only (`import "C"`).
+- Measured cross-build (Go 1.25.9, `CGO_ENABLED=0 GOOS=android GOARCH=arm64
+  go build ./...`) fails in the dependency with:
+  `purego@v0.11.3/dlfcn_android.go:21:13: undefined: cgo.Dlopen` (also
+  `Dlsym`, `Dlclose`).
+- With `CGO_ENABLED=1` and NDK clang `28.2.13676358` as `CC`, the binding
+  builds for `android/amd64` and `android/arm64` and both callbacks and
+  `RegisterFunc` work. Desktop builds remain `CGO_ENABLED=0` purego; the
+  binding module still contains no `import "C"`.
+
+Use NDK 35-target clang wrappers (`x86_64-linux-android35-clang.cmd`,
+`aarch64-linux-android35-clang.cmd`) from
+`$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/windows-x86_64/bin`.
+`GOARCH` is Go's `amd64` for x86_64 (ABI `x86_64`) and `arm64` (ABI
+`arm64-v8a`).
+
+### Loading and platform hooks
+
+- Android resolves `libwenyi.so` via `AppOptions.LibraryPath`/`Load(path)`
+  (exclusive), `WENYI_LIBRARY` (exclusive), `WENYI_ROOT`, then directories of
+  mapped `.so` files parsed from `/proc/self/maps` (the APK native library
+  directory, e.g. `/data/app/.../lib/x86_64`), then the regular candidates.
+  The Go probe on adb shell ran with
+  `LD_LIBRARY_PATH=/data/local/tmp/wenyi-go` and
+  `WENYI_LIBRARY=/data/local/tmp/wenyi-go/libwenyi.so`. The APK harness ran
+  without `WENYI_LIBRARY`/`LibraryPath` and resolved `libwenyi.so` from the APK
+  native library directory discovered through `/proc/self/maps`.
+- `App.PlatformInfo()` wraps `wy_context_get_info` (`wy_info`): selected
+  `PlatformID` (`"android"` for the Android SDL3 profile, `"sdl3"` alias,
+  `"headless"` for headless contexts), `BackendID`, renderer, driver/adapter,
+  pixel size/scale, and input/service/font capability masks. `AppOptions`
+  already exposes `PlatformID`/`BackendID`; an explicit missing adapter returns
+  `WY_ERR_UNSUPPORTED`.
+- `Window.Metrics()` wraps `wy_window_get_metrics`: logical/pixel client size,
+  combined and display scale, focused/visible/minimized/fullscreen/maximized.
+- `WindowOptions.Fullscreen` and `Window.SetFullscreen(bool)` wrap the public
+  window fullscreen field/`wy_window_set_fullscreen` call.
+- `Window.SetIMEArea(rect, caretX)` wraps `wy_context_set_ime_area` for custom
+  input placement; framework text inputs also trigger core IME placement
+  automatically on focus.
+- `Window.Run` pumps plus dispatches input through `wy_window_pump_events`;
+  `RunOptions.OnEvent` receives `WindowEvent` lifecycle records:
+  Android rotation is `WindowEventResized` (observed `1080x2400 -> 2400x1080`
+  and back), background/resume are minimized/restored plus focus lost/gained,
+  and back is normalized to `WY_KEY_ESCAPE` (`27`) key-down delivered to the
+  focused element subscription. `Event` now also decodes touch/pen pointer
+  `PointerID`/`PointerType`/`Pressure`, gesture `Gesture`/`GestureScale`,
+  IME composition offsets and candidate metadata (`Candidates` strings) on the
+  existing component callbacks. No per-frame/per-property sync was added; the
+  new platform queries are explicit coarse calls.
+- Public C ABI gaps (not bypassed in Go): there is no safe-area/cutout inset,
+  status bar/system bar visibility or color, or orientation-lock field in
+  `wy_window_metrics`, `wy_info`, `wy_scale_info` or `wy_window_desc`
+  (`wy_insets` is a generic value variant, not a window safe-area query), and
+  no Android `AccessibilityNodeInfo` bridge (`a11y_available()` reports false;
+  core returns `WY_ERR_UNSUPPORTED`). A future core app ABI addition would be
+  needed to expose those without platform code moving into Go.
+
+### Build, probe and harness
+
+```powershell
+# Cross-build probe + c-shared harness for x86_64 and arm64-v8a
+powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -Arch all -StageJniLibs
+# Single ABI
+powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -Arch amd64 -StageJniLibs
+```
+
+Outputs: `artifacts/android/x86_64/{wenyi-androidprobe,libwengigo.so,libwengigo.h}`
+and `artifacts/android/arm64-v8a/{wenyi-androidprobe,libwengigo.so,libwengigo.h}`
+(the header is generated by cgo for `-buildmode=c-shared`). With
+`-StageJniLibs`, the script copies `libwengigo.so`, wenyi core
+`build/android-x86_64/libwenyi.so` + `_deps/sdl3/libSDL3.so` (or
+`build/android/...` for arm64) into
+`examples/androidapp/android/app/src/main/jniLibs/<abi>/`.
+
+Headless probe on emulator (emulator only):
+
+```powershell
+$adb = 'D:\tools\android-sdk\platform-tools\adb.exe'
+& $adb shell 'mkdir -p /data/local/tmp/wenyi-go'
+& $adb push artifacts/android/x86_64/wenyi-androidprobe /data/local/tmp/wenyi-go/
+& $adb push D:\code\wenyi\build\android-x86_64\libwenyi.so /data/local/tmp/wenyi-go/
+& $adb push D:\code\wenyi\build\android-x86_64\_deps\sdl3\libSDL3.so /data/local/tmp/wenyi-go/
+& $adb shell 'chmod 755 /data/local/tmp/wenyi-go/wenyi-androidprobe && cd /data/local/tmp/wenyi-go && LD_LIBRARY_PATH=/data/local/tmp/wenyi-go WENYI_LIBRARY=/data/local/tmp/wenyi-go/libwenyi.so ./wenyi-androidprobe --capture probe.bmp --tree probe.json'
+```
+
+Measured (emulator `wenyi_api35`, Android 15 x86_64, 2026-12-19):
+library `/data/local/tmp/wenyi-go/libwenyi.so`, version `0.1.0`, ABI `0.1.0`,
+feature `1`, platform `headless`, backend `software`, renderer `2`, pixel
+`640x480`, tree `2173` bytes, capture `1228854` bytes, 3 frames. Cross-built
+artifacts: x86_64 probe `3542064` bytes, `libwengigo.so` `3479592` bytes;
+arm64-v8a probe `3442312` bytes, `libwengigo.so` `3384032` bytes. The arm64
+probe was not run (no arm64 device/emulator image).
+
+Full window/input/lifecycle harness (separate Go module
+`examples/androidapp`, c-shared `libwengigo.so` + AGP shell extending SDL's
+`SDLActivity`): see [`examples/androidapp/README.md`](examples/androidapp/README.md).
+Measured emulator-only logcat (`adb logcat -s wenyi-go`) with the x86_64 APK:
+
+```text
+platform=android backend=software renderer=2 driver=software adapter=cpu pixel=800x600 scale=1.00 input=0x3f services=0x3d fonts=0x1 software_fallback=true
+metrics logical=411x914 pixel=1080x2400 scale=2.62 display_scale=2.62 focused=true visible=true fullscreen=false minimized=false
+window_event type=6/8/9 ... (focus gained, resized, DPI changed)
+pointer event=0x23/0x20/0x21 id=2 type=touch ... pressure=1.00/0.00
+key_down key=104/101/108/111 ...; text event=0x32 text="h"...; key_down key=27 (back/Escape)
+window_event type=8 width=2400 height=1080 ... (rotation) and back to 1080x2400
+HOME/resume: window_event types 7/6 (focus) and 3/4 (minimized/restored)
+```
+
+The screenshot showed the focused `Input` with typed text (`hello`) and the
+Android soft keyboard. `RendererGPU` requested the GPU backend with the default
+software fallback; the emulator run selected `backend=software`
+`software_fallback=true` (emulator started with
+`-gpu swiftshader_indirect -feature -Vulkan`). Core GPU/Vulkan emulator
+evidence is separate in the wenyi repository; no Android hardware result
+exists.
+
+Final debug APK with both `arm64-v8a` and `x86_64` jniLibs (`libSDL3.so`,
+`libwengigo.so`, `libwenyi.so` each): `8,607,216` bytes, built by AGP 9.0.1 /
+Gradle 9.1.0; installed and launched on the x86_64 emulator. Local evidence
+under ignored `artifacts/android/evidence/`: `androidprobe_headless.{bmp,txt}`,
+`androidprobe_headless_tree.json`, `androidapp_final.logcat.txt`,
+`androidapp_session.logcat.txt`, `androidapp_window.png` (keyboard/text `hello`)
+and `androidapp_window_final.png`.
+
+Limitations: emulator-only; cgo required for the Android Go build; Android
+debug APK only (no release signing/AAB); no real IME composition/candidate
+verification beyond ASCII `adb input text`; no Android accessibility bridge;
+no safe-area/status-bar ABI; no Android performance measurements.
 
 ## Quick start
 
@@ -264,8 +431,14 @@ Enums: `Display*`, `Position*`, `Align*`, `Justify*`, `Overflow*`, `Cursor*`,
 calls `OnFrame(dt)`, commits, presents when `Present` is true and non-headless,
 and idle-waits via `wy_context_wait_idle` when nothing is dirty.
 
-`WindowOptions` booleans are literal: `Show`, `Resizable` and `HighDPI` default
-to `false` in a zero struct; set them explicitly (the showcase does).
+Platform/mobile additions: `App.PlatformInfo() (PlatformInfo, error)` (from
+`wy_context_get_info`), `Window.Metrics() (WindowMetrics, error)` (from
+`wy_window_get_metrics`), `Window.SetFullscreen(bool) error`,
+`Window.SetIMEArea(rect, caretX) error` (from `wy_context_set_ime_area`), and
+input/service/font capability bit constants (`InputCap*`, `ServiceCap*`,
+`FontCap*`). `WindowOptions` booleans are literal: `Show`, `Resizable`,
+`HighDPI`, `Fullscreen` default to `false` in a zero struct; set them
+explicitly (the showcase does).
 
 ### Application runtime (`wenyi_app.h`, all 123 functions)
 
@@ -360,8 +533,14 @@ Events: `Subscribe(classMask, eventID, fn)`, `OnActivate`, `OnToggle`,
 `OnValueChange`, `OnSelect`, `OnTextInput`, `OnHoverChange`, `OnPressedChange`,
 `OnFocusChange`, `OnEnabledChange`, `OnScroll`, `OnItemSelected`,
 `OnItemActivated`, `OnDismissed`. `EventClassMask` and event class/event ID
-constants are exported. `Subscription.Close()` unsubscribes and releases the Go
-closure; `Window.Close` / `App.Close` release remaining subscriptions safely.
+constants are exported. `Event` carries pointer/touch fields (`PointerID`,
+`PointerType` with `PointerType*` constants, `Pressure`, `IsTouch()`,
+`IsPen()`), gesture fields (`Gesture`/`GestureKind` constants, `GestureScale`),
+key fields (`Key`, `Repeat`, `Button`, `Modifiers`) and IME fields
+(`CompositionStart`/`CompositionEnd`, `CandidateCount`,
+`SelectedCandidate`, `Candidates`). `Subscription.Close()` unsubscribes and
+releases the Go closure; `Window.Close` / `App.Close` release remaining
+subscriptions safely.
 
 Convenience methods: see `element.go` for the full contract list (labels,
 values, placeholders, checked/group/select, range bounds/step/increment,
@@ -838,6 +1017,14 @@ Coverage includes:
 - coarse-grained ABI audit test counting wrapped ABI calls to prove batch
   props/reconcile/transactions/pump and zero Go `ComponentSet` calls during
   native binding updates;
+- Android Go-side layer: `libraryFileNameFor`/Android `libwenyi.so` selection,
+  `/proc/self/maps` native library dir parsing, Android resolution order
+  (`WENYI_LIBRARY`/override/`WENYI_ROOT`/mapped dirs), structured
+  `ResolveLibraryPath`/`LoadLibrary` errors, `App.PlatformInfo()` capability
+  snapshots, `Window.SetIMEArea`/headless unsupported status paths, and
+  touch/gesture/IME `Event` decoding; Android cross-compile was verified
+  separately with NDK clang (`CGO_ENABLED=1`) because purego v0.11.3's Android
+  loader requires cgo.
 - integrated headless composition test combining page builder, base components,
   application component instance, store selector binding, action-triggered
   transactions, effects and page tasks through one commit/tree dump;
@@ -855,8 +1042,9 @@ Coverage includes:
   transaction-backed locale switching with native bindings and coalesced
   callbacks, reentrancy/unsubscribe, concurrent off-thread misuse rejection and
   close/App.Close safety;
-- no-cgo proof: no `import "C"` sources and the test suite passes with
-  `CGO_ENABLED=0`.
+- no-cgo proof for the binding module: no `import "C"` sources in the root
+  module (nested module `examples/androidapp` holds the cgo JNI export harness)
+  and the test suite passes with `CGO_ENABLED=0`.
 
 ## License
 

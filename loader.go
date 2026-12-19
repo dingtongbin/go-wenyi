@@ -5,6 +5,7 @@ package wenyi
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -25,10 +26,16 @@ var (
 )
 
 func libraryFileName() string {
-	switch runtime.GOOS {
+	return libraryFileNameFor(runtime.GOOS)
+}
+
+// libraryFileNameFor returns the shared library file name for goos. Android,
+// Linux and other Unix targets use libwenyi.so; Windows uses libwenyi.dll.
+func libraryFileNameFor(goos string) string {
+	switch goos {
 	case "windows":
 		return "libwenyi.dll"
-	case "darwin":
+	case "darwin", "ios":
 		return "libwenyi.dylib"
 	default:
 		return "libwenyi.so"
@@ -59,6 +66,35 @@ func workingDir() string {
 	return dir
 }
 
+// parseMapsLibraryDirs extracts the unique directories of memory-mapped shared
+// objects from Linux/Android /proc/self/maps text. On Android an app's native
+// libraries share one APK jniLibs directory; scanning maps finds that directory
+// without a JNI call or a second platform bridge.
+func parseMapsLibraryDirs(maps string) []string {
+	seen := make(map[string]bool)
+	var dirs []string
+	for _, line := range strings.Split(maps, "\n") {
+		slash := strings.IndexByte(line, '/')
+		if slash < 0 {
+			continue
+		}
+		file := strings.TrimSpace(line[slash:])
+		if strings.HasSuffix(file, " (deleted)") {
+			file = strings.TrimSuffix(file, " (deleted)")
+		}
+		if !strings.HasSuffix(file, ".so") {
+			continue
+		}
+		dir := path.Dir(file)
+		if dir == "" || dir == "." || dir == "/" || seen[dir] {
+			continue
+		}
+		seen[dir] = true
+		dirs = append(dirs, dir)
+	}
+	return dirs
+}
+
 // ResolveLibraryPath applies the documented library resolution order:
 //
 //  1. explicit override (AppOptions.LibraryPath or Load argument)
@@ -66,10 +102,17 @@ func workingDir() string {
 //  3. WENYI_ROOT/build/shared, local bin/ and executable directory candidates
 //  4. development fallback ../wenyi/build/shared
 //
-// It returns the first existing file. Explicit override and WENYI_LIBRARY are
-// used exclusively when set.
+// On Android, directories of mapped shared objects from /proc/self/maps (the
+// APK native library directory) are searched between WENYI_ROOT and the local
+// candidates. It returns the first existing file. Explicit override and
+// WENYI_LIBRARY are used exclusively when set. Failures are structured *Error
+// values with StatusNotFound.
 func ResolveLibraryPath(override string) (string, error) {
-	name := libraryFileName()
+	return resolveLibraryPath(runtime.GOOS, override, os.Getenv, workingDir(), executableDir(), androidNativeLibraryDirs())
+}
+
+func resolveLibraryPath(goos, override string, getenv func(string) string, cwd, exeDir string, androidDirs []string) (string, error) {
+	name := libraryFileNameFor(goos)
 	absClean := func(p string) string {
 		if p == "" {
 			return ""
@@ -83,17 +126,17 @@ func ResolveLibraryPath(override string) (string, error) {
 		if existingFile(override) {
 			return absClean(override), nil
 		}
-		return "", fmt.Errorf("wenyi library not found at explicit path %q", override)
+		return "", &Error{Op: "ResolveLibraryPath", Status: StatusNotFound,
+			Message: fmt.Sprintf("wenyi library not found at explicit path %q", override)}
 	}
-	if env := os.Getenv("WENYI_LIBRARY"); env != "" {
+	if env := getenv("WENYI_LIBRARY"); env != "" {
 		if existingFile(env) {
 			return absClean(env), nil
 		}
-		return "", fmt.Errorf("WENYI_LIBRARY points to a missing file: %q", env)
+		return "", &Error{Op: "ResolveLibraryPath", Status: StatusNotFound,
+			Message: fmt.Sprintf("WENYI_LIBRARY points to a missing file: %q", env)}
 	}
 
-	cwd := workingDir()
-	exeDir := executableDir()
 	var candidates []string
 	add := func(dir string) {
 		if dir == "" {
@@ -101,11 +144,16 @@ func ResolveLibraryPath(override string) (string, error) {
 		}
 		candidates = append(candidates, filepath.Join(dir, name))
 	}
-	if root := os.Getenv("WENYI_ROOT"); root != "" {
+	if root := getenv("WENYI_ROOT"); root != "" {
 		add(filepath.Join(root, "build", "shared"))
 		add(filepath.Join(root, "build", "shared", "Release"))
 		add(filepath.Join(root, "build", "shared", "Debug"))
 		add(root)
+	}
+	if goos == "android" {
+		for _, dir := range androidDirs {
+			add(dir)
+		}
 	}
 	if cwd != "" {
 		add(filepath.Join(cwd, "bin"))
@@ -143,9 +191,11 @@ func ResolveLibraryPath(override string) (string, error) {
 		}
 	}
 	if len(tried) == 0 {
-		return "", fmt.Errorf("wenyi library %s not found; set WENYI_LIBRARY or AppOptions.LibraryPath", name)
+		return "", &Error{Op: "ResolveLibraryPath", Status: StatusNotFound,
+			Message: fmt.Sprintf("wenyi library %s not found; set WENYI_LIBRARY or AppOptions.LibraryPath", name)}
 	}
-	return "", fmt.Errorf("wenyi library %s not found; tried:\n  %s", name, strings.Join(tried, "\n  "))
+	return "", &Error{Op: "ResolveLibraryPath", Status: StatusNotFound,
+		Message: fmt.Sprintf("wenyi library %s not found; tried:\n  %s", name, strings.Join(tried, "\n  "))}
 }
 
 func prependLibraryDirToPath(path string) {
@@ -179,7 +229,8 @@ func ensureLoaded(override string) (*cabi.API, error) {
 	defer libMu.Unlock()
 	if libAPI != nil {
 		if override != "" && !existingFile(override) {
-			return nil, fmt.Errorf("wenyi library not found at explicit path %q", override)
+			return nil, &Error{Op: "ResolveLibraryPath", Status: StatusNotFound,
+				Message: fmt.Sprintf("wenyi library not found at explicit path %q", override)}
 		}
 		return libAPI, nil
 	}
@@ -190,12 +241,14 @@ func ensureLoaded(override string) (*cabi.API, error) {
 	prependLibraryDirToPath(path)
 	handle, err := cabi.LoadLibrary(path)
 	if err != nil {
-		return nil, fmt.Errorf("wenyi: load library: %w", err)
+		return nil, &Error{Op: "LoadLibrary", Status: StatusPlatform,
+			Message: fmt.Sprintf("%v (%s/%s)", err, runtime.GOOS, runtime.GOARCH)}
 	}
 	api, err := cabi.Bind(handle)
 	if err != nil {
 		cabi.FreeLibrary(handle)
-		return nil, fmt.Errorf("wenyi: bind public ABI: %w", err)
+		return nil, &Error{Op: "BindPublicABI", Status: StatusUnsupported,
+			Message: fmt.Sprintf("bind public ABI: %v (%s/%s)", err, runtime.GOOS, runtime.GOARCH)}
 	}
 	libHandle = handle
 	libAPI = api

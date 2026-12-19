@@ -39,6 +39,8 @@ type API struct {
 	ContextCaptureBMP    func(ctx unsafe.Pointer, path *byte) int32
 	ContextDumpTree      func(ctx unsafe.Pointer, out *unsafe.Pointer) int32
 	ContextGetScaleInfo  func(ctx unsafe.Pointer, out *ScaleInfo) int32
+	ContextGetInfo       func(ctx unsafe.Pointer, out *Info) int32
+	ContextSetIMEArea    func(ctx unsafe.Pointer, rect Rect, caretX float32) int32
 
 	// Diagnostics input injection (public wenyi_diagnostics.h tier).
 	ContextInjectPointer func(ctx unsafe.Pointer, eventType int32, x, y float32, button uint32) int32
@@ -51,21 +53,23 @@ type API struct {
 	BufferRelease func(buffer unsafe.Pointer)
 
 	// Windows.
-	WindowCreate       func(ctx unsafe.Pointer, desc *WindowDesc, out *unsafe.Pointer) int32
-	WindowDestroy      func(window unsafe.Pointer)
-	WindowShow         func(window unsafe.Pointer, show uint8) int32
-	WindowSetTitle     func(window unsafe.Pointer, title *byte) int32
-	WindowPumpEvents   func(window unsafe.Pointer, fn uintptr, user uintptr) int32
-	WindowContext      func(window unsafe.Pointer) unsafe.Pointer
-	WindowRoot         func(window unsafe.Pointer) uint64
-	WindowCommit       func(window unsafe.Pointer, flags uint32) uint64
-	WindowFrame        func(window unsafe.Pointer, dt float64) int32
-	WindowRequestFrame func(window unsafe.Pointer)
-	WindowNeedsFrame   func(window unsafe.Pointer) uint8
-	WindowPresent      func(window unsafe.Pointer) int32
-	WindowCaptureBMP   func(window unsafe.Pointer, path *byte) int32
-	WindowDumpTree     func(window unsafe.Pointer, out *unsafe.Pointer) int32
-	WindowRequestClose func(window unsafe.Pointer) int32
+	WindowCreate        func(ctx unsafe.Pointer, desc *WindowDesc, out *unsafe.Pointer) int32
+	WindowDestroy       func(window unsafe.Pointer)
+	WindowShow          func(window unsafe.Pointer, show uint8) int32
+	WindowSetTitle      func(window unsafe.Pointer, title *byte) int32
+	WindowPumpEvents    func(window unsafe.Pointer, fn uintptr, user uintptr) int32
+	WindowContext       func(window unsafe.Pointer) unsafe.Pointer
+	WindowRoot          func(window unsafe.Pointer) uint64
+	WindowCommit        func(window unsafe.Pointer, flags uint32) uint64
+	WindowFrame         func(window unsafe.Pointer, dt float64) int32
+	WindowRequestFrame  func(window unsafe.Pointer)
+	WindowNeedsFrame    func(window unsafe.Pointer) uint8
+	WindowPresent       func(window unsafe.Pointer) int32
+	WindowCaptureBMP    func(window unsafe.Pointer, path *byte) int32
+	WindowDumpTree      func(window unsafe.Pointer, out *unsafe.Pointer) int32
+	WindowRequestClose  func(window unsafe.Pointer) int32
+	WindowGetMetrics    func(window unsafe.Pointer, out *WindowMetrics) int32
+	WindowSetFullscreen func(window unsafe.Pointer, fullscreen uint8) int32
 
 	// Fonts.
 	FontDefault func(ctx unsafe.Pointer) uint64
@@ -164,6 +168,8 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_context_capture_bmp", &api.ContextCaptureBMP)
 	bindFn("wy_context_dump_tree", &api.ContextDumpTree)
 	bindFn("wy_context_get_scale_info", &api.ContextGetScaleInfo)
+	bindFn("wy_context_get_info", &api.ContextGetInfo)
+	bindFn("wy_context_set_ime_area", &api.ContextSetIMEArea)
 
 	bindFn("wy_context_inject_pointer", &api.ContextInjectPointer)
 	bindFn("wy_context_inject_key", &api.ContextInjectKey)
@@ -188,6 +194,8 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_window_capture_bmp", &api.WindowCaptureBMP)
 	bindFn("wy_window_dump_tree", &api.WindowDumpTree)
 	bindFn("wy_window_request_close", &api.WindowRequestClose)
+	bindFn("wy_window_get_metrics", &api.WindowGetMetrics)
+	bindFn("wy_window_set_fullscreen", &api.WindowSetFullscreen)
 
 	bindFn("wy_font_default", &api.FontDefault)
 	bindFn("wy_font_load", &api.FontLoad)

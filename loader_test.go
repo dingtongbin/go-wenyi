@@ -203,6 +203,14 @@ func TestNoCgoSources(t *testing.T) {
 			if name == ".git" || name == "artifacts" || name == "bin" {
 				return filepath.SkipDir
 			}
+			// A nested go.mod marks a separate module (for example the Android
+			// JNI host harness in examples/androidapp) that is not part of the
+			// binding module's no-cgo proof.
+			if path != root {
+				if _, statErr := os.Stat(filepath.Join(path, "go.mod")); statErr == nil {
+					return filepath.SkipDir
+				}
+			}
 			return nil
 		}
 		if !strings.HasSuffix(path, ".go") {

@@ -34,6 +34,49 @@ const (
 	ErrQuery             int32 = -25
 )
 
+// Pointer types (wy_pointer_type).
+const (
+	PointerTypeUnknown int32 = -1
+	PointerTypeMouse   int32 = 0
+	PointerTypeTouch   int32 = 1
+	PointerTypePen     int32 = 2
+)
+
+// Gesture kinds (wy_gesture_kind).
+const (
+	GesturePinch int32 = 0
+	GesturePan   int32 = 1
+)
+
+// Input capability bits (WY_INPUT_CAP_*).
+const (
+	InputCapPointer        uint32 = 1 << 0
+	InputCapMultiPointer   uint32 = 1 << 1
+	InputCapPressure       uint32 = 1 << 2
+	InputCapTouch          uint32 = 1 << 3
+	InputCapPen            uint32 = 1 << 4
+	InputCapGesture        uint32 = 1 << 5
+	InputCapCursor         uint32 = 1 << 6
+	InputCapPointerCapture uint32 = 1 << 7
+)
+
+// Service capability bits (WY_SERVICE_CAP_*).
+const (
+	ServiceCapClipboardText uint32 = 1 << 0
+	ServiceCapDragDrop      uint32 = 1 << 1
+	ServiceCapDialogOpen    uint32 = 1 << 2
+	ServiceCapDialogSave    uint32 = 1 << 3
+	ServiceCapDialogMessage uint32 = 1 << 4
+	ServiceCapSystemTheme   uint32 = 1 << 5
+)
+
+// Font capability bits (WY_FONT_CAP_*).
+const (
+	FontCapSystemFallback uint32 = 1 << 0
+	FontCapFontDir        uint32 = 1 << 1
+	FontCapColorEmoji     uint32 = 1 << 2
+)
+
 // Renderer values (wy_renderer).
 const (
 	RendererAuto     int32 = 0
@@ -654,6 +697,54 @@ type WindowDesc struct {
 	Modal         uint8
 }
 
+// SystemTheme is wy_system_theme (OS appearance snapshot, not a design theme).
+type SystemTheme struct {
+	StructSize  uint32
+	ColorScheme int32
+	Flags       uint32
+	Accent      Color
+	Background  Color
+	Surface     Color
+	Text        Color
+}
+
+// Info is wy_info.
+type Info struct {
+	StructSize          uint32
+	Renderer            int32
+	Driver              *byte
+	Adapter             *byte
+	PixelWidth          int32
+	PixelHeight         int32
+	DisplayScale        float32
+	HDR                 uint8
+	SoftwareFallback    uint8
+	PlatformID          *byte
+	BackendID           *byte
+	Capabilities        uint32
+	OutputColorSpace    int32
+	InputCapabilities   uint32
+	ServiceCapabilities uint32
+	SystemTheme         SystemTheme
+	FontCapabilities    uint32
+}
+
+// WindowMetrics is wy_window_metrics.
+type WindowMetrics struct {
+	StructSize    uint32
+	LogicalWidth  int32
+	LogicalHeight int32
+	PixelWidth    int32
+	PixelHeight   int32
+	Scale         float32
+	DisplayScale  float32
+	Minimized     uint8
+	Fullscreen    uint8
+	Focused       uint8
+	Visible       uint8
+	Maximized     uint8
+}
+
 // WindowEvent is wy_window_event.
 type WindowEvent struct {
 	StructSize uint32
@@ -886,6 +977,9 @@ var (
 	SizeofConfig         = uint32(unsafe.Sizeof(Config{}))
 	SizeofWindowDesc     = uint32(unsafe.Sizeof(WindowDesc{}))
 	SizeofWindowEvent    = uint32(unsafe.Sizeof(WindowEvent{}))
+	SizeofSystemTheme    = uint32(unsafe.Sizeof(SystemTheme{}))
+	SizeofInfo           = uint32(unsafe.Sizeof(Info{}))
+	SizeofWindowMetrics  = uint32(unsafe.Sizeof(WindowMetrics{}))
 	SizeofCanvasDesc     = uint32(unsafe.Sizeof(CanvasDesc{}))
 	SizeofStroke         = uint32(unsafe.Sizeof(Stroke{}))
 	SizeofValue          = uint32(unsafe.Sizeof(Value{}))

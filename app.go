@@ -32,10 +32,13 @@ type AppOptions struct {
 	ContentScale  float32
 	MaxFPS        uint32
 	GPUDriver     string
-	PlatformID    string
-	BackendID     string
-	FontDir       string
-	LibraryPath   string
+	// PlatformID selects a platform adapter ("android" or "sdl3" on Android,
+	// "sdl3" on desktop SDL3, "headless" for the built-in headless adapter).
+	// Empty resolves the default adapter.
+	PlatformID  string
+	BackendID   string
+	FontDir     string
+	LibraryPath string
 }
 
 // WindowOptions configures a framework window or a headless scene window.
@@ -48,6 +51,7 @@ type WindowOptions struct {
 	Resizable     bool
 	HighDPI       bool
 	CustomChrome  bool
+	Fullscreen    bool
 }
 
 // RunOptions configures Window.Run.
@@ -462,6 +466,7 @@ func (a *App) NewWindow(opts WindowOptions) (*Window, error) {
 	desc.Resizable = boolToU8(opts.Resizable)
 	desc.HighDPI = boolToU8(opts.HighDPI)
 	desc.Hidden = boolToU8(!opts.Show)
+	desc.Fullscreen = boolToU8(opts.Fullscreen)
 	desc.CustomChrome = boolToU8(opts.CustomChrome)
 
 	var native unsafe.Pointer

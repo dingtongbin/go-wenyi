@@ -35,6 +35,22 @@ func cStringN(ptr *byte, n uint32) string {
 	return string(unsafe.Slice(ptr, int(n)))
 }
 
+// cGoString copies a NUL-terminated C string pointer into a Go string. The
+// scan is bounded so a malformed foreign pointer cannot read without limit.
+func cGoString(ptr *byte) string {
+	if ptr == nil {
+		return ""
+	}
+	const maxCString = 1 << 20
+	base := unsafe.Pointer(ptr)
+	for n := 0; n < maxCString; n++ {
+		if *(*byte)(unsafe.Add(base, n)) == 0 {
+			return string(unsafe.Slice(ptr, n))
+		}
+	}
+	return ""
+}
+
 func boolToU8(v bool) uint8 {
 	if v {
 		return 1
