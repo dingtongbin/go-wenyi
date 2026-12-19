@@ -19,7 +19,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/dingtongbin/go-wenyi"
+	"github.com/dingtongbin/go-wenyi/pkg/wenyi"
 )
 
 func check(err error, what string) {

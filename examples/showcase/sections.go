@@ -5,7 +5,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/dingtongbin/go-wenyi"
+	"github.com/dingtongbin/go-wenyi/pkg/wenyi"
 )
 
 // showcasePanels returns the ordered panels for a named section. Every panel

@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/dingtongbin/go-wenyi"
+	"github.com/dingtongbin/go-wenyi/pkg/wenyi"
 )
 
 // Layout constants for the showcase shell and example grid. They are plain

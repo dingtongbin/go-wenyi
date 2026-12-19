@@ -5,7 +5,7 @@ package config
 import (
 	"sync"
 
-	"github.com/dingtongbin/go-wenyi"
+	"github.com/dingtongbin/go-wenyi/pkg/wenyi"
 )
 
 // Change is one committed configuration change delivered to a watcher. Key is

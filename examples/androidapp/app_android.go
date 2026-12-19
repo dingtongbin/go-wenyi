@@ -7,7 +7,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/dingtongbin/go-wenyi"
+	"github.com/dingtongbin/go-wenyi/pkg/wenyi"
 )
 
 // runApp is called from SDLActivity's native main thread through the exported

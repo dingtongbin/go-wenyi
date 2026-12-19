@@ -9,7 +9,8 @@ cgo (see [Android](#android-partial-emulator-evidence-only)). No private
 headers and no second UI runtime.
 
 - Module: `github.com/dingtongbin/go-wenyi`
-- Public package: `wenyi` (repository root)
+- Public package: `wenyi` (`pkg/wenyi/`, imported as
+  `github.com/dingtongbin/go-wenyi/pkg/wenyi`)
 - Framework service packages: `config` (`config/`) and `i18n` (`i18n/`) - optional
   Go-side application configuration/localization services over the public
   runtime Store, outside the wenyi core C ABI
@@ -108,35 +109,36 @@ buffers are copied before returning to Go.
 
 ```text
 .
-├── doc.go, errors.go, loader.go       library resolution, purego binding load, status/error
-├── loader_android.go, loader_notandroid.go  /proc/self/maps Android native library dir discovery
-├── platform.go                        PlatformInfo, WindowMetrics, SetIMEArea, SetFullscreen, cap bits
-├── values.go                          Color, Style/TextStyle builders, enums, Rect
-├── app.go                             App, Window, owner-thread Run loop, fonts, loading
-├── runtime.go                         App.Runtime, feature/info/error/context/pump, scene bridges
-├── runtime_values.go                  public Value/ValueKind, AppValue, ABI encode/decode/own
-├── runtime_callbacks.go               purego runtime thunks + closure registry
-├── runtime_store.go                   Store slices, transactions, selectors, subscriptions, bindings
-├── runtime_components.go              definitions, instances, props/state/slots/context/effects/keyed children
-├── runtime_router.go                  routes, router stacks (app/window), pages, loaders, view state
-├── runtime_window_registry.go         runtime window registry and lifecycle metadata
-├── runtime_messages.go                typed message bus, request/reply, cancellation
-├── runtime_tasks.go                   owner-thread tasks, delayed timers, injectable clock
-├── runtime_props.go                   public WY_PROP_* property constants
-├── element.go                         Element, 25 base constructors + convenience methods
-├── events.go                          Event, Subscription, typed event helpers
-├── callbacks.go                       core component/window callback thunks + registries
-├── canvas.go                          Canvas node + CanvasDraw retained display-list API
-├── registry.go                        per-App Kit / ComponentDef registry
+├── pkg/wenyi/                         public Go binding package (`wenyi`)
+│   ├── doc.go, errors.go, loader.go   library resolution, purego binding load, status/error
+│   ├── loader_android.go, loader_notandroid.go  /proc/self/maps Android native library dir discovery
+│   ├── platform.go                    PlatformInfo, WindowMetrics, SetIMEArea, SetFullscreen, cap bits
+│   ├── values.go                      Color, Style/TextStyle builders, enums, Rect
+│   ├── app.go                         App, Window, owner-thread Run loop, fonts, loading
+│   ├── runtime.go                     App.Runtime, feature/info/error/context/pump, scene bridges
+│   ├── runtime_values.go              public Value/ValueKind, AppValue, ABI encode/decode/own
+│   ├── runtime_callbacks.go           purego runtime thunks + closure registry
+│   ├── runtime_store.go               Store slices, transactions, selectors, subscriptions, bindings
+│   ├── runtime_components.go          definitions, instances, props/state/slots/context/effects/keyed children
+│   ├── runtime_router.go              routes, router stacks (app/window), pages, loaders, view state
+│   ├── runtime_window_registry.go     runtime window registry and lifecycle metadata
+│   ├── runtime_messages.go            typed message bus, request/reply, cancellation
+│   ├── runtime_tasks.go               owner-thread tasks, delayed timers, injectable clock
+│   ├── runtime_props.go               public WY_PROP_* property constants
+│   ├── element.go                     Element, 25 base constructors + convenience methods
+│   ├── events.go                      Event, Subscription, typed event helpers
+│   ├── callbacks.go                   core component/window callback thunks + registries
+│   ├── canvas.go                      Canvas node + CanvasDraw retained display-list API
+│   ├── registry.go                    per-App Kit / ComponentDef registry
+│   └── *_test.go                      loader/layout/app/element/events/canvas/registry/runtime tests
 ├── config/                            Go-side config service (schema/layers/reload/watch/bind over native Store)
 ├── i18n/                              Go-side i18n service (locales/catalogs/plural/format over native Store)
 ├── internal/cabi/                     public C structs/constants, purego API tables (app_api/app_types), loader
 ├── examples/showcase/                 capability showcase (app bar + scrollable sections, headless + visible + tests)
-├── examples/androidprobe/             pure-Go Android headless binding probe (no cgo source)
+├── examples/androidprobe/             pure-Go Android binding probe (no cgo source)
 ├── examples/androidapp/               separate Go module + AGP shell: c-shared JNI host harness
 ├── scripts/stage.ps1, stage.sh        stage libwenyi + sibling DLLs into ignored bin/
 ├── scripts/build-android.ps1          cross-build Android probe + Go c-shared library with NDK clang
-├── *_test.go                          loader/layout/app/element/events/canvas/registry/runtime tests
 └── artifacts/                         ignored headless captures, tree dumps and Android emulator evidence
 ```
 
@@ -385,7 +387,7 @@ package main
 
 import (
     "fmt"
-    "github.com/dingtongbin/go-wenyi"
+    "github.com/dingtongbin/go-wenyi/pkg/wenyi"
 )
 
 func main() {

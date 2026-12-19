@@ -4,9 +4,10 @@
 * @dingtongbin
 
 # Public package, native ABI boundary and security-sensitive surfaces.
-/app.go @dingtongbin
-/element.go @dingtongbin
-/loader*.go @dingtongbin
+/pkg/wenyi/app.go @dingtongbin
+/pkg/wenyi/element.go @dingtongbin
+/pkg/wenyi/loader*.go @dingtongbin
+/pkg/wenyi/ @dingtongbin
 /internal/cabi/ @dingtongbin
 /config/ @dingtongbin
 /i18n/ @dingtongbin
