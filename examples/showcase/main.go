@@ -530,6 +530,7 @@ func main() {
 	capture := flag.String("capture", "", "write the last committed frame to this BMP path")
 	tree := flag.String("tree", "", "write the tree/geometry JSON dump to this path")
 	rendererFlag := flag.String("renderer", "auto", "renderer: auto, gpu, software or null")
+	gpuDriver := flag.String("gpu-driver", "", "GPU backend override (d3d12, vulkan; empty uses the framework default)")
 	width := flag.Int("width", 1040, "window width")
 	height := flag.Int("height", 820, "window height")
 	title := flag.String("title", "wenyi Go binding showcase", "window title")
@@ -551,7 +552,7 @@ func main() {
 		Height:      *height,
 		Headless:    *headless,
 		Renderer:    renderer,
-		GPUDriver:   "",
+		GPUDriver:   *gpuDriver,
 		LibraryPath: *library,
 	})
 	if err != nil {

@@ -455,8 +455,9 @@ go run ./examples/showcase --headless --frames 3 `
 ```
 
 Flags: `--headless`, `--frames N`, `--seconds S`, `--capture file.bmp`,
-`--tree file.json`, `--renderer auto|gpu|software|null`, `--width`, `--height`,
-`--title`, `--library`. Headless defaults to 3 frames when neither `--frames`
+`--tree file.json`, `--renderer auto|gpu|software|null`,
+`--gpu-driver d3d12|vulkan`, `--width`, `--height`, `--title`, `--library`.
+Headless defaults to 3 frames when neither `--frames`
 nor `--seconds` is given, and `auto` renderer falls back to software in
 headless mode unless `--renderer` is explicit.
 
