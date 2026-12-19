@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/dingtongbin/go-wenyi"
+	"github.com/dingtongbin/go-wenyi/pkg/wenyi"
 )
 
 func newTestApp(t *testing.T) *wenyi.App {

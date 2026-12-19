@@ -8,7 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/dingtongbin/go-wenyi"
+	"github.com/dingtongbin/go-wenyi/pkg/wenyi"
 )
 
 // Option configures a Config service's native Store slice identity.

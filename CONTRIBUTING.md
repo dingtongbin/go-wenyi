@@ -93,7 +93,7 @@ real-device evidence where required.
 ## Coding notes
 
 - Follow standard Go formatting (`gofmt`) and keep `go vet ./...` clean.
-- Keep the public root package (`wenyi`) thin and coarse-grained; callbacks
+- Keep the public package (`pkg/wenyi`, package name `wenyi`) thin and coarse-grained; callbacks
   remain lifecycle/effect/message/request/loader level, not per-property or
   per-frame synchronization.
 - Preserve C layout compatibility tests whenever Go structs mirror public C

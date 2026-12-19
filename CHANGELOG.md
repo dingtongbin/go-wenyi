@@ -8,7 +8,7 @@ Initial release line of the Go binding.
 
 ### Go binding
 
-- Pure-Go `github.com/dingtongbin/go-wenyi` host over the public wenyi C ABI
+- Pure-Go `github.com/dingtongbin/go-wenyi/pkg/wenyi` host over the public wenyi C ABI
   tiers (`wenyi.h`, `wenyi_components.h`, `wenyi_app.h`,
   `wenyi_diagnostics.h`) using `purego` v0.11.3 with `CGO_ENABLED=0` desktop
   builds.

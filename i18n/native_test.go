@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dingtongbin/go-wenyi"
+	"github.com/dingtongbin/go-wenyi/pkg/wenyi"
 )
 
 func TestLocaleSwitchNativeBindingAndSubscription(t *testing.T) {
