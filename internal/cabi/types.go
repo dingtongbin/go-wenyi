@@ -237,6 +237,10 @@ const (
 	ComponentStateActive   uint32 = 1 << 8
 	ComponentStateReadOnly uint32 = 1 << 9
 	ComponentStateSecure   uint32 = 1 << 10
+	// ComponentStateFocusVisible marks focus that should render focus visuals:
+	// keyboard/programmatic focus and focused text inputs. Pointer focus on
+	// non-text controls keeps ComponentStateFocused without this bit.
+	ComponentStateFocusVisible uint32 = 1 << 11
 )
 
 // Component style states (WY_STYLE_STATE_*).

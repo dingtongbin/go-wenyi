@@ -34,6 +34,22 @@ const (
 	A11yRoleAlert     A11yRole = 17
 )
 
+// Component state flags (WY_COMPONENT_STATE_*) carried by ComponentInfo.State.
+const (
+	ComponentStateEnabled      uint32 = 1 << 0
+	ComponentStateVisible      uint32 = 1 << 1
+	ComponentStateFocused      uint32 = 1 << 2
+	ComponentStateHovered      uint32 = 1 << 3
+	ComponentStatePressed      uint32 = 1 << 4
+	ComponentStateChecked      uint32 = 1 << 5
+	ComponentStateSelected     uint32 = 1 << 6
+	ComponentStateOpen         uint32 = 1 << 7
+	ComponentStateActive       uint32 = 1 << 8
+	ComponentStateReadOnly     uint32 = 1 << 9
+	ComponentStateSecure       uint32 = 1 << 10
+	ComponentStateFocusVisible uint32 = 1 << 11
+)
+
 // ComponentInfo is a decoded wy_component_info snapshot.
 type ComponentInfo struct {
 	TypeID     uint32
@@ -549,6 +565,16 @@ func (e *Element) SetFocusable(v bool) error {
 func (e *Element) Focused() bool {
 	v, err := e.getBoolProp(cabi.PropFocused, "Element.Focused")
 	return err == nil && v
+}
+
+// FocusVisible reports WY_COMPONENT_STATE_FOCUS_VISIBLE. It is true only when
+// the element is logically focused and focus visuals should be shown (keyboard
+// or programmatic focus, or a focused text input), not after a pointer click on
+// a non-text control.
+func (e *Element) FocusVisible() bool {
+	info, err := e.Info()
+	return err == nil && info.State&ComponentStateFocused != 0 &&
+		info.State&ComponentStateFocusVisible != 0
 }
 
 // SetDebugName assigns a debug name used by tree dumps.

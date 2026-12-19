@@ -236,13 +236,13 @@ func TestPointerEventsHoverPressedFocusEnabled(t *testing.T) {
 	}
 	defer esub.Close()
 
-	if err := window.injectPointer(cabi.EventPointerMove, cx, cy, 0); err != nil {
+	if err := window.InjectPointer(PointerMove, cx, cy, 0); err != nil {
 		t.Fatalf("inject move: %v", err)
 	}
-	if err := window.injectPointer(cabi.EventPointerDown, cx, cy, 1); err != nil {
+	if err := window.InjectPointer(PointerDown, cx, cy, 1); err != nil {
 		t.Fatalf("inject down: %v", err)
 	}
-	if err := window.injectPointer(cabi.EventPointerUp, cx, cy, 1); err != nil {
+	if err := window.InjectPointer(PointerUp, cx, cy, 1); err != nil {
 		t.Fatalf("inject up: %v", err)
 	}
 	if len(hovers) == 0 || !hovers[0] {
@@ -257,7 +257,7 @@ func TestPointerEventsHoverPressedFocusEnabled(t *testing.T) {
 	if len(presses) < 2 || presses[len(presses)-1] {
 		t.Fatalf("pressed release events = %v", presses)
 	}
-	if err := window.injectPointer(cabi.EventPointerMove, 900, 900, 0); err != nil {
+	if err := window.InjectPointer(PointerMove, 900, 900, 0); err != nil {
 		t.Fatalf("inject leave move: %v", err)
 	}
 	if len(hovers) < 2 || hovers[len(hovers)-1] {
@@ -280,6 +280,62 @@ func TestPointerEventsHoverPressedFocusEnabled(t *testing.T) {
 	}
 	if len(enabledChanges) != 2 || enabledChanges[0] || !enabledChanges[1] {
 		t.Fatalf("enabled events = %v", enabledChanges)
+	}
+}
+
+func TestFocusVisibleState(t *testing.T) {
+	window := newHeadlessTestWindow(t, newHeadlessTestApp(t))
+	root := window.Root()
+	first := NewButton(root, "First", NewStyle().Width(160).Height(40), TextStyle{})
+	second := NewButton(root, "Second", NewStyle().Width(160).Height(40), TextStyle{})
+	if err := window.Commit(true); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+	rect, err := first.Layout()
+	if err != nil {
+		t.Fatalf("Layout: %v", err)
+	}
+	cx, cy := rect.X+rect.W/2, rect.Y+rect.H/2
+	if err := window.InjectPointer(PointerMove, cx, cy, 0); err != nil {
+		t.Fatalf("move: %v", err)
+	}
+	if err := window.InjectPointer(PointerDown, cx, cy, 1); err != nil {
+		t.Fatalf("down: %v", err)
+	}
+	if err := window.InjectPointer(PointerUp, cx, cy, 1); err != nil {
+		t.Fatalf("up: %v", err)
+	}
+	if !first.Focused() || first.FocusVisible() {
+		t.Fatalf("pointer focus = focused:%v visible:%v, want true/false", first.Focused(), first.FocusVisible())
+	}
+	info, err := first.Info()
+	if err != nil {
+		t.Fatalf("Info: %v", err)
+	}
+	if info.State&ComponentStateFocused == 0 || info.State&ComponentStateFocusVisible != 0 {
+		t.Fatalf("pointer Info.State = %#x, want focused without focus-visible", info.State)
+	}
+
+	if err := first.Focus(); err != nil {
+		t.Fatalf("Focus: %v", err)
+	}
+	if !first.FocusVisible() {
+		t.Fatal("programmatic focus did not set focus-visible")
+	}
+	if err := window.InjectPointer(PointerDown, cx, cy, 1); err != nil {
+		t.Fatalf("second down: %v", err)
+	}
+	if first.FocusVisible() {
+		t.Fatal("pointer press on focused button must hide focus-visible")
+	}
+	if err := window.InjectPointer(PointerUp, cx, cy, 1); err != nil {
+		t.Fatalf("second up: %v", err)
+	}
+	if err := window.InjectKey(KeyDown, KeyTab, 0); err != nil {
+		t.Fatalf("Tab: %v", err)
+	}
+	if !second.Focused() || !second.FocusVisible() {
+		t.Fatalf("Tab focus on second = focused:%v visible:%v, want true/true", second.Focused(), second.FocusVisible())
 	}
 }
 
