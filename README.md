@@ -18,10 +18,18 @@ toolchain, no private headers, no second UI runtime.
 diagnostics tier `wenyi_diagnostics.h`):
 
 - Every component, style, layout pass, event, Canvas command, frame commit,
-  capture and tree dump is executed by the native wenyi library.
+  capture, tree dump and application-runtime operation (state store,
+  transactions, selectors, bindings, components, pages, router, windows,
+  messages, tasks) is executed by the native wenyi library.
 - The Go layer owns only convenience composition: value-style builders, typed
   wrappers, per-App component kits, callback closure lifetime and library
-  loading.
+  loading. It holds handles and copied values, never a second state graph,
+  router, page stack, window bus or scheduler.
+- The Go API is coarse-grained and composition-oriented: use transactions and
+  batch calls (`Store.Transaction`, `SetProps`, `ReconcileChildren`,
+  `Router.Restore`, `Task`/message `Pump`), native property bindings, and
+  coarse lifecycle/effect/message/loader callbacks. There is no per-frame Go
+  state synchronization and no per-property Go callback.
 - There is **no theme** and **no package-global component registry**. Kits are
   installed per App (`App.Use`, `App.RegisterComponent`) and component names
   are qualified (`<namespace>.<component>`).
@@ -35,11 +43,20 @@ Only these public headers define the boundary used by the binding:
 | Header | Used for |
 | --- | --- |
 | `wenyi/wenyi.h` | context, window, style, layout, Canvas, fonts, buffers |
-| `wenyi/wenyi_components.h` | generic component runtime, values, props, actions, queries, subscriptions |
-| `wenyi/wenyi_app.h` | owner-thread application runtime (tasks/messages pumped in the loop) |
+| `wenyi/wenyi_components.h` | generic component runtime, values, props, actions, queries, subscriptions, `wy_value_release` |
+| `wenyi/wenyi_app.h` | full 123-function application runtime tier: Store/transactions/selectors/bindings, application components, pages/router/loaders/view state, window registry, message bus/request-reply, tasks/timers |
 | `wenyi/wenyi_diagnostics.h` | tree dump, BMP capture, deterministic input injection (tests/demo) |
 
-`internal/cabi` declares the matching Go structs and purego function tables.
+`internal/cabi` declares the matching Go structs and purego function tables for
+all 123 `wenyi_app.h` exports plus the diagnostics/core symbols used above.
+Callback registration uses one process-wide `purego.NewCallback` thunk per C
+callback signature and an integer-id closure registry, so native callback slots
+are bounded by the ABI signature count rather than subscriptions/instances.
+Windows struct-by-value callback parameters (for example `wy_str` in component
+and page error callbacks) are received as pointers to the caller temporary,
+matching the Windows x64 aggregate ABI; every Go callback thunk returns a
+`uintptr` status/result because the Go runtime's Windows callback bridge requires
+one pointer-sized result.
 No private wenyi header, C++ implementation detail, or alternate scene/layout/
 input/state runtime is copied or imported. The C++ client headers under
 `D:\code\wenyi\clients\cpp\include\wenyi` were used only as call-sequence
@@ -79,15 +96,25 @@ buffers are copied before returning to Go.
 ├── doc.go, errors.go, loader.go       library resolution, purego binding load, status/error
 ├── values.go                          Color, Style/TextStyle builders, enums, Rect
 ├── app.go                             App, Window, owner-thread Run loop, fonts, loading
+├── runtime.go                         App.Runtime, feature/info/error/context/pump, scene bridges
+├── runtime_values.go                  public Value/ValueKind, AppValue, ABI encode/decode/own
+├── runtime_callbacks.go               purego runtime thunks + closure registry
+├── runtime_store.go                   Store slices, transactions, selectors, subscriptions, bindings
+├── runtime_components.go              definitions, instances, props/state/slots/context/effects/keyed children
+├── runtime_router.go                  routes, router stacks (app/window), pages, loaders, view state
+├── runtime_windows.go                 runtime window registry and lifecycle metadata
+├── runtime_messages.go                typed message bus, request/reply, cancellation
+├── runtime_tasks.go                   owner-thread tasks, delayed timers, injectable clock
+├── runtime_props.go                   public WY_PROP_* property constants
 ├── element.go                         Element, 25 base constructors + convenience methods
 ├── events.go                          Event, Subscription, typed event helpers
-├── callbacks.go                       purego callback thunks + closure registries
+├── callbacks.go                       core component/window callback thunks + registries
 ├── canvas.go                          Canvas node + CanvasDraw retained display-list API
 ├── registry.go                        per-App Kit / ComponentDef registry
-├── internal/cabi/                     public C structs, constants, purego API table, loader
+├── internal/cabi/                     public C structs/constants, purego API tables (app_api/app_types), loader
 ├── examples/showcase/                 capability showcase (headless + visible)
 ├── scripts/stage.ps1, stage.sh        stage libwenyi + sibling DLLs into ignored bin/
-├── *_test.go                          loader/layout/app/element/events/canvas/registry tests
+├── *_test.go                          loader/layout/app/element/events/canvas/registry/runtime tests
 └── artifacts/                         ignored headless captures and tree dumps
 ```
 
@@ -228,6 +255,76 @@ and idle-waits via `wy_context_wait_idle` when nothing is dirty.
 `WindowOptions` booleans are literal: `Show`, `Resizable` and `HighDPI` default
 to `false` in a zero struct; set them explicitly (the showcase does).
 
+### Application runtime (`wenyi_app.h`, all 123 functions)
+
+`App.Runtime()` returns `*Runtime`; the runtime is owner-thread confined and
+invalidated by `App.Close`. `Runtime` exposes `Info()`, `Supports(feature)`,
+`LastError()`, `ClearError()`, `Context()`, `RequestFrame()` and
+`Pump(max) (PumpResult, error)`, plus coarse feature groups:
+
+- **Values**: `Value`/`ValueKind`, `AppValue`, constructors `NoneValue`,
+  `IntValue`, `UintValue`, `FloatValue`, `BoolValue`, `StringValue`,
+  `ColorValue`, `RectValue`, `InsetsValue`, `HandleValue`, `PointerValue`,
+  `DurationValue`, `IndexValue`, `OpaqueValue`. Strings and opaque payloads are
+  copied in both directions; owned native values are released via
+  `wy_value_release`. `Property` constants (`PropText`, `PropVisible`,
+  `PropEnabled`, ...) mirror `WY_PROP_*`.
+- **Store** (`Runtime.Store()`): `CreateSlice`/`DestroySlice`, `Set`/`Remove`/
+  `Get`/`Contains`, `Transaction(func(*StoreTx) error)` (automatic rollback on
+  error or panic, read-your-writes inside, single coalesced dispatch on commit),
+  explicit `BeginTransaction`/`StoreTx.Set`/`SetMany`/`Commit`/`Rollback`,
+  `Subscribe` (`StoreKeyAny` or exact key), `Unsubscribe`, `CreateSelector`/
+  `DestroySelector`/`SelectorGet`/`SubscribeSelector`/`UnsubscribeSelector`, and
+  reactive property bindings `Bind`, `BindSlice`, `BindSelector`, `Unbind`
+  (`BindingDesc.SourceKind` is slice or selector; optional `BindingResetOnMissing`).
+- **Components** (`Runtime.Components()`): `RegisterDefinition`/`UnregisterDefinition`
+  with props/state/slots schemas, `Build` lifecycle callback, update policy and
+  optional `RequireContext`; `CreateInstance`/`CreateOn`/`DestroyInstance`;
+  batch `SetProps` and `GetProps` (plus `GetProp`/`SetKey`/`FindChild`);
+  `GetState`/`SetState`; `AddEffect`/`RemoveEffect`/`RunEffects`; `AttachSlot`/
+  `GetSlot`/`DetachSlot`; `SetContext`/`GetContext`; one-call
+  `ReconcileChildren` for keyed child collections; `SetErrorHandler`,
+  `GetError`, `SetErrorBoundary`, `RetryComponent`, `GetBoundaryInfo`;
+  `RequestRebuild`, `GetRoot`. Builders receive `ComponentBuildContext` and
+  compose ordinary base components through `ParentElement()`.
+- **Router and Pages** (`Runtime.Router()`, `Runtime.RouterFor(window)`,
+  `Runtime.Pages()`): `RouterAPI.Register`/`Unregister`, `Navigate`/
+  `NavigatePath`, `Replace`, `PushModal`/`PopModal`, `Back`/`Forward`, `Current`,
+  `StackSize`/`StackAt`, whole-stack `Restore`. App-level and per-window stacks
+  share the same `RouterAPI` type. `PagesAPI` provides `SetLoader`,
+  `CompleteLoad`, `RetryLoad`, `LoadState`, `SetErrorBoundary`, `RetryPage`,
+  `BoundaryInfo`, `CaptureViewState`/`RestoreViewState`/`ViewState`/
+  `ScrollState`, and `GetRoot`/`GetRoute`/`GetParam`/`GetWindow`. Page builders
+  and hooks receive `PageContext` with `ParentElement()` and `Param(key)`.
+- **Windows** (`Runtime.Windows()`): `Register`, `Unregister`, `Info`, `Count`,
+  `At`, `All`, `SetNative`, `SetParent`, `RequestFocus`, `RequestClose`,
+  `CancelClose`, `SyncNative` over `AppWindow` handles.
+- **Messages** (`Runtime.Messages()`): `Send`, `Broadcast`, `Subscribe`
+  (normal handlers with exact ID or `MessageAny`), `SubscribeRequests`,
+  `Unsubscribe`, asynchronous `Request(MessageRequest)` + `Reply`,
+  `CancelRequest`, and `Pump(max)`. Requests/replies use the same ordered queue;
+  no-handler replies complete with `StatusNotFound`, closed targets with
+  `StatusCanceled`.
+- **Tasks** (`Runtime.Tasks()`): `Post`, `PostForWindow`, `PostAfter`
+  (`time.Duration`), `PostForPage`, `Cancel`, `Pump(max)`, `Now` (ns) and
+  deterministic `SetClock`/`ClearClock`.
+
+Coarse-grained contract: the Go layer contains no state graph, router, page
+stack, window table, message queue or scheduler, and does not synchronize
+properties or state per frame. Transactions group mutations and dispatch once;
+`SetProps`/`GetProps`/`ReconcileChildren`/`Restore` are native batch calls;
+bindings update component properties inside native C++ commits without Go
+callbacks; runtime callbacks are limited to coarse lifecycle/build/effect/
+message/request/loader/view-boundary events. `Store.Set`/`Get` and
+`Components.GetProp`/`SetState` remain single-key calls because the C ABI has
+no batch form for those operations; wrap related writes in `Store.Transaction`
+or `StoreTx.SetMany` to avoid repeated commits. Callbacks run synchronously on
+the owner thread; reentrancy follows the native rules (mutating during store
+notification returns `StatusReentrant`). During `App.Close` the native runtime
+is destroyed before framework windows with Go callback closures still
+registered for dispose/effect cleanup, and then all callback registrations are
+released.
+
 ### Elements and events
 
 All 25 public base component types are constructible and valid:
@@ -315,8 +412,29 @@ Other implementation notes:
 - `NewApp` keeps the owning goroutine locked to its OS thread until
   `App.Close`; all UI calls must stay on that owner goroutine.
 
-All contracted public names remain available; the changes above are additive or
-call-syntax compatible.
+### Runtime notes and limits
+
+- `App.Close` destroys the `wy_app` runtime before closing framework windows so
+  associated native windows always outlive runtime window records, then
+  releases every Go callback registration. A runtime operation after close
+  returns `StatusInvalidHandle`.
+- Store transactions batch notifications but single-key mutations still use
+  `wy_store_set`/`wy_store_remove` per key because the public ABI has no array
+  setter. Property bindings, `SetProps`, `GetProps`, `ReconcileChildren`,
+  `Restore` and pump calls are native batch operations.
+- Component context providers are implemented; page/window-seeded context
+  providers remain outside the core runtime residual scope documented in
+  `D:\code\wenyi\docs\COMPONENT_MODEL.md`.
+- The message bus is the in-process owner-thread transport only; cross-process
+  transport is explicitly outside `wenyi_app.h` in the core runtime and is not
+  emulated in Go.
+- `Windows.Register` never creates a native window; `NativeWindow` /
+  `Windows.SetNative` optionally associate a live framework `*Window`
+  (headless windows have no native handle and are rejected). The runtime never
+  destroys the associated window.
+- Store/selector `Get`/`GetProps`/`LoadState`/`GetParam`/`GetContext` return
+  Go-owned copies; callbacks receive copied values valid for the callback or
+  beyond at Go's discretion. No Go wrapper retains borrowed C pointers.
 
 ## Demo
 
@@ -374,6 +492,36 @@ Coverage includes:
 - Canvas recording and tree presence;
 - per-App registry isolation, duplicate rejection, rollback on failed and
   panicking installs, mixed kit + base creation;
+- full `wenyi_app.h` ABI surface coverage: 123/123 public runtime symbols bound
+  and runtime struct sizes/offsets verified against the C headers;
+- AppStore transactions (read-your-writes, coalesced notifications, rollback on
+  error and panic, explicit begin/commit/rollback), subscriptions, lazy
+  selectors and native slice/selector property bindings;
+- component definitions/instances: batch props, local state, dependency
+  effects/cleanup/errors, slots, context provider inheritance and REBUILD
+  consumer filtering, one-call keyed reconcile with identity/state retention,
+  component error boundary fallback and bounded retry;
+- routes: lifecycle callbacks, typed path parameters, navigate-path/override,
+  replace, modal push/pop, guards/denial, retained roots, app/window stacks,
+  history restore, async loaders (completion/retry/stale/cancel/start failure),
+  page error boundary fallback/retry/limit, page-scoped slices/tasks, view-state
+  capture/restore and scroll state;
+- runtime window registry: IDs, parent/modal/cycle validation, focus/close
+  metadata, child blocking, window-scoped slice/task teardown and running-task
+  BUSY;
+- typed messages: targeted/app/broadcast delivery, wildcard and exact filters,
+  payload copies and kind rejection, unsubscribe/window cleanup, request/reply
+  immediate/deferred/NotFound/Canceled, cancel semantics and window-close
+  cancellation;
+- tasks/timers: FIFO pump limits, idempotent queued cancellation, deterministic
+  clock and delayed-task ordering without sleeping, clock replacement BUSY,
+  window/page-scoped tasks, and batched `Runtime.Pump`;
+- coarse-grained ABI audit test counting wrapped ABI calls to prove batch
+  props/reconcile/transactions/pump and zero Go `ComponentSet` calls during
+  native binding updates;
+- integrated headless composition test combining page builder, base components,
+  application component instance, store selector binding, action-triggered
+  transactions, effects and page tasks through one commit/tree dump;
 - no-cgo proof: no `import "C"` sources and the test suite passes with
   `CGO_ENABLED=0`.
 

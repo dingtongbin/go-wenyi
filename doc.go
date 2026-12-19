@@ -6,15 +6,32 @@
 // The package wraps only the public headers include/wenyi/wenyi.h,
 // wenyi_components.h, wenyi_app.h and the public diagnostics tier
 // wenyi_diagnostics.h. It does not implement a second scene/layout/render/input
-// or state runtime: every component, style, event, Canvas command and frame
-// commit is executed by the native wenyi library.
+// or state/runtime layer: every component, style, event, Canvas command, frame
+// commit, AppStore transaction, selector, binding, component instance, page,
+// router transition, window record, message and task is executed by the native
+// wenyi library.
 //
 // # Owner thread
 //
-// The wenyi context is owner-thread confined. NewApp calls runtime.LockOSThread
-// so the calling goroutine stays on its OS thread; App.Close calls
-// runtime.UnlockOSThread. Use an App, its windows, elements, canvases and
-// subscriptions from the goroutine that created the App.
+// The wenyi context and application runtime are owner-thread confined. NewApp
+// calls runtime.LockOSThread so the calling goroutine stays on its OS thread;
+// App.Close calls runtime.UnlockOSThread. Use an App, its Runtime, windows,
+// elements, canvases and subscriptions from the goroutine that created the App.
+//
+// # Application runtime
+//
+// App.Runtime() exposes the full wenyi_app.h tier through coarse-grained API
+// groups: Store (slices, transactions, selectors, subscriptions, property
+// bindings), Components (definitions, instances, props, state, slots, context,
+// effects, keyed children, error boundaries), Router/Pages (routes, page
+// stacks, per-window stacks, loaders, view state), Windows, Messages
+// (send/broadcast/request-reply) and Tasks (tasks, timers, injectable clock).
+// Go holds only handles, copied values and callback registrations; native
+// runtime state remains authoritative. Batch operations are preferred:
+// Store.Transaction rolls back on error/panic and coalesces notifications,
+// SetProps and ReconcileChildren are single batch calls, Restore replaces a
+// whole stack, Pump drains queued work in batches, and property bindings apply
+// updates inside native commits without per-property Go callbacks.
 //
 // # Component registry
 //

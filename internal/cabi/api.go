@@ -13,6 +13,8 @@ import (
 // the Go binding. Only public headers are referenced; no private symbol is
 // resolved.
 type API struct {
+	AppRuntimeAPI
+
 	// Core version/ABI/status.
 	Version    func() uint32
 	StatusName func(status int32, out *Str) int32
@@ -239,6 +241,8 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_canvas_stroke", &api.CanvasStroke)
 	bindFn("wy_canvas_clip", &api.CanvasClip)
 	bindFn("wy_canvas_draw_text", &api.CanvasDrawText)
+
+	bindAppRuntime(api, bindFn)
 
 	if firstErr != nil {
 		return nil, firstErr

@@ -117,6 +117,7 @@ type App struct {
 	api      *cabi.API
 	ctx      unsafe.Pointer
 	runtime  unsafe.Pointer
+	rt       *Runtime
 	options  AppOptions
 	headless bool
 	width    int
@@ -204,6 +205,7 @@ func NewApp(opts AppOptions) (*App, error) {
 	}
 
 	appCfg := cabi.DefaultAppConfig()
+	api.AppConfigInit(&appCfg)
 	appCfg.Context = ctx
 	var runtimeApp unsafe.Pointer
 	status = api.AppCreate(&appCfg, &runtimeApp)
@@ -236,6 +238,7 @@ func NewApp(opts AppOptions) (*App, error) {
 	}
 	app.scene = &sceneRef{app: app, ctx: ctx}
 	app.scene.alive.Store(true)
+	app.rt = newRuntime(app)
 	return app, nil
 }
 
@@ -267,6 +270,12 @@ func (a *App) Close() {
 	if a.scene != nil {
 		a.scene.alive.Store(false)
 	}
+	// Destroy the native application runtime before the native windows it may
+	// associate with, keeping Go callback closures alive for native teardown
+	// callbacks (page dispose, effect cleanup) and releasing them afterwards.
+	if a.rt != nil {
+		a.rt.destroy()
+	}
 	if len(a.windows) != 0 {
 		windows := append([]*Window(nil), a.windows...)
 		for _, w := range windows {
@@ -280,10 +289,6 @@ func (a *App) Close() {
 			api.FontRelease(a.ctx, uint64(font))
 		}
 		a.fonts = nil
-		if a.runtime != nil {
-			api.AppDestroy(a.runtime)
-			a.runtime = nil
-		}
 		api.ContextDestroy(a.ctx)
 		a.ctx = nil
 	}
