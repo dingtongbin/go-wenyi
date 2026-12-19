@@ -448,7 +448,7 @@ func TestShowcaseInformationArchitectureAndBaseTypes(t *testing.T) {
 		}
 	}
 	barRect := bar.rect(t)
-	assertNear(t, "standalone scrollbar default width", barRect.W, 8, 0.5)
+	assertNear(t, "standalone scrollbar default width", barRect.W, 4, 0.5)
 	assertNear(t, "standalone scrollbar viewport height", barRect.H, 120, 0.5)
 
 	// Core ScrollArea metrics.

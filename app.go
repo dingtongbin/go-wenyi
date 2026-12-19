@@ -701,8 +701,9 @@ func (w *Window) pumpEvents(callback func(WindowEvent) bool) error {
 }
 
 // Run drives the owner-thread loop: pump events/runtime work, call OnFrame,
-// commit, optionally present, and idle-wait when nothing is dirty. MaxFrames
-// and MaxSeconds bound the loop; 0 means unbounded.
+// commit, optionally present, and pace visible frames to a 16ms period (or
+// 1/MaxFPS when configured). It idle-waits through the platform when nothing
+// is dirty. MaxFrames and MaxSeconds bound the loop; 0 means unbounded.
 func (w *Window) Run(opts RunOptions) error {
 	if !w.valid() {
 		return invalidHandleError("Window.Run")
@@ -754,8 +755,13 @@ func (w *Window) Run(opts RunOptions) error {
 		var frame uint64
 		if w.headless {
 			frame = api.ContextCommit(w.ctx, cabi.CommitNone)
-		} else {
-			frame = api.WindowCommit(w.native, cabi.CommitNone)
+		} else if api.WindowNeedsFrame(w.native) != 0 {
+			// WindowFrame advances core time-based motion (touch fling,
+			// animations) before committing the frame snapshot.
+			if status := api.WindowFrame(w.native, dt); status != cabi.OK {
+				return contextError(w.ctx, "wy_window_frame", status)
+			}
+			frame = 1
 		}
 		if opts.Present && frame != 0 && !w.headless {
 			_ = w.Present()
@@ -768,7 +774,7 @@ func (w *Window) Run(opts RunOptions) error {
 		if opts.MaxSeconds > 0 && time.Since(start).Seconds() >= opts.MaxSeconds {
 			break
 		}
-		if !w.headless && frame == 0 && !(pendingWork && opts.OnFrame == nil) {
+		if !w.headless && !(pendingWork && opts.OnFrame == nil) {
 			period := 16 * time.Millisecond
 			if w.maxFPS > 0 {
 				period = time.Second / time.Duration(w.maxFPS)
@@ -784,9 +790,13 @@ func (w *Window) Run(opts RunOptions) error {
 				}
 			}
 			if after := time.Now(); after.Before(wakeAt) {
-				waitMS := uint32((wakeAt.Sub(after) + time.Millisecond - 1) / time.Millisecond)
-				if waitMS > 0 {
-					api.ContextWaitIdle(w.ctx, waitMS)
+				if frame == 0 {
+					waitMS := uint32((wakeAt.Sub(after) + time.Millisecond - 1) / time.Millisecond)
+					if waitMS > 0 {
+						api.ContextWaitIdle(w.ctx, waitMS)
+					}
+				} else {
+					time.Sleep(wakeAt.Sub(after))
 				}
 			}
 		}
