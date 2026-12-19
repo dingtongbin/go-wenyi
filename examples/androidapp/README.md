@@ -1,4 +1,4 @@
-# go-wenyi Android host harness (emulator-oriented)
+# go-wenyi Android host harness (probe; emulator + real-device verified)
 
 This directory is a separate Go module (`examples/androidapp`) and a minimal
 AGP application shell. It shows one viable way to run a Go `wenyi` application
@@ -19,9 +19,13 @@ on Android without moving platform code into Go:
   `/proc/self/maps` (no JNI path lookup). The harness ran on the x86_64
   emulator without `WENYI_LIBRARY` or `LibraryPath` set.
 
-Emulator-only status: this harness is a capability probe, not a release
-package. Release signing/AAB, real-device testing, accessibility, safe area,
-focused IME composition evidence and performance budgets are not covered.
+Current status: this harness is a capability probe, not a release package. On
+2026-12-19 it was also run on a real vivo V2301A (Android 16/SDK 36,
+arm64-v8a, 1260x2800, density 560): the APK-loaded `libwenyi.so` rendered via
+Vulkan/SPIR-V, the soft keyboard and ASCII input worked, and Home/resume plus
+rotation repainted after the core Android surface-loss/repaint fixes. Release
+signing/AAB, accessibility, safe-area/cutout insets, full IME composition/
+candidate assertions and performance budgets are still not covered.
 
 ## Build
 
@@ -89,5 +93,24 @@ backend=software ... software_fallback=true`, metrics `logical=411x914
 pixel=1080x2400 scale=2.62`, tap touch events `id=2 type=touch pressure=1.00`,
 `input text hello` key/text events with the soft keyboard visible on screen,
 rotation `2400x1080` and back, HOME/resume focus/minimized/restored events.
-The debug APK with both staged ABIs was `8,607,216` bytes. All of this is
-emulator-only evidence.
+The debug APK with both staged ABIs was `8,607,216` bytes.
+
+### Real-device run (2026-12-19)
+
+```text
+vivo V2301A (PD2301), adb 10AD8R04UC00230, Android 16 (SDK 36), arm64-v8a
+1260x2800, density 560 (3.50 scale), 104px top cutout
+artifacts: android/<abi> builds, arm64-only APK 4,465,609 bytes
+core evidence: build/android_evidence/real_device (local ignored)
+```
+
+- Harness rendered via `libwenyi.so` resolved from the APK native library
+  directory; focused TextInput showed the on-device soft keyboard and accepted
+  `adb shell input text hello` / `abc`.
+- Home/resume now repaints and keeps the input/IME active; rotation locks
+  1260x2800 -> 2800x1260 and back render. This exercised the core fixes for
+  SDL3 Android surface-loss swapchain retry (`gpu_renderer.cpp`) and
+  restored/exposed repaint requests (`window.cpp`).
+- Remaining gaps are unchanged: no release signing/AAB, no accessibility
+  bridge, no safe-area/cutout insets in the frozen app ABI, no full
+  composition/candidate assertions, no Android CI or performance budgets.

@@ -204,13 +204,16 @@ $env:WENYI_LIBRARY = "D:\code\wenyi\build\shared\libwenyi.dll"
 $env:WENYI_ROOT = "D:\code\wenyi"
 ```
 
-## Android (partial, emulator evidence only)
+## Android (partial; emulator + real-device evidence)
 
-Android is a **partial** platform row in wenyi core (not a support pass), and
-the Go-side layer below is verified only on the local Android 15 x86_64
-emulator (`wenyi_api35`). No Android hardware was attached; emulator-only
-evidence does not satisfy the real-device gate. `go-wenyi-vant` and
-`examples/showcase` were not built or run on Android.
+Android is a **partial** platform row in wenyi core (not a support pass). The
+Go-side layer below has been verified on the local Android 15 x86_64 emulator
+(`wenyi_api35`) and, on 2026-12-19, on a real vivo V2301A (Android 16/SDK 36,
+arm64-v8a, 1260x2800, density 560 / 3.50 scale, 104px top cutout) over adb.
+Real-device evidence covers the arm64 headless Go probe, the Go APK harness
+(including GPU/Vulkan, soft keyboard/ASCII input, rotation and Home/resume
+repaint) and the wenyi core probe. `go-wenyi-vant` and `examples/showcase`
+were not built or run on Android; release gaps are listed below.
 
 ### purego / cgo finding
 
@@ -261,13 +264,17 @@ Use NDK 35-target clang wrappers (`x86_64-linux-android35-clang.cmd`,
 - `Window.Run` pumps plus dispatches input through `wy_window_pump_events`;
   `RunOptions.OnEvent` receives `WindowEvent` lifecycle records:
   Android rotation is `WindowEventResized` (observed `1080x2400 -> 2400x1080`
-  and back), background/resume are minimized/restored plus focus lost/gained,
-  and back is normalized to `WY_KEY_ESCAPE` (`27`) key-down delivered to the
-  focused element subscription. `Event` now also decodes touch/pen pointer
-  `PointerID`/`PointerType`/`Pressure`, gesture `Gesture`/`GestureScale`,
-  IME composition offsets and candidate metadata (`Candidates` strings) on the
-  existing component callbacks. No per-frame/per-property sync was added; the
-  new platform queries are explicit coarse calls.
+  and back on emulator; `1260x2800 -> 2800x1260` and back on the real device),
+  background/resume are minimized/restored plus focus lost/gained, and back is
+  normalized to `WY_KEY_ESCAPE` (`27`) key-down delivered to the focused
+  element subscription. Real-device Home/resume repaints after wenyi core
+  requests a frame on restored/exposed events and retries SDL's transient
+  Android surface-loss swapchain acquire. `Event` also decodes touch/pen
+  pointer `PointerID`/`PointerType`/`Pressure`, gesture
+  `Gesture`/`GestureScale`, IME composition offsets and candidate metadata
+  (`Candidates` strings) on the existing component callbacks. No
+  per-frame/per-property sync was added; the new platform queries are explicit
+  coarse calls.
 - Public C ABI gaps (not bypassed in Go): there is no safe-area/cutout inset,
   status bar/system bar visibility or color, or orientation-lock field in
   `wy_window_metrics`, `wy_info`, `wy_scale_info` or `wy_window_desc`
@@ -309,8 +316,18 @@ library `/data/local/tmp/wenyi-go/libwenyi.so`, version `0.1.0`, ABI `0.1.0`,
 feature `1`, platform `headless`, backend `software`, renderer `2`, pixel
 `640x480`, tree `2173` bytes, capture `1228854` bytes, 3 frames. Cross-built
 artifacts: x86_64 probe `3542064` bytes, `libwengigo.so` `3479592` bytes;
-arm64-v8a probe `3442312` bytes, `libwengigo.so` `3384032` bytes. The arm64
-probe was not run (no arm64 device/emulator image).
+arm64-v8a probe `3442600` bytes, `libwengigo.so` `3384384` bytes.
+
+Real arm64 device (`vivo V2301A`, Android 16, `10AD8R04UC00230`): pushed
+`artifacts/android/arm64-v8a/wenyi-androidprobe` plus the current
+`build/android/libwenyi.so` and `libSDL3.so` to `/data/local/tmp/wenyi-go` and
+ran the same command; output: `library=/data/local/tmp/wenyi-go/libwenyi.so
+version=0.1.0 abi=0.1.0 feature=1`, `platform=headless backend=software
+renderer=2 driver=software adapter=cpu pixel=640x480 scale=1.00 input=0x0
+services=0x0 fonts=0x1 software_fallback=false`, `tree_bytes=2173`,
+`capture=probe.bmp bytes=1228854`, `frames=3 layout_passes=1 ok`. Local
+evidence: `build/android_evidence/real_device/go_androidprobe_arm64.{txt,bmp}`
+and `go_androidprobe_arm64_tree.json`.
 
 Full window/input/lifecycle harness (separate Go module
 `examples/androidapp`, c-shared `libwengigo.so` + AGP shell extending SDL's
@@ -332,8 +349,18 @@ Android soft keyboard. `RendererGPU` requested the GPU backend with the default
 software fallback; the emulator run selected `backend=software`
 `software_fallback=true` (emulator started with
 `-gpu swiftshader_indirect -feature -Vulkan`). Core GPU/Vulkan emulator
-evidence is separate in the wenyi repository; no Android hardware result
-exists.
+evidence is separate in the wenyi repository.
+
+Real arm64 device (`vivo V2301A`, Android 16/SDK 36, 1260x2800, density 560):
+the arm64-only APK (`4,465,609` bytes) rendered through
+`libwenyi.so` loaded from the APK native library directory, showed the
+on-device soft keyboard, accepted `adb shell input text hello` / `abc`, and
+after HOME/resume kept the text/keyboard active and repainted; rotation
+rendered in landscape. This exercised the wenyi core fixes for SDL3 Android
+surface-loss swapchain retry (`src/render/gpu/gpu_renderer.cpp`) and
+restored/exposed repaint requests (`src/core/window.cpp`). Local screenshots
+are under `D:\code\wenyi\build\android_evidence\real_device\`
+(`go_fresh_abc.png`, `go_resume_abc_def.png`, `go_fixed_rotation2.png`).
 
 Final debug APK with both `arm64-v8a` and `x86_64` jniLibs (`libSDL3.so`,
 `libwengigo.so`, `libwenyi.so` each): `8,607,216` bytes, built by AGP 9.0.1 /
@@ -343,10 +370,13 @@ under ignored `artifacts/android/evidence/`: `androidprobe_headless.{bmp,txt}`,
 `androidapp_session.logcat.txt`, `androidapp_window.png` (keyboard/text `hello`)
 and `androidapp_window_final.png`.
 
-Limitations: emulator-only; cgo required for the Android Go build; Android
-debug APK only (no release signing/AAB); no real IME composition/candidate
-verification beyond ASCII `adb input text`; no Android accessibility bridge;
-no safe-area/status-bar ABI; no Android performance measurements.
+Limitations: cgo required for the Android Go build; Android debug APK only
+(no release signing/AAB); full QWERTY/CJK IME composition and candidate
+selection are not asserted beyond observed soft keyboard/ASCII input;
+AccessibilityNodeInfo bridge not wired; safe-area/status-bar/cutout ABI
+missing (content starts under the 104px status bar/cutout); bundled Android
+font/CJK/emoji corpus unverified; no Android performance budgets or
+device-loss/soak evidence.
 
 ## Quick start
 
