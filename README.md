@@ -1076,6 +1076,18 @@ Coverage includes:
   module (nested module `examples/androidapp` holds the cgo JNI export harness)
   and the test suite passes with `CGO_ENABLED=0`.
 
+## Community
+
+- [Contributing](CONTRIBUTING.md) - development, tests and pull-request process.
+- [Governance](GOVERNANCE.md) - roles and decision making.
+- [AI contribution policy](AI_POLICY.md) - authorship and merge gates.
+- [Maintainers](MAINTAINERS.md) - current maintainers and review routing.
+- [Release policy](RELEASES.md) - versioning and compatibility.
+- [Security](SECURITY.md) - private vulnerability reporting.
+- [Code of conduct](CODE_OF_CONDUCT.md) - community behavior and enforcement.
+- [Support](SUPPORT.md) - support scope and issue guidance.
+- [Changelog](CHANGELOG.md) - user-visible changes.
+
 ## License
 
-Apache-2.0. See `LICENSE`.
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
