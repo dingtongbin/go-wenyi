@@ -466,10 +466,20 @@ Enums: `Display*`, `Position*`, `Align*`, `Justify*`, `Overflow*`, `Cursor*`,
 `CreateComponent`, plus `InstalledKits`).
 
 `Window` exposes `Root`, `Commit(force)`, `Present`, `RequestFrame`,
-`CaptureBMP`, `DumpTree`, `Run(RunOptions)`, `SetTitle`, `Close`,
-`LayoutPasses` (plus `Headless`). `Run` pumps lifecycle events/runtime tasks,
-calls `OnFrame(dt)`, commits, presents when `Present` is true and non-headless,
-and idle-waits via `wy_context_wait_idle` when nothing is dirty.
+`RequestClose`, `CaptureBMP`, `DumpTree`, `Run(RunOptions)`, `SetTitle`, `Close`,
+`LayoutPasses` (plus `Headless`). `App` also exposes `RequestQuit()` and
+`ShouldQuit()`. `Run` pumps lifecycle events/runtime tasks, calls
+`OnFrame(dt)`, commits, presents when `Present` is true and non-headless, and
+idle-waits via `wy_context_wait_idle` when nothing is dirty.
+
+Callback-safe close/quit sequence for `Window.Run`: from a button or menu
+callback (or `OnFrame`/`OnEvent`), call `Window.RequestClose()` to queue
+`WY_WINDOW_EVENT_CLOSE_REQUESTED`, or `App.RequestQuit()` to set the shared
+application quit flag. `Window.Run` observes either request, stops the pump
+normally and returns `nil`; call `Window.Close()` or `App.Close()` only after
+`Run` returns. Do not call `Window.Close()` inside a callback while `Run` is
+active. Headless windows return `StatusUnsupported` from `RequestClose`; closed
+or nil handles return structured `StatusInvalidHandle` errors.
 
 Platform/mobile additions: `App.PlatformInfo() (PlatformInfo, error)` (from
 `wy_context_get_info`), `Window.Metrics() (WindowMetrics, error)` (from
