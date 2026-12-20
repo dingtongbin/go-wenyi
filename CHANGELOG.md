@@ -6,6 +6,17 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Diagnostics tier bindings: `internal/cabi` now binds the public
+  `wenyi_diagnostics.h` symbols and records (`wy_automation_query_desc`,
+  `wy_diff_desc`, `wy_diag_crash_info`), and `pkg/wenyi` exposes owner-thread,
+  structured-error wrappers for display-list/a11y/event/font dumps, debug
+  flags/overlays, core/runtime snapshots, hit-test, semantic automation
+  query/invoke (`Action` constants), debug control commands, replay
+  (JSONL/file), context/runtime waits including predicate waits, redaction
+  mode and value sensitivity, JSON/BMP diff, native stack/error context,
+  diagnostic bundles and crash context/handler install/uninstall. Context
+  error lookup now ignores stale native error records whose status differs
+  from the current call status.
 - `Window.Run` now presents frames committed inside event callbacks or before
   the loop starts (`Window.Commit`/`WindowFrame` mark a pending frame cleared by
   successful `Present`). Previously the commit cleared core dirty flags so

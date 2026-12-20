@@ -14,6 +14,7 @@ import (
 // resolved.
 type API struct {
 	AppRuntimeAPI
+	DiagnosticsAPI
 
 	// Core version/ABI/status.
 	Version    func() uint32
@@ -274,6 +275,7 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_canvas_draw_text", &api.CanvasDrawText)
 
 	bindAppRuntime(api, bindFn)
+	bindDiagnostics(api, bindFn)
 
 	if firstErr != nil {
 		return nil, firstErr

@@ -49,6 +49,9 @@ func TestPublicStructSizes(t *testing.T) {
 		{"wy_abi_identity", unsafe.Sizeof(cabi.ABIIdentity{}), 120},
 		{"wy_app_config", unsafe.Sizeof(cabi.AppConfig{}), 32},
 		{"wy_scale_info", unsafe.Sizeof(cabi.ScaleInfo{}), 80},
+		{"wy_automation_query_desc", unsafe.Sizeof(cabi.AutomationQueryDesc{}), 40},
+		{"wy_diff_desc", unsafe.Sizeof(cabi.DiffDesc{}), 56},
+		{"wy_diag_crash_info", unsafe.Sizeof(cabi.CrashInfo{}), 32},
 	}
 	for _, tc := range cases {
 		if tc.got != tc.want {
@@ -176,6 +179,22 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"ABIIdentity.Capabilities", unsafe.Offsetof(cabi.ABIIdentity{}.Capabilities), 56},
 		{"ABIIdentity.Reserved", unsafe.Offsetof(cabi.ABIIdentity{}.Reserved), 88},
 		{"ScaleInfo.LayoutPasses", unsafe.Offsetof(cabi.ScaleInfo{}.LayoutPasses), 48},
+		{"AutomationQueryDesc.AutomationID", unsafe.Offsetof(cabi.AutomationQueryDesc{}.AutomationID), 8},
+		{"AutomationQueryDesc.Role", unsafe.Offsetof(cabi.AutomationQueryDesc{}.Role), 16},
+		{"AutomationQueryDesc.Name", unsafe.Offsetof(cabi.AutomationQueryDesc{}.Name), 24},
+		{"AutomationQueryDesc.Limit", unsafe.Offsetof(cabi.AutomationQueryDesc{}.Limit), 32},
+		{"DiffDesc.BeforeJSON", unsafe.Offsetof(cabi.DiffDesc{}.BeforeJSON), 8},
+		{"DiffDesc.BeforeSize", unsafe.Offsetof(cabi.DiffDesc{}.BeforeSize), 16},
+		{"DiffDesc.AfterJSON", unsafe.Offsetof(cabi.DiffDesc{}.AfterJSON), 24},
+		{"DiffDesc.AfterSize", unsafe.Offsetof(cabi.DiffDesc{}.AfterSize), 32},
+		{"DiffDesc.IgnorePaths", unsafe.Offsetof(cabi.DiffDesc{}.IgnorePaths), 40},
+		{"DiffDesc.IgnoreCount", unsafe.Offsetof(cabi.DiffDesc{}.IgnoreCount), 48},
+		{"DiffDesc.Reserved", unsafe.Offsetof(cabi.DiffDesc{}.Reserved), 52},
+		{"CrashInfo.Code", unsafe.Offsetof(cabi.CrashInfo{}.Code), 8},
+		{"CrashInfo.ThreadID", unsafe.Offsetof(cabi.CrashInfo{}.ThreadID), 12},
+		{"CrashInfo.Address", unsafe.Offsetof(cabi.CrashInfo{}.Address), 16},
+		{"CrashInfo.MaxFrames", unsafe.Offsetof(cabi.CrashInfo{}.MaxFrames), 24},
+		{"CrashInfo.Reserved", unsafe.Offsetof(cabi.CrashInfo{}.Reserved), 28},
 	}
 	for _, check := range checks {
 		if check.got != check.want {

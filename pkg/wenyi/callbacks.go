@@ -309,6 +309,7 @@ var (
 	queryEventCB     uintptr
 	windowEventCB    uintptr
 	fileDialogCB     uintptr
+	waitPredicateCB  uintptr
 )
 
 func ensureCallbacks() {
@@ -317,6 +318,7 @@ func ensureCallbacks() {
 		queryEventCB = purego.NewCallback(queryThunk)
 		windowEventCB = purego.NewCallback(windowEventThunk)
 		fileDialogCB = purego.NewCallback(fileDialogThunk)
+		waitPredicateCB = purego.NewCallback(waitPredicateThunk)
 	})
 }
 
