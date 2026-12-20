@@ -6,6 +6,11 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- `Window.Run` now presents frames committed inside event callbacks or before
+  the loop starts (`Window.Commit`/`WindowFrame` mark a pending frame cleared by
+  successful `Present`). Previously the commit cleared core dirty flags so
+  `Run` skipped `Present` until an unrelated event occurred, causing visible
+  input lag; failed presents now stay pending for retry.
 - System shell icons: `LoadSystemIcon(SystemIconKind)` returns
   `SystemIcon{Width, Height, Pixels}` RGBA8 straight-alpha pixels for
   `SystemIconFile` (one generic file icon, no extension classification) and

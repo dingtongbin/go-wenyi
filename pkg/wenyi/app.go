@@ -386,6 +386,11 @@ type Window struct {
 	maxFPS     uint32
 	rootHandle uint64
 
+	// pendingPresent records a committed visible frame that has not yet been
+	// presented. Commit clears the core's dirty/frame_requested flags, so Run
+	// cannot rely on WindowNeedsFrame alone after callbacks commit a frame.
+	pendingPresent bool
+
 	dialogMu        sync.Mutex
 	pendingDialogID uintptr
 }
@@ -546,6 +551,9 @@ func (w *Window) Commit(force bool) error {
 	if frame == 0 && force {
 		return &Error{Op: "Window.Commit", Status: StatusInvalidState, Message: "forced commit produced no frame"}
 	}
+	if frame != 0 && !w.headless {
+		w.pendingPresent = true
+	}
 	return nil
 }
 
@@ -560,7 +568,13 @@ func (w *Window) Present() error {
 	} else {
 		status = w.api.WindowPresent(w.native)
 	}
-	return opError(w.ctx, "Window.Present", status)
+	if err := opError(w.ctx, "Window.Present", status); err != nil {
+		return err
+	}
+	if !w.headless {
+		w.pendingPresent = false
+	}
+	return nil
 }
 
 // RequestFrame requests a frame for this window.
@@ -772,6 +786,12 @@ func (w *Window) Run(opts RunOptions) error {
 			if status := api.WindowFrame(w.native, dt); status != cabi.OK {
 				return contextError(w.ctx, "wy_window_frame", status)
 			}
+			frame = 1
+			w.pendingPresent = true
+		} else if opts.Present && w.pendingPresent {
+			// A callback or pre-Run Commit already built a frame and cleared
+			// the core's dirty flags; present it now instead of waiting for an
+			// unrelated event to make WindowNeedsFrame true again.
 			frame = 1
 		}
 		if opts.Present && frame != 0 && !w.headless {
