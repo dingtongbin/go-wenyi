@@ -15,6 +15,14 @@ All notable user-visible changes are documented here.
   and `(*CanvasDraw).DrawImage(texture, dst, src, tint, filter)` wraps
   `wy_canvas_draw_image` with nearest/linear filtering and structured validation
   errors.
+- Callback-safe close/quit: `(*Window).RequestClose()` wraps
+  `wy_window_request_close` (queues `WY_WINDOW_EVENT_CLOSE_REQUESTED` so
+  `Window.Run` stops normally), `(*App).RequestQuit()` wraps
+  `wy_context_request_quit`, and `(*App).ShouldQuit()` reports the shared quit
+  flag. `Window.Run` now observes quit requests made from callbacks and returns
+  without requiring `Window.Close` inside the loop. Structured
+  `StatusInvalidHandle`/`StatusUnsupported` errors and callback-safe sequence
+  documentation are included.
 - Native folder selection: `(*Window).ChooseFolder(FolderDialogOptions)`
   uses Windows `IFileOpenDialog` with `FOS_PICKFOLDERS`, title/default-folder
   options, cancellation as `("", nil)`, structured errors, and a non-Windows

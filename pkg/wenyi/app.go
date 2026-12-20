@@ -719,6 +719,9 @@ func (w *Window) Run(opts RunOptions) error {
 	running := true
 
 	for running {
+		if w.app.ShouldQuit() {
+			break
+		}
 		iterationStart := time.Now()
 
 		if w.headless {
@@ -736,6 +739,10 @@ func (w *Window) Run(opts RunOptions) error {
 				}
 				if opts.OnEvent != nil {
 					opts.OnEvent(ev)
+				}
+				if w.app.ShouldQuit() {
+					running = false
+					return true
 				}
 				return false
 			})
