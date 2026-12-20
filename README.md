@@ -93,7 +93,14 @@ injection). The in-memory capture/image route (`wy_context_capture`,
 `wy_window_capture`, `wy_image_data`, `wy_image_save_bmp`,
 `wy_image_release`, `wy_image_diff_json`) and extended tree dump route
 (`wy_context_dump_tree_ex`, `wy_window_dump_tree_ex`) are bound through the
-same diagnostics tier.
+same diagnostics tier. The component batch, state-style and data-provider
+route (`wy_component_set_many`, `wy_component_get_many`, `wy_component_reset`,
+`wy_component_get_state_style`, `wy_component_set_data_provider`,
+`wy_component_get_data_provider`, `wy_component_notify_data`) is bound with
+`wy_data_item`/`wy_data_provider` (`DataItem`/`DataProvider`), the
+`wy_data_count_fn`/`wy_data_item_fn`/`wy_data_text_fn` callback slots, and the
+mirrored `WY_PROP_DATA_PROVIDER`/`OVERSCAN`/`RECYCLE`/`VARIABLE_HEIGHT` and
+`WY_QUERY_DATA_PROVIDER` constants.
 Callback registration uses one process-wide `purego.NewCallback` thunk per C
 callback signature and an integer-id closure registry, so native callback slots
 are bounded by the ABI signature count rather than subscriptions/instances.
@@ -175,7 +182,9 @@ buffers are copied before returning to Go.
 │   ├── runtime_messages.go            typed message bus, request/reply, cancellation
 │   ├── runtime_tasks.go               owner-thread tasks, delayed timers, injectable clock
 │   ├── runtime_props.go               public WY_PROP_* property constants
+│   ├── component_props.go             batch set_many/get_many/reset and state-style getter
 │   ├── element.go                     Element, 25 base constructors + convenience methods
+│   ├── menu.go                        ContextMenu (type 28) and List/ContextMenu data providers
 │   ├── term.go                        Term (type 27) constructor, actions, props, queries and subscriptions
 │   ├── tree_query.go                  Element component queries, safe Wrap, raw Window.HitTest, typed TreeSnapshot and lookups
 │   ├── actions.go                     public Action constants (WY_ACTION_*)
@@ -841,12 +850,61 @@ through `Element.Err()`, and `NewTextE` / `NewButtonE` / `NewInputE` /
 `NewTermE` return explicit errors.
 
 Common methods: `Valid`, `Handle`, `SetStyle`, `SetTextStyle`, `SetStateStyle`,
-`ClearStateStyle`, `SetEnabled`/`Enabled`, `SetVisible`/`Visible`, `Layout`,
+`StateStyle`, `ClearStateStyle`, `SetMany`, `GetMany`, `ResetProperty`,
+`SetEnabled`/`Enabled`, `SetVisible`/`Visible`, `Layout`,
 `Bounds`, `Children`, `Parent`, `ComputedStyle`, `StyleState`, `State`, `A11y`,
 `Slots`, `Wrap`, `ApplyStyle`, `Err`, `TypeID`, `Info`, `Destroy`, `Add`,
 `Focus`/`Blur`, `SetDebugName`/`DebugName`, `SetA11y`, `SetTooltip`, plus
 state-style aliases `SetHoverStyle`, `SetPressedStyle`, `SetFocusStyle`,
-`SetDisabledStyle`.
+`SetDisabledStyle`, and data-provider methods `SetDataProvider`,
+`SetDataProviderFuncs`, `SetDataItems`, `GetDataProvider`, `HasDataProvider`,
+`NotifyData`, `NotifyDataChanged`, `NotifyDataRange` and `ClearDataProvider`.
+
+### Batch properties, state styles and List data providers (issue #32)
+
+- `Element.SetMany(props map[Property]Value) error` wraps
+  `wy_component_set_many` with sorted `wy_prop` entries; strings and opaque
+  payloads are copied into the call. The native core validates every entry
+  before applying any of them; invalid, read-only, unknown or over-limit
+  batches keep their structured statuses (`StatusInvalidArgument`,
+  `StatusReadOnly`, `StatusNotFound`, `StatusLimit`).
+- `Element.GetMany(props []Property) ([]Value, error)` wraps
+  `wy_component_get_many` and returns values in the requested order (empty
+  input returns an empty slice). Borrowed strings are copied before returning;
+  when a batch contains more than one string property the wrapper re-reads
+  each string with `wy_component_get` and copies it immediately because the
+  native `get_many` getter shares one per-component borrowed string scratch.
+- `Element.ResetProperty(prop Property) error` wraps `wy_component_reset` to
+  restore one property's native default (`Property(0)` performs the native
+  whole-component reset of style, state styles, text style and owner-type
+  properties).
+- `Element.StateStyle(state State) (Style, error)` wraps the raw
+  `wy_component_get_state_style` getter, returning the installed style for
+  `StateNormal`..`StateError` (`StatusNotFound` when unset,
+  `StatusInvalidArgument` for invalid states). `StyleState()` remains the
+  applied-state query (`WY_QUERY_STYLE_STATE`).
+- `Element.SetDataProvider(DataProvider)` /
+  `SetDataProviderFuncs(count, item, text)` install a lazy Go callback data
+  provider on a List or ContextMenu over `wy_component_set_data_provider`.
+  `DataProvider` carries `Count func() int` plus optional `Item
+  func(index int) DataItem` and `Text func(index int) string` callbacks (at
+  least one of `Item`/`Text` is required). Callbacks run synchronously on the
+  owner thread, borrowed strings are pinned and copied by the native
+  component, and panics are contained as invalid-state statuses.
+- `Element.GetDataProvider()`/`HasDataProvider()` wrap
+  `wy_component_get_data_provider` and return `DataProviderInfo` (`Installed`,
+  `Flags`, `User`, `Count`, `Item`, `Text`); non-List/ContextMenu components
+  return `StatusUnsupported`. `Element.NotifyDataChanged()` (alias
+  `NotifyData`), `NotifyDataRange(start, count)` and `ClearDataProvider()`
+  wrap `wy_component_notify_data` and provider detachment. The existing
+  static `SetDataItems([]DataItem)` helper shares the same per-element
+  provider registry and callback lifetime; state is released on replacement,
+  `ClearDataProvider`, `Element.Destroy`, `Window.Close` and `App.Close`.
+  `DataItem` flags `DataItemFlagDisabled`/`DataItemFlagSeparator`,
+  `PropDataProvider`/`PropOverscan`/`PropRecycle`/`PropVariableHeight` and
+  `cabi` `wy_data_item`/`wy_data_provider` layouts (72/56 bytes) are mirrored
+  and covered by ABI tests. No theme or package-global component state is
+  added.
 
 Events: `Subscribe(classMask, eventID, fn)`, `OnActivate`, `OnToggle`,
 `OnValueChange`, `OnSelect`, `OnTextInput`, `OnHoverChange`, `OnPressedChange`,

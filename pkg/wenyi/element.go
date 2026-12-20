@@ -662,10 +662,8 @@ func (e *Element) Destroy() error {
 	if err := opError(e.ctx, "Element.Destroy", status); err != nil {
 		return err
 	}
-	if e.dataProviderID != 0 {
-		releaseDataProvider(e.dataProviderID)
-		e.dataProviderID = 0
-	}
+	releaseDataProviderComponent(e.app, e.handle)
+	e.dataProviderID = 0
 	e.handle = 0
 	return nil
 }

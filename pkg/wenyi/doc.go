@@ -38,12 +38,30 @@
 //
 // # Component tree queries
 //
-// Element exposes Children, Parent, Bounds, ComputedStyle, StyleState, State,
-// A11y, Slots, Term cell/row/metrics/selection/search/link queries and Wrap
-// over the public wy_component_query surface, and Window exposes Wrap plus
-// TreeSnapshot, a typed tree built from those queries with FindByID,
-// FindByDebugName, FindByPath and PrettyJSON helpers. Queries are read-only
-// and owner-thread confined.
+// Element exposes Children, Parent, Bounds, ComputedStyle, StyleState,
+// StateStyle, State, A11y, Slots, Term cell/row/metrics/selection/search/link
+// queries and Wrap over the public wy_component_query surface and raw
+// component getters, and Window exposes Wrap plus TreeSnapshot, a typed tree
+// built from those queries with FindByID, FindByDebugName, FindByPath and
+// PrettyJSON helpers. Queries are read-only and owner-thread confined.
+//
+// # Batch properties, state styles and data providers
+//
+// Element.SetMany and GetMany wrap wy_component_set_many and
+// wy_component_get_many with sorted wy_prop records, copied values and
+// structured native errors; GetMany re-reads string properties safely when a
+// batch contains more than one string. ResetProperty wraps wy_component_reset
+// (Property(0) resets the whole component). StateStyle(state) wraps the raw
+// wy_component_get_state_style getter, while StyleState() remains the applied
+// state query. SetDataProvider/SetDataProviderFuncs install lazy Count/Item/
+// Text Go callbacks on List or ContextMenu over wy_component_set_data_provider;
+// GetDataProvider/HasDataProvider wrap wy_component_get_data_provider;
+// NotifyDataChanged/NotifyData/NotifyDataRange wrap wy_component_notify_data;
+// ClearDataProvider detaches. Callbacks run on the owner thread, borrowed
+// callback strings are pinned and copied by the native component, panics are
+// contained, and provider closures are released on replacement, clear,
+// Element.Destroy, Window.Close and App.Close. No theme or package-global
+// component state is added.
 //
 // # Terminal component (type 27)
 //
@@ -64,10 +82,13 @@
 // SelectionEnd and SetSelectionRange wrap the public selection actions/props.
 // NewContextMenu/NewContextMenuE create the plain ContextMenu component;
 // SetContextMenu/AttachTo attach it to any component and OpenAt opens it at an
-// explicit point. SetDataItems installs a Go data provider with disabled and
-// separator flags, per-item height and accessibility names; ItemText,
-// ItemRect and ItemHandle query rows. All state is per-element; no theme or
-// package-global component state exists.
+// explicit point. SetDataItems installs a static Go data provider with
+// disabled and separator flags, per-item height and accessibility names;
+// SetDataProvider installs a lazy Count/Item/Text callback provider;
+// NotifyData/NotifyDataChanged update rows and ClearDataProvider detaches.
+// GetDataProvider reports the native provider snapshot; ItemText, ItemRect and
+// ItemHandle query rows. All state is per-element; no theme or package-global
+// component state exists.
 //
 // # Advanced Canvas drawing
 //

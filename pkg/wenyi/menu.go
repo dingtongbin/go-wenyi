@@ -31,12 +31,48 @@ type DataItem struct {
 	A11yRole A11yRole
 }
 
+// DataProvider supplies rows lazily to a List or ContextMenu. Count is
+// required and returns the row count; Item and Text are optional, but at least
+// one must be set. When Text is set the native component prefers it for row
+// text and falls back to Item when it returns an empty string. Callbacks run
+// synchronously on the owner thread during native component work; panics are
+// contained and reported to the native library as an invalid-state status.
+type DataProvider struct {
+	Count func() int
+	Item  func(index int) DataItem
+	Text  func(index int) string
+}
+
+// DataProviderInfo is the decoded wy_data_provider snapshot returned by
+// Element.GetDataProvider. Installed is false when no provider is attached;
+// Count, Item and Text are nonzero when the corresponding native callback slot
+// is populated.
+type DataProviderInfo struct {
+	Installed bool
+	Flags     uint32
+	User      uintptr
+	Count     uintptr
+	Item      uintptr
+	Text      uintptr
+}
+
 // dataProviderState is the Go-side table entry referenced by the native
 // wy_data_provider user pointer. Callbacks run synchronously on the owner
-// thread while the component collects rows.
+// thread while the component collects rows. Scratch buffers keep borrowed
+// callback strings alive until the native component copies them.
 type dataProviderState struct {
-	app   *App
-	items []DataItem
+	app      *App
+	scene    *sceneRef
+	handle   uint64
+	hasItems bool
+	items    []DataItem
+	count    func() int
+	item     func(index int) DataItem
+	text     func(index int) string
+
+	textScratch         []byte
+	nameScratch         []byte
+	providerTextScratch []byte
 }
 
 type dataProviderRegistry struct {
@@ -47,12 +83,12 @@ type dataProviderRegistry struct {
 
 var dataProviders = &dataProviderRegistry{next: 1, states: make(map[uintptr]*dataProviderState)}
 
-func (r *dataProviderRegistry) add(app *App, items []DataItem) uintptr {
+func (r *dataProviderRegistry) add(state *dataProviderState) uintptr {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	id := r.next
 	r.next++
-	r.states[id] = &dataProviderState{app: app, items: items}
+	r.states[id] = state
 	return id
 }
 
@@ -60,17 +96,6 @@ func (r *dataProviderRegistry) get(id uintptr) *dataProviderState {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.states[id]
-}
-
-func (r *dataProviderRegistry) update(id uintptr, items []DataItem) bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	state, ok := r.states[id]
-	if !ok {
-		return false
-	}
-	state.items = items
-	return true
 }
 
 func (r *dataProviderRegistry) remove(id uintptr) {
@@ -82,21 +107,53 @@ func (r *dataProviderRegistry) remove(id uintptr) {
 	r.mu.Unlock()
 }
 
-func releaseDataProvider(id uintptr) {
-	dataProviders.remove(id)
+func (r *dataProviderRegistry) removeMatching(keepID uintptr, match func(*dataProviderState) bool) {
+	r.mu.Lock()
+	for id, state := range r.states {
+		if id == keepID || state == nil {
+			continue
+		}
+		if match(state) {
+			delete(r.states, id)
+		}
+	}
+	r.mu.Unlock()
+}
+
+func releaseDataProviderComponent(app *App, handle uint64) {
+	if app == nil || handle == 0 {
+		return
+	}
+	dataProviders.removeMatching(0, func(state *dataProviderState) bool {
+		return state.app == app && state.handle == handle
+	})
+}
+
+func releaseDataProviderComponentExcept(app *App, handle uint64, keepID uintptr) {
+	if app == nil || handle == 0 {
+		return
+	}
+	dataProviders.removeMatching(keepID, func(state *dataProviderState) bool {
+		return state.app == app && state.handle == handle
+	})
+}
+
+func releaseSceneDataProviders(scene *sceneRef) {
+	if scene == nil {
+		return
+	}
+	dataProviders.removeMatching(0, func(state *dataProviderState) bool {
+		return state.scene == scene
+	})
 }
 
 func releaseAppDataProviders(app *App) {
 	if app == nil {
 		return
 	}
-	dataProviders.mu.Lock()
-	for id, state := range dataProviders.states {
-		if state != nil && state.app == app {
-			delete(dataProviders.states, id)
-		}
-	}
-	dataProviders.mu.Unlock()
+	dataProviders.removeMatching(0, func(state *dataProviderState) bool {
+		return state.app == app
+	})
 }
 
 func dataCountThunk(user uintptr, out *uint32) (result int) {
@@ -113,7 +170,19 @@ func dataCountThunk(user uintptr, out *uint32) (result int) {
 	if state == nil {
 		return int(cabi.ErrInvalidState)
 	}
-	*out = uint32(len(state.items))
+	var count int
+	switch {
+	case state.count != nil:
+		count = state.count()
+	case state.hasItems:
+		count = len(state.items)
+	default:
+		return int(cabi.ErrInvalidState)
+	}
+	if count < 0 || uint64(count) > uint64(^uint32(0)) {
+		return int(cabi.ErrInvalidArgument)
+	}
+	*out = uint32(count)
 	return int(cabi.OK)
 }
 
@@ -128,32 +197,81 @@ func dataItemThunk(user uintptr, index uint32, out *cabi.DataItem) (result int) 
 		return int(cabi.ErrInvalidArgument)
 	}
 	state := dataProviders.get(user)
-	if state == nil || int(index) >= len(state.items) {
+	if state == nil {
+		return int(cabi.ErrInvalidState)
+	}
+	var item DataItem
+	switch {
+	case state.item != nil:
+		item = state.item(int(index))
+	case state.hasItems:
+		if uint64(index) >= uint64(len(state.items)) {
+			return int(cabi.ErrInvalidArgument)
+		}
+		item = state.items[index]
+	default:
 		return int(cabi.ErrInvalidArgument)
 	}
-	item := state.items[index]
-	out.StructSize = cabi.SizeofDataItem
-	out.Flags = item.Flags
-	out.Height = item.Height
-	out.A11yRole = int32(item.A11yRole)
-	var textBuf []byte
-	var nameBuf []byte
+	raw := cabi.DataItem{
+		StructSize: cabi.SizeofDataItem,
+		Flags:      item.Flags,
+		Height:     item.Height,
+		A11yRole:   int32(item.A11yRole),
+	}
 	if item.Text != "" {
 		ptr, buf := cstr(item.Text)
-		textBuf = buf
-		out.Text = cabi.Str{Len: uint32(len(item.Text)), Flags: cabi.StrBorrowed, Data: ptr}
+		state.textScratch = buf
+		raw.Text = cabi.Str{Len: uint32(len(item.Text)), Flags: cabi.StrBorrowed, Data: ptr}
 	} else {
-		out.Text = cabi.Str{}
+		state.textScratch = nil
 	}
 	if item.A11yName != "" {
 		ptr, buf := cstr(item.A11yName)
-		nameBuf = buf
-		out.A11yName = cabi.Str{Len: uint32(len(item.A11yName)), Flags: cabi.StrBorrowed, Data: ptr}
+		state.nameScratch = buf
+		raw.A11yName = cabi.Str{Len: uint32(len(item.A11yName)), Flags: cabi.StrBorrowed, Data: ptr}
 	} else {
-		out.A11yName = cabi.Str{}
+		state.nameScratch = nil
 	}
-	runtime.KeepAlive(textBuf)
-	runtime.KeepAlive(nameBuf)
+	*out = raw
+	return int(cabi.OK)
+}
+
+func dataTextThunk(user uintptr, index uint32, out *cabi.Str) (result int) {
+	result = int(cabi.ErrInvalidState)
+	defer func() {
+		if recover() != nil {
+			result = int(cabi.ErrInvalidState)
+		}
+	}()
+	if out == nil {
+		return int(cabi.ErrInvalidArgument)
+	}
+	state := dataProviders.get(user)
+	if state == nil {
+		return int(cabi.ErrInvalidState)
+	}
+	var text string
+	switch {
+	case state.text != nil:
+		text = state.text(int(index))
+	case state.item != nil:
+		text = state.item(int(index)).Text
+	case state.hasItems:
+		if uint64(index) >= uint64(len(state.items)) {
+			return int(cabi.ErrInvalidArgument)
+		}
+		text = state.items[index].Text
+	default:
+		return int(cabi.ErrInvalidArgument)
+	}
+	if text == "" {
+		state.providerTextScratch = nil
+		*out = cabi.Str{Flags: cabi.StrBorrowed}
+		return int(cabi.OK)
+	}
+	ptr, buf := cstr(text)
+	state.providerTextScratch = buf
+	*out = cabi.Str{Len: uint32(len(text)), Flags: cabi.StrBorrowed, Data: ptr}
 	return int(cabi.OK)
 }
 
@@ -189,6 +307,24 @@ func (e *Element) invokeMenuAction(op string, action uint32, args ...cabi.Value)
 	return nil
 }
 
+func (e *Element) installDataProvider(state *dataProviderState, raw cabi.DataProvider, op string) error {
+	id := dataProviders.add(state)
+	raw.StructSize = cabi.SizeofDataProvider
+	raw.User = id
+	status := e.app.api.ComponentSetDataProvider(e.ctx, e.handle, &raw)
+	runtime.KeepAlive(&raw)
+	if status != cabi.OK {
+		dataProviders.remove(id)
+		return contextError(e.ctx, op, status)
+	}
+	releaseDataProviderComponentExcept(e.app, e.handle, id)
+	if e.dataProviderID != 0 && e.dataProviderID != id {
+		dataProviders.remove(e.dataProviderID)
+	}
+	e.dataProviderID = id
+	return nil
+}
+
 // SetDataItems installs or replaces a Go-backed List/ContextMenu data provider
 // with the supplied rows. Supported item flags include DataItemFlagDisabled
 // and DataItemFlagSeparator; item Height is used as the row height when the
@@ -196,61 +332,144 @@ func (e *Element) invokeMenuAction(op string, action uint32, args ...cabi.Value)
 // rows during collection, so the slice is copied before returning.
 func (e *Element) SetDataItems(items []DataItem) error {
 	const op = "Element.SetDataItems"
-	if err := e.require(op); err != nil {
+	if err := e.requireOwned(op); err != nil {
 		return err
 	}
 	ensureCallbacks()
 	copied := append([]DataItem(nil), items...)
-	if e.dataProviderID != 0 {
-		if !dataProviders.update(e.dataProviderID, copied) {
-			e.dataProviderID = 0
+	state := &dataProviderState{
+		app:      e.app,
+		scene:    e.scene,
+		handle:   e.handle,
+		hasItems: true,
+		items:    copied,
+	}
+	raw := cabi.DataProvider{
+		Count: dataCountCB,
+		Item:  dataItemCB,
+	}
+	return e.installDataProvider(state, raw, op)
+}
+
+// SetDataProvider installs or replaces a lazy Go callback data provider on a
+// List or ContextMenu. Count is required; Item and Text are optional but at
+// least one must be set. The native component copies callback strings before
+// returning and the Go closure state is released on replacement,
+// ClearDataProvider, Element.Destroy, Window.Close or App.Close. Invalid
+// providers return StatusInvalidArgument without disturbing any existing
+// provider; unsupported component types return StatusUnsupported.
+func (e *Element) SetDataProvider(provider DataProvider) error {
+	const op = "Element.SetDataProvider"
+	if err := e.requireOwned(op); err != nil {
+		return err
+	}
+	if provider.Count == nil || (provider.Item == nil && provider.Text == nil) {
+		return &Error{
+			Op:      op,
+			Status:  StatusInvalidArgument,
+			Message: "data provider requires Count and Item or Text",
 		}
 	}
-	if e.dataProviderID == 0 {
-		id := dataProviders.add(e.app, copied)
-		provider := cabi.DataProvider{
-			StructSize: cabi.SizeofDataProvider,
-			User:       id,
-			Count:      dataCountCB,
-			Item:       dataItemCB,
-		}
-		status := e.app.api.ComponentSetDataProvider(e.ctx, e.handle, &provider)
-		runtime.KeepAlive(&provider)
-		if status != cabi.OK {
-			dataProviders.remove(id)
-			return contextError(e.ctx, op, status)
-		}
-		e.dataProviderID = id
-		return nil
+	ensureCallbacks()
+	raw := cabi.DataProvider{Count: dataCountCB}
+	if provider.Item != nil {
+		raw.Item = dataItemCB
 	}
-	status := e.app.api.ComponentNotifyData(e.ctx, e.handle, 0, ^uint32(0))
+	if provider.Text != nil {
+		raw.Text = dataTextCB
+	}
+	state := &dataProviderState{
+		app:    e.app,
+		scene:  e.scene,
+		handle: e.handle,
+		count:  provider.Count,
+		item:   provider.Item,
+		text:   provider.Text,
+	}
+	return e.installDataProvider(state, raw, op)
+}
+
+// SetDataProviderFuncs is a convenience wrapper around SetDataProvider for
+// callers that prefer separate callback arguments.
+func (e *Element) SetDataProviderFuncs(count func() int, item func(index int) DataItem, text func(index int) string) error {
+	return e.SetDataProvider(DataProvider{Count: count, Item: item, Text: text})
+}
+
+// GetDataProvider returns the native data provider snapshot for a List or
+// ContextMenu from wy_component_get_data_provider. When no provider is
+// installed Installed is false and all callback fields are zero. Unsupported
+// component types return StatusUnsupported.
+func (e *Element) GetDataProvider() (DataProviderInfo, error) {
+	const op = "Element.GetDataProvider"
+	if err := e.requireOwned(op); err != nil {
+		return DataProviderInfo{}, err
+	}
+	raw := cabi.DataProvider{StructSize: cabi.SizeofDataProvider}
+	status := e.app.api.ComponentGetDataProvider(e.ctx, e.handle, &raw)
+	runtime.KeepAlive(&raw)
+	if status != cabi.OK {
+		return DataProviderInfo{}, contextError(e.ctx, op, status)
+	}
+	return DataProviderInfo{
+		Installed: raw.User != 0 || raw.Count != 0 || raw.Item != 0 || raw.Text != 0,
+		Flags:     raw.Flags,
+		User:      raw.User,
+		Count:     raw.Count,
+		Item:      raw.Item,
+		Text:      raw.Text,
+	}, nil
+}
+
+// HasDataProvider reports whether a native data provider is attached to this
+// List or ContextMenu.
+func (e *Element) HasDataProvider() (bool, error) {
+	info, err := e.GetDataProvider()
+	if err != nil {
+		return false, err
+	}
+	return info.Installed, nil
+}
+
+func (e *Element) notifyDataRange(start, count uint32, op string) error {
+	if err := e.requireOwned(op); err != nil {
+		return err
+	}
+	status := e.app.api.ComponentNotifyData(e.ctx, e.handle, start, count)
 	return opError(e.ctx, op, status)
 }
 
 // NotifyData notifies the native component that all provider rows changed.
 func (e *Element) NotifyData() error {
-	const op = "Element.NotifyData"
-	if err := e.require(op); err != nil {
-		return err
-	}
-	status := e.app.api.ComponentNotifyData(e.ctx, e.handle, 0, ^uint32(0))
-	return opError(e.ctx, op, status)
+	return e.notifyDataRange(0, ^uint32(0), "Element.NotifyData")
 }
 
-// ClearDataProvider detaches any data provider from this List/ContextMenu.
+// NotifyDataChanged notifies the native List/ContextMenu that all rows from
+// its installed data provider changed. It is an alias for NotifyData and
+// wraps wy_component_notify_data with start=0 and count=all.
+func (e *Element) NotifyDataChanged() error {
+	return e.notifyDataRange(0, ^uint32(0), "Element.NotifyDataChanged")
+}
+
+// NotifyDataRange notifies the native component that rows starting at start
+// changed. count == ^uint32(0) notifies all remaining rows; the native core
+// validates the range and returns StatusInvalidArgument when out of range.
+func (e *Element) NotifyDataRange(start, count uint32) error {
+	return e.notifyDataRange(start, count, "Element.NotifyDataRange")
+}
+
+// ClearDataProvider detaches any data provider from this List/ContextMenu and
+// releases the Go callback closure state.
 func (e *Element) ClearDataProvider() error {
 	const op = "Element.ClearDataProvider"
-	if err := e.require(op); err != nil {
+	if err := e.requireOwned(op); err != nil {
 		return err
 	}
 	status := e.app.api.ComponentSetDataProvider(e.ctx, e.handle, nil)
 	if status != cabi.OK {
 		return contextError(e.ctx, op, status)
 	}
-	if e.dataProviderID != 0 {
-		dataProviders.remove(e.dataProviderID)
-		e.dataProviderID = 0
-	}
+	releaseDataProviderComponent(e.app, e.handle)
+	e.dataProviderID = 0
 	return nil
 }
 

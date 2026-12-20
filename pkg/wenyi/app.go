@@ -734,6 +734,7 @@ func (w *Window) closeInternal(destroyNative bool) {
 		w.api.WindowDestroy(w.native)
 		w.native = nil
 	}
+	releaseSceneDataProviders(w.scene)
 	if !alreadyClosed && w.app != nil {
 		for i, candidate := range w.app.windows {
 			if candidate == w {

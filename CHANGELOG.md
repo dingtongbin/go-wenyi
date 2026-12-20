@@ -6,6 +6,32 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Component batch properties, reset, state-style getter and List data-provider
+  bindings (issue #32): bound `wy_component_set_many`, `wy_component_get_many`,
+  `wy_component_reset`, `wy_component_get_state_style`,
+  `wy_component_set_data_provider`, `wy_component_get_data_provider` and
+  `wy_component_notify_data` through purego; added `wy_data_count_fn`/
+  `wy_data_item_fn`/`wy_data_text_fn` callback thunks and `DataItemMinSize`/
+  `DataProviderMinSize` (`wy_data_item` 72 / `wy_data_provider` 56 bytes with
+  all field offsets checked in `layout_test.go`), plus mirrored
+  `PropDataProvider`/`PropOverscan`/`PropRecycle`/`PropVariableHeight` and
+  `QueryDataProvider`. Added `Element.SetMany` (sorted `wy_prop` batch with
+  copy-kept strings/opaque payloads and native all-entry validation),
+  `Element.GetMany` (ordered values with safe string copying, including
+  multi-string batches), `Element.ResetProperty` (single property or
+  `Property(0)` whole-component reset) and `Element.StateStyle` (raw
+  `wy_component_get_state_style`). Added `DataProvider`/`DataProviderInfo` and
+  `Element.SetDataProvider`/`SetDataProviderFuncs`/`GetDataProvider`/
+  `HasDataProvider`/`NotifyDataChanged`/`NotifyDataRange` over the existing
+  `SetDataItems`/`NotifyData`/`ClearDataProvider` provider registry, with
+  panic-contained callbacks, pinned callback string buffers, provider
+  replacement and cleanup on `ClearDataProvider`, `Destroy`, `Window.Close`
+  and `App.Close`. Deterministic headless tests cover ABI layout/constants,
+  batch set/get/reset and atomic validation errors, state-style getter,
+  count/item/text callbacks, notify/range validation, replacement/clear,
+  independent List/ContextMenu providers, lifetime cleanup, stale/invalid/
+  wrong-thread handles and panic containment. No theme or package-global
+  component state was added.
 - In-memory image capture/image access and extended tree dump bindings (issue
   #31): bound `wy_context_capture`, `wy_window_capture`, `wy_image_data`,
   `wy_image_save_bmp`, `wy_image_release`, `wy_image_diff_json`,

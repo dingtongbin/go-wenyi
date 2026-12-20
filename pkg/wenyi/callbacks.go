@@ -312,6 +312,7 @@ var (
 	waitPredicateCB  uintptr
 	dataCountCB      uintptr
 	dataItemCB       uintptr
+	dataTextCB       uintptr
 )
 
 func ensureCallbacks() {
@@ -323,6 +324,7 @@ func ensureCallbacks() {
 		waitPredicateCB = purego.NewCallback(waitPredicateThunk)
 		dataCountCB = purego.NewCallback(dataCountThunk)
 		dataItemCB = purego.NewCallback(dataItemThunk)
+		dataTextCB = purego.NewCallback(dataTextThunk)
 	})
 }
 

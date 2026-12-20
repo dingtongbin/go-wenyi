@@ -142,6 +142,9 @@ type API struct {
 	ComponentGetInfo         func(ctx unsafe.Pointer, component uint64, out *ComponentInfo) int32
 	ComponentSet             func(ctx unsafe.Pointer, component uint64, prop uint32, value *Value) int32
 	ComponentGet             func(ctx unsafe.Pointer, component uint64, prop uint32, out *Value) int32
+	ComponentSetMany         func(ctx unsafe.Pointer, component uint64, props *Prop, count uint32) int32
+	ComponentGetMany         func(ctx unsafe.Pointer, component uint64, props *Prop, count uint32) int32
+	ComponentReset           func(ctx unsafe.Pointer, component uint64, prop uint32) int32
 	ComponentSubscribe       func(ctx unsafe.Pointer, component uint64, classMask uint64, eventID uint32, fn uintptr, user uintptr, out *uint64) int32
 	ComponentUnsubscribe     func(ctx unsafe.Pointer, subscription uint64) int32
 	ComponentInvoke          func(ctx unsafe.Pointer, component uint64, action uint32, args *Value, argc uint32, result *Value) int32
@@ -149,6 +152,7 @@ type API struct {
 	ComponentSetStyle        func(ctx unsafe.Pointer, component uint64, style *Style) int32
 	ComponentGetStyle        func(ctx unsafe.Pointer, component uint64, out *Style) int32
 	ComponentSetStateStyle   func(ctx unsafe.Pointer, component uint64, state uint32, style *Style) int32
+	ComponentGetStateStyle   func(ctx unsafe.Pointer, component uint64, state uint32, out *Style) int32
 	ComponentClearStateStyle func(ctx unsafe.Pointer, component uint64, state uint32) int32
 	ComponentSetTextStyle    func(ctx unsafe.Pointer, component uint64, style *TextStyle) int32
 	ComponentGetTextStyle    func(ctx unsafe.Pointer, component uint64, out *TextStyle) int32
@@ -334,6 +338,9 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_component_get_info", &api.ComponentGetInfo)
 	bindFn("wy_component_set", &api.ComponentSet)
 	bindFn("wy_component_get", &api.ComponentGet)
+	bindFn("wy_component_set_many", &api.ComponentSetMany)
+	bindFn("wy_component_get_many", &api.ComponentGetMany)
+	bindFn("wy_component_reset", &api.ComponentReset)
 	bindFn("wy_component_subscribe", &api.ComponentSubscribe)
 	bindFn("wy_component_unsubscribe", &api.ComponentUnsubscribe)
 	bindFn("wy_component_invoke", &api.ComponentInvoke)
@@ -341,6 +348,7 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_component_set_style", &api.ComponentSetStyle)
 	bindFn("wy_component_get_style", &api.ComponentGetStyle)
 	bindFn("wy_component_set_state_style", &api.ComponentSetStateStyle)
+	bindFn("wy_component_get_state_style", &api.ComponentGetStateStyle)
 	bindFn("wy_component_clear_state_style", &api.ComponentClearStateStyle)
 	bindFn("wy_component_set_text_style", &api.ComponentSetTextStyle)
 	bindFn("wy_component_get_text_style", &api.ComponentGetTextStyle)
