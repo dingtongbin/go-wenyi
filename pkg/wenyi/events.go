@@ -35,6 +35,13 @@ const (
 // EventClassAll matches every event class (WY_EVENT_CLASS_ALL).
 const EventClassAll = cabi.EventClassAll
 
+// Event propagation phases carried by Event.Phase (wy_component_event.phase).
+const (
+	EventPhaseCapture uint32 = 0
+	EventPhaseTarget  uint32 = 1
+	EventPhaseBubble  uint32 = 2
+)
+
 // Key component event IDs (wenyi_components.h).
 const (
 	EventPointerDown        uint32 = cabi.ComponentEventPointerDown
@@ -385,4 +392,28 @@ func (e *Element) OnDismissed(fn func(Event)) (*Subscription, error) {
 		return nil, &Error{Op: "Element.OnDismissed", Status: StatusInvalidArgument, Message: "callback must not be nil"}
 	}
 	return e.Subscribe(EventClassMask(cabi.EventClassLifecycle), cabi.EventDismissed, fn)
+}
+
+// OnFileDrop subscribes the window root to WY_EVENT_FILE_DROP and delivers
+// copied dropped file paths once per drop on the owner thread. Drops over any
+// descendant bubble to the root subscription; the root's capture-phase copy
+// of the same event is ignored so callbacks do not fire twice. Text drops
+// carry no paths; use Window.Root().Subscribe(EventClassMask(
+// EventClassDragDrop), EventFileDrop, fn) to inspect Event.DroppedText and
+// Event.Paths (raw subscriptions see capture, target and bubble phases). The
+// returned subscription is released by Subscription.Close, Window.Close and
+// App.Close.
+func (w *Window) OnFileDrop(fn func([]string)) (*Subscription, error) {
+	if w == nil || !w.valid() || w.root == nil {
+		return nil, invalidHandleError("Window.OnFileDrop")
+	}
+	if fn == nil {
+		return nil, &Error{Op: "Window.OnFileDrop", Status: StatusInvalidArgument, Message: "callback must not be nil"}
+	}
+	return w.root.Subscribe(EventClassMask(cabi.EventClassDragDrop), cabi.ComponentEventFileDrop, func(ev Event) {
+		if ev.Phase == EventPhaseCapture {
+			return
+		}
+		fn(ev.Paths)
+	})
 }

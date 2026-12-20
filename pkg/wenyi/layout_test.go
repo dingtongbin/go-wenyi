@@ -27,6 +27,9 @@ func TestPublicStructSizes(t *testing.T) {
 		{"wy_config", unsafe.Sizeof(cabi.Config{}), 80},
 		{"wy_window_desc", unsafe.Sizeof(cabi.WindowDesc{}), 72},
 		{"wy_window_event", unsafe.Sizeof(cabi.WindowEvent{}), 32},
+		{"wy_dialog_filter", unsafe.Sizeof(cabi.DialogFilter{}), 24},
+		{"wy_file_dialog_desc", unsafe.Sizeof(cabi.FileDialogDesc{}), 40},
+		{"wy_message_dialog_desc", unsafe.Sizeof(cabi.MessageDialogDesc{}), 48},
 		{"wy_system_theme", unsafe.Sizeof(cabi.SystemTheme{}), 28},
 		{"wy_info", unsafe.Sizeof(cabi.Info{}), 104},
 		{"wy_window_metrics", unsafe.Sizeof(cabi.WindowMetrics{}), 36},
@@ -89,6 +92,20 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"WindowDesc.Parent", unsafe.Offsetof(cabi.WindowDesc{}.Parent), 56},
 		{"WindowDesc.Modal", unsafe.Offsetof(cabi.WindowDesc{}.Modal), 64},
 		{"WindowEvent.Timestamp", unsafe.Offsetof(cabi.WindowEvent{}.Timestamp), 24},
+		{"DialogFilter.Name", unsafe.Offsetof(cabi.DialogFilter{}.Name), 8},
+		{"DialogFilter.Pattern", unsafe.Offsetof(cabi.DialogFilter{}.Pattern), 16},
+		{"FileDialogDesc.Title", unsafe.Offsetof(cabi.FileDialogDesc{}.Title), 8},
+		{"FileDialogDesc.DefaultLocation", unsafe.Offsetof(cabi.FileDialogDesc{}.DefaultLocation), 16},
+		{"FileDialogDesc.Filters", unsafe.Offsetof(cabi.FileDialogDesc{}.Filters), 24},
+		{"FileDialogDesc.FilterCount", unsafe.Offsetof(cabi.FileDialogDesc{}.FilterCount), 32},
+		{"FileDialogDesc.AllowMultiple", unsafe.Offsetof(cabi.FileDialogDesc{}.AllowMultiple), 36},
+		{"MessageDialogDesc.Title", unsafe.Offsetof(cabi.MessageDialogDesc{}.Title), 8},
+		{"MessageDialogDesc.Message", unsafe.Offsetof(cabi.MessageDialogDesc{}.Message), 16},
+		{"MessageDialogDesc.Buttons", unsafe.Offsetof(cabi.MessageDialogDesc{}.Buttons), 24},
+		{"MessageDialogDesc.ButtonCount", unsafe.Offsetof(cabi.MessageDialogDesc{}.ButtonCount), 32},
+		{"MessageDialogDesc.DefaultButton", unsafe.Offsetof(cabi.MessageDialogDesc{}.DefaultButton), 36},
+		{"MessageDialogDesc.CancelButton", unsafe.Offsetof(cabi.MessageDialogDesc{}.CancelButton), 40},
+		{"MessageDialogDesc.Flags", unsafe.Offsetof(cabi.MessageDialogDesc{}.Flags), 44},
 		{"Info.Renderer", unsafe.Offsetof(cabi.Info{}.Renderer), 4},
 		{"Info.Driver", unsafe.Offsetof(cabi.Info{}.Driver), 8},
 		{"Info.Adapter", unsafe.Offsetof(cabi.Info{}.Adapter), 16},
@@ -178,5 +195,11 @@ func TestDefaultStructSizesPopulated(t *testing.T) {
 	}
 	if got := (TextStyle{}).toC(); got.Size != 16 || got.Wrap != 1 || got.Color.A != 255 {
 		t.Fatalf("zero text style did not normalize: %+v", got)
+	}
+	if fd := cabi.DefaultFileDialogDesc(); fd.StructSize != cabi.SizeofFileDialogDesc || fd.StructSize != 40 {
+		t.Fatalf("file dialog desc struct_size = %d", fd.StructSize)
+	}
+	if md := cabi.DefaultMessageDialogDesc(); md.StructSize != cabi.SizeofMessageDialogDesc || md.StructSize != 48 {
+		t.Fatalf("message dialog desc struct_size = %d", md.StructSize)
 	}
 }

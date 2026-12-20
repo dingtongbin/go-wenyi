@@ -43,33 +43,37 @@ type API struct {
 	ContextSetIMEArea    func(ctx unsafe.Pointer, rect Rect, caretX float32) int32
 
 	// Diagnostics input injection (public wenyi_diagnostics.h tier).
-	ContextInjectPointer func(ctx unsafe.Pointer, eventType int32, x, y float32, button uint32) int32
-	ContextInjectKey     func(ctx unsafe.Pointer, eventType int32, key int32, modifiers uint32) int32
-	ContextInjectText    func(ctx unsafe.Pointer, utf8 *byte, length uint32) int32
-	ContextInjectWheel   func(ctx unsafe.Pointer, x, y, dx, dy float32, modifiers uint32) int32
+	ContextInjectPointer  func(ctx unsafe.Pointer, eventType int32, x, y float32, button uint32) int32
+	ContextInjectKey      func(ctx unsafe.Pointer, eventType int32, key int32, modifiers uint32) int32
+	ContextInjectText     func(ctx unsafe.Pointer, utf8 *byte, length uint32) int32
+	ContextInjectWheel    func(ctx unsafe.Pointer, x, y, dx, dy float32, modifiers uint32) int32
+	ContextInjectFileDrop func(ctx unsafe.Pointer, paths **byte, pathCount uint32, utf8 *byte, utf8Len uint32, x, y float32) int32
 
 	// Buffer helpers.
 	BufferData    func(buffer unsafe.Pointer, size *uint32) *byte
 	BufferRelease func(buffer unsafe.Pointer)
 
 	// Windows.
-	WindowCreate        func(ctx unsafe.Pointer, desc *WindowDesc, out *unsafe.Pointer) int32
-	WindowDestroy       func(window unsafe.Pointer)
-	WindowShow          func(window unsafe.Pointer, show uint8) int32
-	WindowSetTitle      func(window unsafe.Pointer, title *byte) int32
-	WindowPumpEvents    func(window unsafe.Pointer, fn uintptr, user uintptr) int32
-	WindowContext       func(window unsafe.Pointer) unsafe.Pointer
-	WindowRoot          func(window unsafe.Pointer) uint64
-	WindowCommit        func(window unsafe.Pointer, flags uint32) uint64
-	WindowFrame         func(window unsafe.Pointer, dt float64) int32
-	WindowRequestFrame  func(window unsafe.Pointer)
-	WindowNeedsFrame    func(window unsafe.Pointer) uint8
-	WindowPresent       func(window unsafe.Pointer) int32
-	WindowCaptureBMP    func(window unsafe.Pointer, path *byte) int32
-	WindowDumpTree      func(window unsafe.Pointer, out *unsafe.Pointer) int32
-	WindowRequestClose  func(window unsafe.Pointer) int32
-	WindowGetMetrics    func(window unsafe.Pointer, out *WindowMetrics) int32
-	WindowSetFullscreen func(window unsafe.Pointer, fullscreen uint8) int32
+	WindowCreate            func(ctx unsafe.Pointer, desc *WindowDesc, out *unsafe.Pointer) int32
+	WindowDestroy           func(window unsafe.Pointer)
+	WindowShow              func(window unsafe.Pointer, show uint8) int32
+	WindowSetTitle          func(window unsafe.Pointer, title *byte) int32
+	WindowPumpEvents        func(window unsafe.Pointer, fn uintptr, user uintptr) int32
+	WindowContext           func(window unsafe.Pointer) unsafe.Pointer
+	WindowRoot              func(window unsafe.Pointer) uint64
+	WindowCommit            func(window unsafe.Pointer, flags uint32) uint64
+	WindowFrame             func(window unsafe.Pointer, dt float64) int32
+	WindowRequestFrame      func(window unsafe.Pointer)
+	WindowNeedsFrame        func(window unsafe.Pointer) uint8
+	WindowPresent           func(window unsafe.Pointer) int32
+	WindowCaptureBMP        func(window unsafe.Pointer, path *byte) int32
+	WindowDumpTree          func(window unsafe.Pointer, out *unsafe.Pointer) int32
+	WindowRequestClose      func(window unsafe.Pointer) int32
+	WindowGetMetrics        func(window unsafe.Pointer, out *WindowMetrics) int32
+	WindowSetFullscreen     func(window unsafe.Pointer, fullscreen uint8) int32
+	WindowOpenFileDialog    func(window unsafe.Pointer, desc *FileDialogDesc, fn uintptr, user uintptr) int32
+	WindowSaveFileDialog    func(window unsafe.Pointer, desc *FileDialogDesc, fn uintptr, user uintptr) int32
+	WindowShowMessageDialog func(window unsafe.Pointer, desc *MessageDialogDesc, outButton *int32) int32
 
 	// Fonts.
 	FontDefault func(ctx unsafe.Pointer) uint64
@@ -175,6 +179,7 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_context_inject_key", &api.ContextInjectKey)
 	bindFn("wy_context_inject_text", &api.ContextInjectText)
 	bindFn("wy_context_inject_wheel", &api.ContextInjectWheel)
+	bindFn("wy_context_inject_file_drop", &api.ContextInjectFileDrop)
 
 	bindFn("wy_buffer_data", &api.BufferData)
 	bindFn("wy_buffer_release", &api.BufferRelease)
@@ -196,6 +201,9 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_window_request_close", &api.WindowRequestClose)
 	bindFn("wy_window_get_metrics", &api.WindowGetMetrics)
 	bindFn("wy_window_set_fullscreen", &api.WindowSetFullscreen)
+	bindFn("wy_window_open_file_dialog", &api.WindowOpenFileDialog)
+	bindFn("wy_window_save_file_dialog", &api.WindowSaveFileDialog)
+	bindFn("wy_window_show_message_dialog", &api.WindowShowMessageDialog)
 
 	bindFn("wy_font_default", &api.FontDefault)
 	bindFn("wy_font_load", &api.FontLoad)

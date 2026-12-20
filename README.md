@@ -63,7 +63,10 @@ Only these public headers define the boundary used by the binding:
 | `wenyi/wenyi_diagnostics.h` | tree dump, BMP capture, deterministic input injection (tests/demo) |
 
 `internal/cabi` declares the matching Go structs and purego function tables for
-all 123 `wenyi_app.h` exports plus the diagnostics/core symbols used above.
+all 123 `wenyi_app.h` exports plus the diagnostics/core symbols used above,
+including `wy_window_open_file_dialog`, `wy_window_save_file_dialog`,
+`wy_window_show_message_dialog` and the public diagnostics
+`wy_context_inject_file_drop`.
 Callback registration uses one process-wide `purego.NewCallback` thunk per C
 callback signature and an integer-id closure registry, so native callback slots
 are bounded by the ABI signature count rather than subscriptions/instances.
@@ -91,6 +94,7 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_config` | 80 | |
 | `wy_window_desc` | 72 | |
 | `wy_window_event` | 32 | |
+| `wy_dialog_filter` / `wy_file_dialog_desc` / `wy_message_dialog_desc` | 24 / 40 / 48 | native dialog descriptors |
 | `wy_canvas_desc` / `wy_stroke` | 276 / 40 | |
 | `wy_str` / `wy_value` / `wy_prop` | 16 / 128 / 136 | |
 | `wy_component_desc` / `wy_component_info` | 144 / 72 | |
@@ -127,6 +131,7 @@ buffers are copied before returning to Go.
 │   ├── runtime_props.go               public WY_PROP_* property constants
 │   ├── element.go                     Element, 25 base constructors + convenience methods
 │   ├── events.go                      Event, Subscription, typed event helpers
+│   ├── dialogs.go                     native file/message dialog options, async callback registry
 │   ├── callbacks.go                   core component/window callback thunks + registries
 │   ├── canvas.go                      Canvas node + CanvasDraw retained display-list API
 │   ├── registry.go                    per-App Kit / ComponentDef registry
@@ -160,7 +165,10 @@ GOOS filename rule on non-Windows targets (including Android).
 - Subscriptions allocate a small integer callback id and dispatch through one
   process-wide `purego.NewCallback` thunk per callback signature. This avoids
   the fixed Windows callback-slot limit and keeps Go closures alive until
-  `Subscription.Close`, `Window.Close` or `App.Close`.
+  `Subscription.Close`, `Window.Close` or `App.Close`. Async file-dialog
+  callbacks use the same one-thunk/integer-id pattern; their registry entries
+  are one-shot and removed on completion, `Window.Close` or `App.Close`, and
+  callback panics are recovered before returning to C.
 
 ### Library resolution
 
@@ -472,6 +480,43 @@ input/service/font capability bit constants (`InputCap*`, `ServiceCap*`,
 `HighDPI`, `Fullscreen` default to `false` in a zero struct; set them
 explicitly (the showcase does).
 
+Native dialogs:
+
+- `Window.OpenFileDialog(opts FileDialogOptions, callback FileDialogCallback) error`
+  and `Window.SaveFileDialog(...) error` wrap
+  `wy_window_open_file_dialog`/`wy_window_save_file_dialog`. Options carry
+  `Title`, `DefaultLocation`, `Filters []DialogFilter{Name, Pattern}` and
+  `AllowMultiple` (open dialogs only; save dialogs reject it with
+  `StatusInvalidArgument`). The core copies the descriptor and UTF-8 strings
+  before the request returns.
+- Completion runs asynchronously on the owner thread from the window event pump
+  (for example `Window.Run`) with copied UTF-8 paths. User cancellation yields
+  an empty/nil path list and nil error; native/core failures yield `*wenyi.Error`
+  with the completion status; callback panics are contained and never cross the
+  C boundary.
+- Only one file dialog may be pending per window: a second request returns
+  `StatusInvalidState`. Headless windows and adapters without the native route
+  return `StatusUnsupported`; closed windows return `StatusInvalidHandle`.
+  Pending entries are released on completion, `Window.Close` and `App.Close`,
+  and no callback fires after the window or app closes.
+- `Window.ShowMessageDialog(opts MessageDialogOptions) (int, error)` wraps
+  `wy_window_show_message_dialog` synchronously and returns the selected
+  zero-based button index (`-1` with error on failure). Options carry `Title`,
+  `Message`, `Buttons`, `DefaultButton`/`CancelButton` indices (`-1` /
+  `DialogButtonNone` for none) and `Flags` (`MessageDialogError`,
+  `MessageDialogWarning`, `MessageDialogInformation`). Empty `Buttons` uses the
+  core default single "OK" button. Headless windows return `StatusUnsupported`.
+- File-drop events: `Event.Paths` carries copied dropped file paths from
+  `WY_EVENT_FILE_DROP` (`strings`/`string_count`) and `Event.DroppedText`
+  carries dropped text when `text` is populated. `Window.OnFileDrop(func([]string))`
+  subscribes the window root and fires once per drop (the root's capture-phase
+  copy is ignored); its `*Subscription` is released by `Subscription.Close`,
+  `Window.Close` and `App.Close`. Raw root subscriptions using
+  `Window.Root().Subscribe(EventClassMask(EventClassDragDrop), EventFileDrop, fn)`
+  see `EventPhaseCapture`/`EventPhaseTarget`/`EventPhaseBubble` phases (a drop
+  over a descendant bubbles through root after capture) and can inspect
+  `Event.DroppedText`.
+
 ### Application runtime (`wenyi_app.h`, all 123 functions)
 
 `App.Runtime()` returns `*Runtime`; the runtime is owner-thread confined and
@@ -568,11 +613,15 @@ Events: `Subscribe(classMask, eventID, fn)`, `OnActivate`, `OnToggle`,
 constants are exported. `Event` carries pointer/touch fields (`PointerID`,
 `PointerType` with `PointerType*` constants, `Pressure`, `IsTouch()`,
 `IsPen()`), gesture fields (`Gesture`/`GestureKind` constants, `GestureScale`),
-key fields (`Key`, `Repeat`, `Button`, `Modifiers`) and IME fields
+key fields (`Key`, `Repeat`, `Button`, `Modifiers`), IME fields
 (`CompositionStart`/`CompositionEnd`, `CandidateCount`,
-`SelectedCandidate`, `Candidates`). `Subscription.Close()` unsubscribes and
+`SelectedCandidate`, `Candidates`), propagation phase (`Phase` with
+`EventPhaseCapture`/`EventPhaseTarget`/`EventPhaseBubble`) and file-drop
+fields (`Paths`, `DroppedText`). `Subscription.Close()` unsubscribes and
 releases the Go closure; `Window.Close` / `App.Close` release remaining
-subscriptions safely.
+subscriptions safely. `Window.OnFileDrop` is the root-level file-drop
+convenience subscription; raw root subscriptions remain available through
+`Window.Root().Subscribe`.
 
 Convenience methods: see `element.go` for the full contract list (labels,
 values, placeholders, checked/group/select, range bounds/step/increment,
@@ -1017,6 +1066,14 @@ Coverage includes:
 - headless App/Window lifecycle, forced commit, layout passes, non-blank BMP
   capture (pixel-verified), valid JSON tree dump, `Run` frame bounds;
 - all 25 base constructors and convenience methods, state styles, fonts;
+- native file/message dialog wrappers: headless `StatusUnsupported` and
+  invalid-handle paths, exact descriptor/filter/button marshaling and
+  `struct_size` layout, single-pending-window rejection, copied async UTF-8
+  paths, cancellation/error status mapping, one-shot registry cleanup, double
+  completion, callback panic containment, `Window.Close`/`App.Close` cleanup,
+  and file-drop `Event.Paths`/`DroppedText` decoding plus root
+  `Window.OnFileDrop` subscription through public diagnostics injection (no
+  blocking real dialog is opened);
 - programmatic activate/toggle/value/selection/text callbacks, pointer
   injection for hover/pressed/focus/enabled, unsubscribe and close cleanup;
 - Canvas recording and tree presence;

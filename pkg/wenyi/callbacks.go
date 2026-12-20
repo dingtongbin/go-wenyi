@@ -52,6 +52,12 @@ type Event struct {
 	SelectedCandidate int32
 	Candidates        []string
 
+	// Paths holds copied dropped file paths for WY_EVENT_FILE_DROP callbacks.
+	// DroppedText holds copied dropped UTF-8 text when a drop carries text
+	// instead of files; Text also carries the generic text payload.
+	Paths       []string
+	DroppedText string
+
 	// Additional decoded context (additive to the shared contract).
 	Target        uint64
 	CurrentTarget uint64
@@ -118,19 +124,27 @@ func decodeEvent(raw *cabi.ComponentEvent) Event {
 	}
 	if raw.Strings != nil && raw.StringCount > 0 {
 		n := raw.StringCount
-		const maxCandidates = 4096
-		if n > maxCandidates {
-			n = maxCandidates
+		const maxStrings = 4096
+		if n > maxStrings {
+			n = maxStrings
 		}
-		candidates := unsafe.Slice(raw.Strings, int(n))
-		ev.Candidates = make([]string, 0, len(candidates))
-		for i := range candidates {
-			if candidates[i].Data != nil && candidates[i].Len != 0 {
-				ev.Candidates = append(ev.Candidates, cStringN(candidates[i].Data, candidates[i].Len))
+		values := unsafe.Slice(raw.Strings, int(n))
+		decoded := make([]string, 0, len(values))
+		for i := range values {
+			if values[i].Data != nil && values[i].Len != 0 {
+				decoded = append(decoded, cStringN(values[i].Data, values[i].Len))
 			} else {
-				ev.Candidates = append(ev.Candidates, "")
+				decoded = append(decoded, "")
 			}
 		}
+		// Preserve the historical candidates decode for every strings payload.
+		ev.Candidates = decoded
+		if raw.EventID == cabi.ComponentEventFileDrop || raw.EventClass == cabi.EventClassDragDrop {
+			ev.Paths = append([]string(nil), decoded...)
+		}
+	}
+	if raw.EventID == cabi.ComponentEventFileDrop && ev.Text != "" {
+		ev.DroppedText = ev.Text
 	}
 	return ev
 }
@@ -294,6 +308,7 @@ var (
 	componentEventCB uintptr
 	queryEventCB     uintptr
 	windowEventCB    uintptr
+	fileDialogCB     uintptr
 )
 
 func ensureCallbacks() {
@@ -301,6 +316,7 @@ func ensureCallbacks() {
 		componentEventCB = purego.NewCallback(componentEventThunk)
 		queryEventCB = purego.NewCallback(queryThunk)
 		windowEventCB = purego.NewCallback(windowEventThunk)
+		fileDialogCB = purego.NewCallback(fileDialogThunk)
 	})
 }
 

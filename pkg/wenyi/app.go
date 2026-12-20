@@ -385,6 +385,9 @@ type Window struct {
 	height     int
 	maxFPS     uint32
 	rootHandle uint64
+
+	dialogMu        sync.Mutex
+	pendingDialogID uintptr
 }
 
 func (w *Window) valid() bool {
@@ -642,6 +645,7 @@ func (w *Window) closeInternal(destroyNative bool) {
 	if w.scene != nil {
 		w.scene.alive.Store(false)
 	}
+	w.releasePendingDialog()
 	if w.app != nil {
 		w.app.releaseSubscriptionsForScene(w.scene)
 	}
