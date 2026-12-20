@@ -6,6 +6,10 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Native folder selection: `(*Window).ChooseFolder(FolderDialogOptions)`
+  uses Windows `IFileOpenDialog` with `FOS_PICKFOLDERS`, title/default-folder
+  options, cancellation as `("", nil)`, structured errors, and a non-Windows
+  `StatusUnsupported` stub (no cgo).
 - Shell-open helper: `OpenWithDefaultApp(path string) error` (Windows
   `ShellExecuteW` "open" verb with no cgo; non-Windows returns
   `StatusUnsupported`) for opening extracted archive entries with the OS
