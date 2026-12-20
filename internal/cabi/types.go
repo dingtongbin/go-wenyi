@@ -229,6 +229,30 @@ const (
 	WindowEventThemeChanged   int32 = 11
 )
 
+// Window chrome hit-test regions (wy_window_chrome_region).
+const (
+	WindowChromeClient            int32 = 0
+	WindowChromeDrag              int32 = 1
+	WindowChromeMinimize          int32 = 2
+	WindowChromeMaximize          int32 = 3
+	WindowChromeClose             int32 = 4
+	WindowChromeResizeLeft        int32 = 10
+	WindowChromeResizeTop         int32 = 11
+	WindowChromeResizeRight       int32 = 12
+	WindowChromeResizeBottom      int32 = 13
+	WindowChromeResizeTopLeft     int32 = 14
+	WindowChromeResizeTopRight    int32 = 15
+	WindowChromeResizeBottomLeft  int32 = 16
+	WindowChromeResizeBottomRight int32 = 17
+)
+
+// Titlebar caption button bits (WY_TITLEBAR_BUTTON_*).
+const (
+	TitlebarButtonMinimize uint32 = 1 << 0
+	TitlebarButtonMaximize uint32 = 1 << 1
+	TitlebarButtonClose    uint32 = 1 << 2
+)
+
 // Value kinds (WY_VALUE_*).
 const (
 	ValueNone       uint32 = 0
@@ -936,6 +960,15 @@ type WindowMetrics struct {
 	Maximized     uint8
 }
 
+// WindowChromeMetrics is wy_window_chrome_metrics.
+type WindowChromeMetrics struct {
+	StructSize         uint32
+	TitlebarHeight     float32
+	CaptionButtonWidth float32
+	CaptionButtons     uint32
+	ResizeBorder       float32
+}
+
 // WindowEvent is wy_window_event.
 type WindowEvent struct {
 	StructSize uint32
@@ -1350,33 +1383,34 @@ type ScaleInfo struct {
 
 // Sizes of public C records, computed once from the Go definitions.
 var (
-	SizeofStyle             = uint32(unsafe.Sizeof(Style{}))
-	SizeofTextStyle         = uint32(unsafe.Sizeof(TextStyle{}))
-	SizeofConfig            = uint32(unsafe.Sizeof(Config{}))
-	SizeofWindowDesc        = uint32(unsafe.Sizeof(WindowDesc{}))
-	SizeofWindowEvent       = uint32(unsafe.Sizeof(WindowEvent{}))
-	SizeofDialogFilter      = uint32(unsafe.Sizeof(DialogFilter{}))
-	SizeofFileDialogDesc    = uint32(unsafe.Sizeof(FileDialogDesc{}))
-	SizeofMessageDialogDesc = uint32(unsafe.Sizeof(MessageDialogDesc{}))
-	SizeofSystemTheme       = uint32(unsafe.Sizeof(SystemTheme{}))
-	SizeofInfo              = uint32(unsafe.Sizeof(Info{}))
-	SizeofWindowMetrics     = uint32(unsafe.Sizeof(WindowMetrics{}))
-	SizeofCanvasDesc        = uint32(unsafe.Sizeof(CanvasDesc{}))
-	SizeofTextureDesc       = uint32(unsafe.Sizeof(TextureDesc{}))
-	SizeofStroke            = uint32(unsafe.Sizeof(Stroke{}))
-	SizeofValue             = uint32(unsafe.Sizeof(Value{}))
-	SizeofProp              = uint32(unsafe.Sizeof(Prop{}))
-	SizeofComponentDesc     = uint32(unsafe.Sizeof(ComponentDesc{}))
-	SizeofComponentInfo     = uint32(unsafe.Sizeof(ComponentInfo{}))
-	SizeofComponentEvent    = uint32(unsafe.Sizeof(ComponentEvent{}))
-	SizeofQueryItem         = uint32(unsafe.Sizeof(QueryItem{}))
-	SizeofError             = uint32(unsafe.Sizeof(Error{}))
-	SizeofA11yInfo          = uint32(unsafe.Sizeof(A11yInfo{}))
-	SizeofABIIdentity       = uint32(unsafe.Sizeof(ABIIdentity{}))
-	SizeofAppConfig         = uint32(unsafe.Sizeof(AppConfig{}))
-	SizeofScaleInfo         = uint32(unsafe.Sizeof(ScaleInfo{}))
-	SizeofDataItem          = uint32(unsafe.Sizeof(DataItem{}))
-	SizeofDataProvider      = uint32(unsafe.Sizeof(DataProvider{}))
+	SizeofStyle               = uint32(unsafe.Sizeof(Style{}))
+	SizeofTextStyle           = uint32(unsafe.Sizeof(TextStyle{}))
+	SizeofConfig              = uint32(unsafe.Sizeof(Config{}))
+	SizeofWindowDesc          = uint32(unsafe.Sizeof(WindowDesc{}))
+	SizeofWindowEvent         = uint32(unsafe.Sizeof(WindowEvent{}))
+	SizeofDialogFilter        = uint32(unsafe.Sizeof(DialogFilter{}))
+	SizeofFileDialogDesc      = uint32(unsafe.Sizeof(FileDialogDesc{}))
+	SizeofMessageDialogDesc   = uint32(unsafe.Sizeof(MessageDialogDesc{}))
+	SizeofSystemTheme         = uint32(unsafe.Sizeof(SystemTheme{}))
+	SizeofInfo                = uint32(unsafe.Sizeof(Info{}))
+	SizeofWindowMetrics       = uint32(unsafe.Sizeof(WindowMetrics{}))
+	SizeofWindowChromeMetrics = uint32(unsafe.Sizeof(WindowChromeMetrics{}))
+	SizeofCanvasDesc          = uint32(unsafe.Sizeof(CanvasDesc{}))
+	SizeofTextureDesc         = uint32(unsafe.Sizeof(TextureDesc{}))
+	SizeofStroke              = uint32(unsafe.Sizeof(Stroke{}))
+	SizeofValue               = uint32(unsafe.Sizeof(Value{}))
+	SizeofProp                = uint32(unsafe.Sizeof(Prop{}))
+	SizeofComponentDesc       = uint32(unsafe.Sizeof(ComponentDesc{}))
+	SizeofComponentInfo       = uint32(unsafe.Sizeof(ComponentInfo{}))
+	SizeofComponentEvent      = uint32(unsafe.Sizeof(ComponentEvent{}))
+	SizeofQueryItem           = uint32(unsafe.Sizeof(QueryItem{}))
+	SizeofError               = uint32(unsafe.Sizeof(Error{}))
+	SizeofA11yInfo            = uint32(unsafe.Sizeof(A11yInfo{}))
+	SizeofABIIdentity         = uint32(unsafe.Sizeof(ABIIdentity{}))
+	SizeofAppConfig           = uint32(unsafe.Sizeof(AppConfig{}))
+	SizeofScaleInfo           = uint32(unsafe.Sizeof(ScaleInfo{}))
+	SizeofDataItem            = uint32(unsafe.Sizeof(DataItem{}))
+	SizeofDataProvider        = uint32(unsafe.Sizeof(DataProvider{}))
 )
 
 // Sizes of Term query records (wy_component_term_*).
@@ -1464,6 +1498,17 @@ func DefaultWindowDesc() WindowDesc {
 		PresentMode:  0,
 		DisplayIndex: 0xffffffff,
 		Centered:     1,
+	}
+}
+
+// DefaultWindowChromeMetrics mirrors wy_window_chrome_metrics_init.
+func DefaultWindowChromeMetrics() WindowChromeMetrics {
+	return WindowChromeMetrics{
+		StructSize:         SizeofWindowChromeMetrics,
+		TitlebarHeight:     36,
+		CaptionButtonWidth: 46,
+		CaptionButtons:     TitlebarButtonMinimize | TitlebarButtonMaximize | TitlebarButtonClose,
+		ResizeBorder:       6,
 	}
 }
 

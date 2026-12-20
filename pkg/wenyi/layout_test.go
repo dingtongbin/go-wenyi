@@ -33,6 +33,7 @@ func TestPublicStructSizes(t *testing.T) {
 		{"wy_system_theme", unsafe.Sizeof(cabi.SystemTheme{}), 28},
 		{"wy_info", unsafe.Sizeof(cabi.Info{}), 104},
 		{"wy_window_metrics", unsafe.Sizeof(cabi.WindowMetrics{}), 36},
+		{"wy_window_chrome_metrics", unsafe.Sizeof(cabi.WindowChromeMetrics{}), 20},
 		{"wy_canvas_desc", unsafe.Sizeof(cabi.CanvasDesc{}), 276},
 		{"wy_texture_desc", unsafe.Sizeof(cabi.TextureDesc{}), 32},
 		{"wy_stroke", unsafe.Sizeof(cabi.Stroke{}), 40},
@@ -146,6 +147,11 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"WindowMetrics.DisplayScale", unsafe.Offsetof(cabi.WindowMetrics{}.DisplayScale), 24},
 		{"WindowMetrics.Minimized", unsafe.Offsetof(cabi.WindowMetrics{}.Minimized), 28},
 		{"WindowMetrics.Maximized", unsafe.Offsetof(cabi.WindowMetrics{}.Maximized), 32},
+		{"WindowChromeMetrics.StructSize", unsafe.Offsetof(cabi.WindowChromeMetrics{}.StructSize), 0},
+		{"WindowChromeMetrics.TitlebarHeight", unsafe.Offsetof(cabi.WindowChromeMetrics{}.TitlebarHeight), 4},
+		{"WindowChromeMetrics.CaptionButtonWidth", unsafe.Offsetof(cabi.WindowChromeMetrics{}.CaptionButtonWidth), 8},
+		{"WindowChromeMetrics.CaptionButtons", unsafe.Offsetof(cabi.WindowChromeMetrics{}.CaptionButtons), 12},
+		{"WindowChromeMetrics.ResizeBorder", unsafe.Offsetof(cabi.WindowChromeMetrics{}.ResizeBorder), 16},
 		{"CanvasDesc.Style", unsafe.Offsetof(cabi.CanvasDesc{}.Style), 4},
 		{"CanvasDesc.Antialias", unsafe.Offsetof(cabi.CanvasDesc{}.Antialias), 272},
 		{"Stroke.Dash", unsafe.Offsetof(cabi.Stroke{}.Dash), 24},
@@ -286,5 +292,8 @@ func TestDefaultStructSizesPopulated(t *testing.T) {
 	}
 	if md := cabi.DefaultMessageDialogDesc(); md.StructSize != cabi.SizeofMessageDialogDesc || md.StructSize != 48 {
 		t.Fatalf("message dialog desc struct_size = %d", md.StructSize)
+	}
+	if cm := cabi.DefaultWindowChromeMetrics(); cm.StructSize != cabi.SizeofWindowChromeMetrics || cm.StructSize != 20 {
+		t.Fatalf("window chrome metrics struct_size = %d", cm.StructSize)
 	}
 }
