@@ -47,6 +47,18 @@
 // All calls return structured *Error values for invalid handles, wrong-thread
 // use and native status failures.
 //
+// # Deterministic input injection
+//
+// Window exposes InjectText, InjectWheel, InjectTextEditing,
+// InjectTextCandidates, InjectFileDrop, InjectPointer, InjectPointerEvent and
+// InjectKey over the public diagnostics tier. Injection is owner-thread
+// confined and synchronous: callbacks run and events are recorded in call
+// order before the call returns. Text/IME/key events target the focused node
+// (focus and commit first); pointer/wheel/drop coordinates are hit-tested
+// against committed layout. The current public C ABI injects mouse pointers
+// only with pointer ID 0 and pressure 0; InjectPointerEvent returns
+// StatusUnsupported for touch/pen, multi-pointer ID and pressure fields.
+//
 // # Native dialogs and file drops
 //
 // Window.OpenFileDialog and Window.SaveFileDialog wrap the public async

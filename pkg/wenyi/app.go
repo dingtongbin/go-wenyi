@@ -835,62 +835,6 @@ func (w *Window) Run(opts RunOptions) error {
 	return nil
 }
 
-// Input event types for Window.InjectPointer and Window.InjectKey
-// (WY_EVENT_*). They are diagnostics/testing helpers over the public C ABI.
-const (
-	PointerDown  int32 = 0
-	PointerUp    int32 = 1
-	PointerMove  int32 = 2
-	PointerEnter int32 = 3
-	PointerLeave int32 = 4
-	KeyDown      int32 = 6
-	KeyUp        int32 = 7
-)
-
-// Common key codes for Window.InjectKey (WY_KEY_*).
-const (
-	KeyTab   int32 = 9
-	KeyEnter int32 = 13
-)
-
-// InjectPointer injects a raw pointer event through the public C ABI for
-// deterministic input tests and diagnostics. eventType uses PointerDown,
-// PointerUp, PointerMove, PointerEnter or PointerLeave; coordinates are logical
-// window coordinates. button is 1 for the primary pointer button.
-func (w *Window) InjectPointer(eventType int32, x, y float32, button uint32) error {
-	if !w.valid() {
-		return invalidHandleError("inject pointer")
-	}
-	return opError(w.ctx, "wy_context_inject_pointer", w.api.ContextInjectPointer(w.ctx, eventType, x, y, button))
-}
-
-// InjectKey injects a raw key event through the public C ABI for deterministic
-// input tests and diagnostics. eventType uses KeyDown or KeyUp; key is a
-// WY_KEY_* code such as KeyTab or KeyEnter.
-func (w *Window) InjectKey(eventType int32, key int32, modifiers uint32) error {
-	if !w.valid() {
-		return invalidHandleError("inject key")
-	}
-	return opError(w.ctx, "wy_context_inject_key", w.api.ContextInjectKey(w.ctx, eventType, key, modifiers))
-}
-
-func (w *Window) injectText(text string) error {
-	if !w.valid() {
-		return invalidHandleError("inject text")
-	}
-	ptr := cBytes(text)
-	status := w.api.ContextInjectText(w.ctx, ptr, uint32(len(text)))
-	runtime.KeepAlive(text)
-	return opError(w.ctx, "wy_context_inject_text", status)
-}
-
-func (w *Window) injectWheel(x, y, dx, dy float32, modifiers uint32) error {
-	if !w.valid() {
-		return invalidHandleError("inject wheel")
-	}
-	return opError(w.ctx, "wy_context_inject_wheel", w.api.ContextInjectWheel(w.ctx, x, y, dx, dy, modifiers))
-}
-
 // String returns a short diagnostic description.
 func (w *Window) String() string {
 	if w == nil {

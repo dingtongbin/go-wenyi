@@ -60,7 +60,7 @@ Only these public headers define the boundary used by the binding:
 | `wenyi/wenyi.h` | context, window, style, layout, Canvas, fonts, buffers |
 | `wenyi/wenyi_components.h` | generic component runtime, values, props, actions, queries, subscriptions, `wy_value_release` |
 | `wenyi/wenyi_app.h` | full 123-function application runtime tier: Store/transactions/selectors/bindings, application components, pages/router/loaders/view state, window registry, message bus/request-reply, tasks/timers |
-| `wenyi/wenyi_diagnostics.h` | tree dump, BMP capture, deterministic input injection (tests/demo) |
+| `wenyi/wenyi_diagnostics.h` | tree/display/a11y/event dumps, BMP capture, snapshots, automation, debug control, replay, diff/bundle, deterministic input injection (tests/demo) |
 
 `internal/cabi` declares the matching Go structs and purego function tables for
 all 123 `wenyi_app.h` exports plus the diagnostics/core symbols used above,
@@ -134,6 +134,7 @@ buffers are copied before returning to Go.
 │   ├── element.go                     Element, 25 base constructors + convenience methods
 │   ├── actions.go                     public Action constants (WY_ACTION_*)
 │   ├── diagnostics.go                 diagnostics tier wrappers: dumps, snapshots, automation, replay, diff, bundle, crash
+│   ├── injection.go                   deterministic input injection: text, IME, wheel, file drop, pointer/key
 │   ├── events.go                      Event, Subscription, typed event helpers
 │   ├── dialogs.go                     native file/message dialog options, async callback registry
 │   ├── callbacks.go                   core component/window callback thunks + registries
@@ -732,6 +733,76 @@ value arguments are kept alive across each call.
 Context error lookup ignores a stale native error record whose status does not
 match the status returned by the current call, so a successful call after a
 failure cannot relabel a later error with the old status.
+
+### Deterministic input injection
+
+`Window` exposes the public deterministic injection helpers over
+`wenyi_diagnostics.h`. Every method is owner-thread confined and returns a
+structured `*wenyi.Error`: closed windows return `StatusInvalidHandle`,
+off-owner-thread calls return `StatusWrongThread` before touching native state,
+and native validation failures return their status and context message.
+
+- `InjectText(text string) error` wraps `wy_context_inject_text` and injects a
+  UTF-8 `WY_EVENT_TEXT_INPUT`.
+- `InjectTextEditing(text string, selectionStart, selectionEnd,
+  compositionStart, compositionEnd int32) error` wraps
+  `wy_context_inject_text_editing` for IME composition/edit updates; offsets
+  are UTF-8 byte offsets into `text` clamped by the native core.
+- `InjectTextCandidates(candidates []string, selected int32) error` wraps
+  `wy_context_inject_text_candidates`; `selected` is the zero-based selected
+  index (`-1` for none), an empty/nil list clears candidates, candidates are
+  copied as UTF-8 C strings, and NUL bytes are rejected with
+  `StatusInvalidArgument`.
+- `InjectWheel(x, y, dx, dy float32, modifiers uint32) error` wraps
+  `wy_context_inject_wheel`; `dx`/`dy` use logical-pixel browser-compatible
+  deltas (positive right/down) and route to the deepest scrollable, List or
+  TextArea under `(x, y)`.
+- `InjectFileDrop(paths []string, text string, x, y float32) error` wraps
+  `wy_context_inject_file_drop`; a drop carries either file paths or text, not
+  both (empty/both and NUL paths return `StatusInvalidArgument`), and delivers
+  capture/target/bubble events to the hit-tested node and ancestors.
+- `InjectPointer(eventType int32, x, y float32, button uint32) error` and
+  `InjectKey(eventType, key int32, modifiers uint32) error` wrap
+  `wy_context_inject_pointer`/`wy_context_inject_key`. Pointer event constants
+  are `PointerDown`, `PointerUp`, `PointerMove`, `PointerEnter`,
+  `PointerLeave`, `PointerCancel`; key constants include `KeyDown`, `KeyUp`,
+  `KeyTab`, `KeyEnter`. `button` is forwarded unchanged to `Event.Button`
+  (1 primary; non-primary values such as 2 or 3 are forwarded as given).
+- `InjectPointerEvent(PointerInjection{EventType, X, Y, Button, PointerType,
+  PointerID, Pressure}) error` is the structured pointer variant. The current
+  public C ABI signature
+  `wy_context_inject_pointer(ctx, event_type, x, y, button)` has no
+  pointer-type, pointer-ID or pressure parameters, and `wenyi.h` exposes the
+  `wy_event` fields only on delivered events with no public raw-event dispatch
+  entry point. `InjectPointerEvent` therefore delegates mouse events to
+  `wy_context_inject_pointer` and returns `StatusUnsupported` (without calling
+  native code) for `PointerTypeTouch`/`PointerTypePen`, non-zero `PointerID`
+  (multi-pointer) or non-zero `Pressure`. Those paths require a future public
+  wenyi C ABI addition; no private calls are invented in Go.
+
+Focus requirements and event ordering for deterministic tests:
+
+- Text, IME and key events target the currently focused node. Call
+  `Element.Focus()` on a focusable TextArea/Input and `Window.Commit(true)`
+  before injecting. With no focused target the injection still returns nil and
+  is recorded in the event trace, but no component text is edited.
+- Pointer, wheel and file-drop coordinates are hit-tested against the committed
+  layout. Call `Window.Commit(true)` after creating/moving/resizing elements and
+  before computing coordinates from `Element.Layout()`.
+- Each injection call delivers events synchronously on the owner thread before
+  returning; callbacks run in call order. Recorded trace order matches call
+  order and is observable through `Window.DumpEventsJSON()` and
+  `Window.ClearEvents()`. Pointer move/down/up synthesize
+  `WY_EVENT_POINTER_ENTER`/`LEAVE` hover transitions before the pointer event
+  itself; pointer down focuses the hit target (pointer modality) before
+  dispatch; wheel dispatch handles the deepest scrollable before ancestors and
+  may update hover state after dispatch; file-drop events bubble and
+  `Window.OnFileDrop` runs once per path drop.
+- `InjectTextEditing`/`InjectTextCandidates` update the focused text input's
+  composition/candidate state (observable via component queries and raw
+  `EventTextEditing`/`EventTextCandidates` subscriptions). The native core
+  suppresses and does not record these events for secure text inputs while
+  returning nil.
 
 ### Canvas
 

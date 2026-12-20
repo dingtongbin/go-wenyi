@@ -135,6 +135,11 @@ var (
 // DiagnosticsAPI holds purego bindings for the public wenyi_diagnostics.h
 // tier. It is embedded in API so callers use api.ContextSnapshotJSON and so on.
 type DiagnosticsAPI struct {
+	// Deterministic input injection additions (text/IME/file-drop/pointer
+	// helpers already bound on API).
+	ContextInjectTextEditing    func(ctx unsafe.Pointer, utf8 *byte, length uint32, selectionStart int32, selectionEnd int32, compositionStart int32, compositionEnd int32) int32
+	ContextInjectTextCandidates func(ctx unsafe.Pointer, candidates **byte, candidateCount uint32, selectedCandidate int32) int32
+
 	// Tree/a11y/display-list/font-provider/event dumps.
 	ContextDumpFontProvider func(ctx unsafe.Pointer, out *unsafe.Pointer) int32
 	ContextDumpDisplayList  func(ctx unsafe.Pointer, out *unsafe.Pointer) int32
@@ -187,6 +192,8 @@ type DiagnosticsAPI struct {
 // bindDiagnostics resolves every public wenyi_diagnostics.h symbol used by the
 // Go binding.
 func bindDiagnostics(api *API, bindFn func(name string, ptr any)) {
+	bindFn("wy_context_inject_text_editing", &api.ContextInjectTextEditing)
+	bindFn("wy_context_inject_text_candidates", &api.ContextInjectTextCandidates)
 	bindFn("wy_context_dump_font_provider", &api.ContextDumpFontProvider)
 	bindFn("wy_context_dump_display_list", &api.ContextDumpDisplayList)
 	bindFn("wy_context_dump_a11y", &api.ContextDumpA11y)

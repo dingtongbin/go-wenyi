@@ -6,6 +6,17 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Deterministic input injection: exported `Window.InjectText` and
+  `Window.InjectWheel`; added `Window.InjectTextEditing`,
+  `Window.InjectTextCandidates` (binding `wy_context_inject_text_editing` and
+  `wy_context_inject_text_candidates`), `Window.InjectFileDrop` and
+  `Window.InjectPointerEvent(PointerInjection)` with owner-thread checks,
+  structured errors, NUL/candidate/path validation, `PointerCancel` and
+  documented focus/event ordering. `InjectPointerEvent` validates unsupported
+  touch/pen pointer type, pointer ID and pressure fields and returns
+  `StatusUnsupported` because the current public wenyi diagnostics ABI exposes
+  only `wy_context_inject_pointer(ctx, event_type, x, y, button)` (mouse, zero
+  pointer ID/pressure); non-primary `button` values are forwarded unchanged.
 - Diagnostics tier bindings: `internal/cabi` now binds the public
   `wenyi_diagnostics.h` symbols and records (`wy_automation_query_desc`,
   `wy_diff_desc`, `wy_diag_crash_info`), and `pkg/wenyi` exposes owner-thread,
