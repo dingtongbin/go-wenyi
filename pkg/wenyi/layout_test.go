@@ -58,6 +58,8 @@ func TestPublicStructSizes(t *testing.T) {
 		{"wy_component_term_selection", unsafe.Sizeof(cabi.ComponentTermSelection{}), 48},
 		{"wy_component_term_search_match", unsafe.Sizeof(cabi.ComponentTermSearchMatch{}), 48},
 		{"wy_component_term_link", unsafe.Sizeof(cabi.ComponentTermLink{}), 48},
+		{"wy_data_item", unsafe.Sizeof(cabi.DataItem{}), 72},
+		{"wy_data_provider", unsafe.Sizeof(cabi.DataProvider{}), 56},
 	}
 	for _, tc := range cases {
 		if tc.got != tc.want {
@@ -241,6 +243,17 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"TermLink.StartRow", unsafe.Offsetof(cabi.ComponentTermLink{}.StartRow), 8},
 		{"TermLink.EndCol", unsafe.Offsetof(cabi.ComponentTermLink{}.EndCol), 20},
 		{"TermLink.Reserved", unsafe.Offsetof(cabi.ComponentTermLink{}.Reserved), 32},
+		{"DataItem.Flags", unsafe.Offsetof(cabi.DataItem{}.Flags), 4},
+		{"DataItem.Height", unsafe.Offsetof(cabi.DataItem{}.Height), 8},
+		{"DataItem.A11yRole", unsafe.Offsetof(cabi.DataItem{}.A11yRole), 12},
+		{"DataItem.Text", unsafe.Offsetof(cabi.DataItem{}.Text), 24},
+		{"DataItem.A11yName", unsafe.Offsetof(cabi.DataItem{}.A11yName), 40},
+		{"DataItem.Reserved", unsafe.Offsetof(cabi.DataItem{}.Reserved), 56},
+		{"DataProvider.User", unsafe.Offsetof(cabi.DataProvider{}.User), 8},
+		{"DataProvider.Count", unsafe.Offsetof(cabi.DataProvider{}.Count), 16},
+		{"DataProvider.Item", unsafe.Offsetof(cabi.DataProvider{}.Item), 24},
+		{"DataProvider.Text", unsafe.Offsetof(cabi.DataProvider{}.Text), 32},
+		{"DataProvider.Reserved", unsafe.Offsetof(cabi.DataProvider{}.Reserved), 40},
 	}
 	for _, check := range checks {
 		if check.got != check.want {

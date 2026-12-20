@@ -6,6 +6,23 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Framework text selection/copy and ContextMenu support (wenyi issue #29 / PR
+  #31): mirrored `WY_POINTER_BUTTON_LEFT/MIDDLE/RIGHT`,
+  `WY_TYPE_CONTEXT_MENU = 28`, `WY_PROP_SELECTABLE`, `WY_PROP_CONTEXT_MENU`,
+  `WY_ACTION_OPEN_AT`, `WY_A11Y_ROLE_MENU/MENU_ITEM` and
+  `WY_DATA_ITEM_FLAG_DISABLED/SEPARATOR` in `internal/cabi` and `pkg/wenyi`
+  with ABI layout checks for `wy_data_item` (72) and `wy_data_provider` (56).
+  Added selectable Text helpers (`SetSelectable`, `Selectable`, `Copy`,
+  `SelectionStart`/`SelectionEnd`, `SetSelectionRange`, `Focusable`),
+  `NewContextMenu`/`NewContextMenuE`, `OpenAt`, `Close`, `AttachTo`,
+  `SetContextMenu`/`ContextMenuHandle`/`ContextMenu`, provider-backed
+  `SetDataItems`/`NotifyData`/`ClearDataProvider` (disabled and separator rows
+  with per-item height/A11y name), `ItemText`/`ItemRect`/`ItemHandle` queries,
+  ContextMenu tree kind `"context_menu"` and deterministic headless tests for
+  drag selection, Ctrl+A/C, Copy/Select All default menu, custom ContextMenu
+  open/attach/disabled/separator/activation/dismissal events, stale/invalid
+  handles and isolated per-menu state. No theme or package-global component
+  state was added.
 - Built-in Term component (type 27): mirrored `WY_TYPE_TERM`, `WY_EVENT_CLASS_TERM`,
   `WY_COMPONENT_EVENT_TERM_*`, `WY_PROP_TERM_*`, `WY_ACTION_CLEAR_SELECTION`,
   `WY_ACTION_TERM_*`, `WY_QUERY_TERM_*`, cell/row/metrics/selection/search/link

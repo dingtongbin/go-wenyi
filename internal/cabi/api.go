@@ -108,6 +108,9 @@ type API struct {
 	ComponentSetA11y         func(ctx unsafe.Pointer, component uint64, info *A11yInfo) int32
 	ComponentGetA11y         func(ctx unsafe.Pointer, component uint64, out *A11yInfo) int32
 	ComponentSetParent       func(ctx unsafe.Pointer, component uint64, parent uint64, index uint32) int32
+	ComponentSetDataProvider func(ctx unsafe.Pointer, component uint64, provider *DataProvider) int32
+	ComponentGetDataProvider func(ctx unsafe.Pointer, component uint64, out *DataProvider) int32
+	ComponentNotifyData      func(ctx unsafe.Pointer, component uint64, start uint32, count uint32) int32
 
 	// Textures and image nodes.
 	TextureCreate   func(ctx unsafe.Pointer, desc *TextureDesc) uint64
@@ -244,6 +247,9 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_component_set_a11y", &api.ComponentSetA11y)
 	bindFn("wy_component_get_a11y", &api.ComponentGetA11y)
 	bindFn("wy_component_set_parent", &api.ComponentSetParent)
+	bindFn("wy_component_set_data_provider", &api.ComponentSetDataProvider)
+	bindFn("wy_component_get_data_provider", &api.ComponentGetDataProvider)
+	bindFn("wy_component_notify_data", &api.ComponentNotifyData)
 
 	bindFn("wy_texture_create", &api.TextureCreate)
 	bindFn("wy_texture_release", &api.TextureRelease)

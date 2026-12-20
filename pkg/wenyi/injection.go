@@ -31,6 +31,15 @@ const (
 	KeyEnter int32 = 13
 )
 
+// Pointer buttons carried by wy_event.button and wy_platform_event.button
+// (WY_POINTER_BUTTON_*). They are used with Window.InjectPointer button
+// arguments and compared against Event.Button.
+const (
+	PointerButtonLeft   = cabi.PointerButtonLeft
+	PointerButtonMiddle = cabi.PointerButtonMiddle
+	PointerButtonRight  = cabi.PointerButtonRight
+)
+
 // PointerInjection describes a deterministic pointer event for
 // Window.InjectPointerEvent. PointerType selects mouse (the zero value),
 // touch, pen or unknown; PointerID is a non-negative multi-pointer identifier;
