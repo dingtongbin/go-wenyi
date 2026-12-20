@@ -69,6 +69,21 @@
 // ItemRect and ItemHandle query rows. All state is per-element; no theme or
 // package-global component state exists.
 //
+// # Advanced Canvas drawing
+//
+// NewCanvas creates a retained Canvas node and Canvas.Update records commands
+// through CanvasDraw. Beyond path, solid fill, stroke, text and DrawImage,
+// CanvasDraw exposes SetTransform/ConcatTransform (column-major [6]float32
+// affine matrices), SetBlend (BlendMode), SetBlur, SetShadow, FillGradient
+// (Gradient with GradientType/GradientSpread/GradientStop and FillRule) and
+// DrawImageNine (source-relative top/right/bottom/left [4]float32 insets).
+// Point, BlendMode, FillRule, GradientType, GradientSpread, GradientStop and
+// Gradient mirror the public C value/enum records. Invalid or non-finite
+// arguments, invalid gradients/rules/insets, nil, released or foreign-app
+// textures and bad filters record a structured StatusInvalidArgument *Error
+// returned by Canvas.Update while skipping the native call; the native core
+// owns all paint behavior and adds no theme or package-global state.
+//
 // # Context observability, clipboard and raw hit-testing
 //
 // App and Window expose FrameStats, PresentStats and DamageRects over the
