@@ -16,10 +16,18 @@ type API struct {
 	AppRuntimeAPI
 	DiagnosticsAPI
 
-	// Core version/ABI/status.
-	Version    func() uint32
-	StatusName func(status int32, out *Str) int32
-	ABIQuery   func(out *ABIIdentity) int32
+	// Core version/ABI/status and content registry.
+	Version         func() uint32
+	StatusName      func(status int32, out *Str) int32
+	ErrorDomainName func(domain int32, out *Str) int32
+	ABIQuery        func(out *ABIIdentity) int32
+	ABICheck        func(request *ABIRequest, out *ABIReport) int32
+	ABISupports     func(featureBit uint64) int32
+	ABIBuildID      func(out *Str) int32
+	ABILockHash     func(out *Str) int32
+	RegistryCount   func(kind, owner uint32, outCount *uint32) int32
+	RegistryAt      func(kind, owner, index uint32, out *Metadata) int32
+	RegistryGet     func(kind, owner, id uint32, out *Metadata) int32
 
 	// Context lifecycle and frame control.
 	ContextCreateEx           func(config *Config, out *unsafe.Pointer) int32
@@ -242,7 +250,15 @@ func Bind(handle uintptr) (*API, error) {
 
 	bindFn("wy_version", &api.Version)
 	bindFn("wy_status_name", &api.StatusName)
+	bindFn("wy_error_domain_name", &api.ErrorDomainName)
 	bindFn("wy_abi_query", &api.ABIQuery)
+	bindFn("wy_abi_check", &api.ABICheck)
+	bindFn("wy_abi_supports", &api.ABISupports)
+	bindFn("wy_abi_build_id", &api.ABIBuildID)
+	bindFn("wy_abi_lock_hash", &api.ABILockHash)
+	bindFn("wy_registry_count", &api.RegistryCount)
+	bindFn("wy_registry_at", &api.RegistryAt)
+	bindFn("wy_registry_get", &api.RegistryGet)
 
 	bindFn("wy_context_create_ex", &api.ContextCreateEx)
 	bindFn("wy_context_destroy", &api.ContextDestroy)

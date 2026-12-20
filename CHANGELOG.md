@@ -6,6 +6,25 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- ABI check, content registry and error-domain helpers (issue #35): bound
+  `wy_abi_check`, `wy_abi_supports`, `wy_abi_build_id`, `wy_abi_lock_hash`,
+  `wy_error_domain_name`, `wy_registry_count`, `wy_registry_at` and
+  `wy_registry_get` through purego; mirrored `wy_abi_request` (64 bytes),
+  `wy_abi_report` (72 bytes) and `wy_metadata` (112 bytes) with all field
+  offsets checked in `layout_test.go`, the `WY_FEATURE_*`, `WY_DOMAIN_*`,
+  `WY_REGISTRY_*` and `WY_META_FLAG_*` constants and `WY_ABI_FEATURE_LEVEL`.
+  Added `ABIRequest`, `ABIReport`, `ABIFeature`, `ABIFeature*` constants,
+  `CheckABI`, `SupportsABI`, `ABIBuildID`, `ABILockHash`, `RegistryKind`,
+  `RegistryType`..`RegistryDomain`, `MetaFlag*`, `RegistryMetadata`,
+  `RegistryCount`, `RegistryAt`, `RegistryGet`, `Domain*` constants and
+  `ErrorDomainName`. Borrowed native strings (build ID, lock hash, registry
+  names/descriptions and domain names) are copied before returning;
+  `QueryABIInfo` remains available as the canonical identity snapshot.
+  Deterministic real-library and copy-isolation tests cover ABI layout offsets,
+  matching/newer-version/feature-mismatch checks, feature support, identity
+  strings, registry count/at/get for global and type-scoped kinds, borrowed
+  string copy isolation, domain name mapping including unknown domains and
+  invalid argument/not-found paths. No theme or package-global state was added.
 - Standalone surface presentation bindings (issue #34): bound
   `wy_surface_desc_init`, `wy_surface_create`, `wy_surface_create_ex`,
   `wy_surface_destroy`, `wy_surface_resize`, `wy_surface_get_present_mode`,

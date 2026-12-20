@@ -34,6 +34,72 @@ const (
 	ErrQuery             int32 = -25
 )
 
+// Error domains (WY_DOMAIN_*).
+const (
+	DomainABI         int32 = 1
+	DomainArgument    int32 = 2
+	DomainState       int32 = 3
+	DomainMemory      int32 = 4
+	DomainIO          int32 = 5
+	DomainGPU         int32 = 6
+	DomainPlatform    int32 = 7
+	DomainComponent   int32 = 8
+	DomainQuery       int32 = 9
+	DomainResource    int32 = 10
+	DomainA11y        int32 = 11
+	DomainStyle       int32 = 12
+	DomainData        int32 = 13
+	DomainDialog      int32 = 14
+	DomainAnimation   int32 = 15
+	DomainDiagnostics int32 = 16
+	Domain3D          int32 = 17
+)
+
+// Core ABI feature level and feature bit indices from wenyi_components.h.
+const (
+	ABIFeatureLevel uint32 = 1
+
+	FeatureComponentRuntime       uint64 = 0
+	FeatureContentRegistry        uint64 = 1
+	FeatureStylePrimitives        uint64 = 2
+	FeatureTextInput              uint64 = 3
+	FeatureComponentSubscriptions uint64 = 4
+	Feature2DAnimation            uint64 = 5
+	FeatureDiagnostics            uint64 = 6
+	Feature3D                     uint64 = 7
+	FeatureContextPost            uint64 = 8
+	FeatureAppSubscriptions       uint64 = 9
+	FeatureAppDefinedTypes        uint64 = 10
+)
+
+// Registry kinds (WY_REGISTRY_*) from wenyi_components.h.
+const (
+	RegistryType                uint32 = 1
+	RegistryProperty            uint32 = 2
+	RegistryEvent               uint32 = 3
+	RegistryAction              uint32 = 4
+	RegistryQuery               uint32 = 5
+	RegistryStyleProperty       uint32 = 6
+	RegistryStyleState          uint32 = 7
+	RegistryA11yRole            uint32 = 8
+	RegistryCapability          uint32 = 9
+	RegistryFeature             uint32 = 10
+	RegistryAnimationCapability uint32 = 11
+	RegistryResource3D          uint32 = 12
+	RegistryDomain              uint32 = 13
+)
+
+// Registry metadata flags (WY_META_FLAG_*).
+const (
+	MetaFlagReserved     uint32 = 1 << 0
+	MetaFlagReadOnly     uint32 = 1 << 1
+	MetaFlagInherited    uint32 = 1 << 2
+	MetaFlagRequired     uint32 = 1 << 3
+	MetaFlagClamped      uint32 = 1 << 4
+	MetaFlagTypeSpecific uint32 = 1 << 5
+	MetaFlagImplemented  uint32 = 1 << 6
+)
+
 // Pointer types (wy_pointer_type).
 const (
 	PointerTypeUnknown int32 = -1
@@ -1664,6 +1730,46 @@ type ABIIdentity struct {
 	Reserved     [4]uint64
 }
 
+// ABIRequest is wy_abi_request (64 bytes).
+type ABIRequest struct {
+	StructSize       uint32
+	ABIMajor         uint32
+	ABIMinor         uint32
+	ABIRevision      uint32
+	RequiredFeatures [4]uint64
+	Reserved         [2]uint64
+}
+
+// ABIReport is wy_abi_report (72 bytes).
+type ABIReport struct {
+	StructSize          uint32
+	Status              int32
+	LibraryMajor        uint32
+	LibraryMinor        uint32
+	LibraryRevision     uint32
+	LibraryFeatureLevel uint32
+	MissingFeatures     [4]uint64
+	Reserved            [2]uint64
+}
+
+// Metadata is wy_metadata (112 bytes). Name and Description are static
+// borrowed strings in the native content registry and are copied by callers.
+type Metadata struct {
+	StructSize  uint32
+	Kind        uint32
+	ID          uint32
+	Owner       uint32
+	Flags       uint32
+	ValueKind   uint32
+	EventClass  uint32
+	BaseType    uint32
+	Name        Str
+	Description Str
+	MinI64      int64
+	MaxI64      int64
+	Reserved    [4]uint64
+}
+
 // AppConfig is wy_app_config.
 type AppConfig struct {
 	StructSize uint32
@@ -1725,6 +1831,9 @@ var (
 	SizeofError               = uint32(unsafe.Sizeof(Error{}))
 	SizeofA11yInfo            = uint32(unsafe.Sizeof(A11yInfo{}))
 	SizeofABIIdentity         = uint32(unsafe.Sizeof(ABIIdentity{}))
+	SizeofABIRequest          = uint32(unsafe.Sizeof(ABIRequest{}))
+	SizeofABIReport           = uint32(unsafe.Sizeof(ABIReport{}))
+	SizeofMetadata            = uint32(unsafe.Sizeof(Metadata{}))
 	SizeofAppConfig           = uint32(unsafe.Sizeof(AppConfig{}))
 	SizeofScaleInfo           = uint32(unsafe.Sizeof(ScaleInfo{}))
 	SizeofDataItem            = uint32(unsafe.Sizeof(DataItem{}))
