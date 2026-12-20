@@ -6,6 +6,13 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- System shell icons: `LoadSystemIcon(SystemIconKind)` returns
+  `SystemIcon{Width, Height, Pixels}` RGBA8 straight-alpha pixels for
+  `SystemIconFile` (one generic file icon, no extension classification) and
+  `SystemIconFolder` (Windows folder icon with tab), decoded from
+  `SHGetFileInfoW` + `GetIconInfo` + `GetDIBits` with mask fallback and all GDI
+  handles freed. Pure Go (`CGO_ENABLED=0`); non-Windows returns
+  `StatusUnsupported` and invalid kinds return `StatusInvalidArgument`.
 - Textures and images: `(*App).NewTexture(TextureDesc)` / `(*Texture).Release`
   wrap `wy_texture_create`/`wy_texture_release` with RGBA8 UNORM/sRGB formats,
   stride/pixel validation, idempotent release and owner-thread errors;

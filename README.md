@@ -490,6 +490,19 @@ input/service/font capability bit constants (`InputCap*`, `ServiceCap*`,
 `HighDPI`, `Fullscreen` default to `false` in a zero struct; set them
 explicitly (the showcase does).
 
+Windows shell helpers (pure Go, `CGO_ENABLED=0`):
+
+- `LoadSystemIcon(kind SystemIconKind) (SystemIcon, error)` decodes the native
+  shell stock icon for `SystemIconFile` (neutral generic page, independent of
+  filename/extension) or `SystemIconFolder` (standard folder with tab) into
+  row-major straight-alpha RGBA8 pixels via `SHGetFileInfoW` with
+  `SHGFI_USEFILEATTRIBUTES`. Non-Windows builds return `StatusUnsupported`;
+  invalid kinds return `StatusInvalidArgument`. Pass the result to
+  `App.NewTexture` for Canvas/Image rendering.
+- `OpenWithDefaultApp(path string) error` uses ShellExecuteW "open" (see
+  `open_windows.go`); `(*Window).ChooseFolder(FolderDialogOptions)` uses
+  `IFileOpenDialog` with `FOS_PICKFOLDERS` (see `choose_folder_windows.go`).
+
 Native dialogs:
 
 - `Window.OpenFileDialog(opts FileDialogOptions, callback FileDialogCallback) error`
