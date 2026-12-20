@@ -6,6 +6,16 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Component tree queries and typed snapshots: `Element.Children`, `Parent`,
+  `Bounds`, `ComputedStyle` (`StyleSnapshot`/`StyleLength`/`LengthKind`),
+  `StyleState`, `State`, `A11y` (`A11yInfo` and `A11yFlag*` constants), `Slots`,
+  and safe `Wrap` constructors on `Element`/`Window` over the public
+  `wy_component_query` surface; `Window.TreeSnapshot` returns typed
+  `TreeSnapshot`/`TreeNode` values with `FindByID`, `FindByDebugName`,
+  `FindByPath` and `PrettyJSON`, built from public component queries without
+  parsing `DumpTree` JSON. `StyleState` calls `WY_QUERY_STYLE_STATE` directly;
+  the current native query contract omits that id, so it currently returns
+  structured `StatusNotFound` (documented). Added tests and docs.
 - Deterministic input injection: exported `Window.InjectText` and
   `Window.InjectWheel`; added `Window.InjectTextEditing`,
   `Window.InjectTextCandidates` (binding `wy_context_inject_text_editing` and

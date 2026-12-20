@@ -132,6 +132,7 @@ buffers are copied before returning to Go.
 │   ├── runtime_tasks.go               owner-thread tasks, delayed timers, injectable clock
 │   ├── runtime_props.go               public WY_PROP_* property constants
 │   ├── element.go                     Element, 25 base constructors + convenience methods
+│   ├── tree_query.go                  Element component queries, safe Wrap, typed TreeSnapshot and lookups
 │   ├── actions.go                     public Action constants (WY_ACTION_*)
 │   ├── diagnostics.go                 diagnostics tier wrappers: dumps, snapshots, automation, replay, diff, bundle, crash
 │   ├── injection.go                   deterministic input injection: text, IME, wheel, file drop, pointer/key
@@ -471,8 +472,9 @@ Enums: `Display*`, `Position*`, `Align*`, `Justify*`, `Overflow*`, `Cursor*`,
 `CreateComponent`, plus `InstalledKits`).
 
 `Window` exposes `Root`, `Commit(force)`, `Present`, `RequestFrame`,
-`RequestClose`, `CaptureBMP`, `DumpTree`, `Run(RunOptions)`, `SetTitle`, `Close`,
-`LayoutPasses` (plus `Headless`) and the diagnostics methods documented under
+`RequestClose`, `CaptureBMP`, `DumpTree`, `TreeSnapshot`, `Wrap`,
+`Run(RunOptions)`, `SetTitle`, `Close`, `LayoutPasses` (plus `Headless`) and the
+diagnostics methods documented under
 [Diagnostics](#diagnostics-wenyi_diagnosticsh). `App` also exposes
 `RequestQuit()` and `ShouldQuit()`. `Run` pumps lifecycle events/runtime tasks, calls
 `OnFrame(dt)`, commits, presents when `Present` is true and non-headless, and
@@ -634,9 +636,11 @@ errors.
 
 Common methods: `Valid`, `Handle`, `SetStyle`, `SetTextStyle`, `SetStateStyle`,
 `ClearStateStyle`, `SetEnabled`/`Enabled`, `SetVisible`/`Visible`, `Layout`,
-`ApplyStyle`, `Err`, `TypeID`, `Info`, `Destroy`, `Add`, `Focus`/`Blur`,
-`SetDebugName`/`DebugName`, `SetA11y`, `SetTooltip`, plus state-style aliases
-`SetHoverStyle`, `SetPressedStyle`, `SetFocusStyle`, `SetDisabledStyle`.
+`Bounds`, `Children`, `Parent`, `ComputedStyle`, `StyleState`, `State`, `A11y`,
+`Slots`, `Wrap`, `ApplyStyle`, `Err`, `TypeID`, `Info`, `Destroy`, `Add`,
+`Focus`/`Blur`, `SetDebugName`/`DebugName`, `SetA11y`, `SetTooltip`, plus
+state-style aliases `SetHoverStyle`, `SetPressedStyle`, `SetFocusStyle`,
+`SetDisabledStyle`.
 
 Events: `Subscribe(classMask, eventID, fn)`, `OnActivate`, `OnToggle`,
 `OnValueChange`, `OnSelect`, `OnTextInput`, `OnHoverChange`, `OnPressedChange`,
@@ -659,6 +663,65 @@ Convenience methods: see `element.go` for the full contract list (labels,
 values, placeholders, checked/group/select, range bounds/step/increment,
 progress/spinner/badge, list items/selection/offset, scroll area/scrollbar,
 overlay open/title/message/show/hide, focus-scope actions).
+
+### Component tree queries and typed snapshots
+
+The public component query ABI (`wy_component_query`, `WY_QUERY_*`) is exposed
+through owner-thread wrappers with structured errors (stale/destroyed elements
+return `StatusInvalidHandle`; native query failures keep their status and
+context message):
+
+- `(*Element).Wrap(handle)` and `(*Window).Wrap(handle)` build safe non-owning
+  `Element` wrappers from a live child/parent handle or a `TreeSnapshot` node
+  ID. Wrappers validate the handle through `wy_component_get_info` and
+  populate `TypeID`, current computed style and text style.
+- `(*Element).Children() ([]*Element, error)` wraps `WY_QUERY_CHILDREN` in
+  native child order; `(*Element).Parent() (*Element, bool, error)` wraps
+  `WY_QUERY_PARENT` (`nil, false, nil` for the scene root).
+- `(*Element).Bounds() (Rect, error)` wraps `WY_QUERY_BOUNDS`;
+  `(*Element).ComputedStyle() (StyleSnapshot, error)` wraps
+  `WY_QUERY_COMPUTED_STYLE` with exported `StyleSnapshot` fields (display,
+  position, box sizing, typed `StyleLength` values with `LengthKind`
+  `LengthAuto`/`LengthPx`/`LengthPercent`, margin/padding/border/radius,
+  colors, flex/align/overflow, opacity, transform, cursor, blend, blur and
+  shadow); `(*Element).State() (uint32, error)` wraps `WY_QUERY_STATE`
+  (`ComponentState*` bits); `(*Element).A11y() (A11yInfo, error)` wraps
+  `WY_QUERY_A11Y` (`Role`, `Flags` with `A11yFlag*` bits, `Name`,
+  `Description`, `ValueMin`/`ValueMax`/`ValueNow`, `InputScope`);
+  `(*Element).Slots() ([]Slot, error)` wraps `WY_QUERY_SLOTS` with wrapped
+  `Child` elements and copied slot names.
+- `(*Element).StyleState() (State, error)` wraps `WY_QUERY_STYLE_STATE`.
+  Native contract note: the current wenyi generated type query contract does
+  not list `WY_QUERY_STYLE_STATE` in any type's query set, so the native
+  query currently returns `WY_ERR_NOT_FOUND` (`StatusNotFound`) even though the
+  query implementation exists. The wrapper calls the public query directly and
+  will decode the state once the native contract includes it; it does not
+  derive style state in Go.
+- `(*Window).TreeSnapshot() (*TreeSnapshot, error)` walks the live tree with
+  the public `WY_QUERY_INFO`/`CHILDREN`/`PARENT`/`BOUNDS`/`COMPUTED_STYLE`/
+  `STATE` queries and returns typed, copied `TreeNode` values (`ID`, `Parent`,
+  `StableID`, `TypeID`, `NodeKind`, `Kind`, `DebugName`, `Text`, `Layout`,
+  `Style`, `Flags`, `State`, `Children`). It is read-only (no commit, layout
+  or paint) and does not parse `Window.DumpTree()` JSON; commit first when
+  layout must reflect recent changes. `Kind` is the lowercase snake_case
+  component type (`button`, `text`, `row`, `column`, `container`, `input`,
+  ...) or the native node kind (`box`, `text`, `canvas`, `image`, `view3d`)
+  for nodes without a known component type. `Text` is the first non-empty
+  primary text property supported by the component (`WY_PROP_TEXT`,
+  `WY_PROP_LABEL`, `WY_PROP_TITLE`/`WY_PROP_MESSAGE` for overlays, or the
+  accessibility name for `IconButton`). `Style` is the decoded computed style
+  (`StyleSnapshot`) and `State` is the `WY_QUERY_STATE` bitmask.
+- `TreeSnapshot.FindByID(id)` returns a node by handle;
+  `FindByDebugName(name)` returns the first pre-order node with an exact
+  non-empty debug name; `FindByPath(indices ...int)` resolves a child-index
+  path from the root (no indices returns the root, negative/out-of-range
+  returns nil). `PrettyJSON() (string, error)` returns two-space indented JSON
+  with a trailing newline for human debugging; the snapshot also marshals
+  directly with `encoding/json`.
+
+`Window.DumpTree()` remains the compact raw core tree/geometry dump; the typed
+snapshot is built from the component query surface and is intended for live
+tree inspection and deterministic UI tests.
 
 ### Diagnostics (`wenyi_diagnostics.h`)
 
