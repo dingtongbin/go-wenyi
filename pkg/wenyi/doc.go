@@ -69,6 +69,21 @@
 // ItemRect and ItemHandle query rows. All state is per-element; no theme or
 // package-global component state exists.
 //
+// # Context observability, clipboard and raw hit-testing
+//
+// App and Window expose FrameStats, PresentStats and DamageRects over the
+// public wy_frame_stats/wy_present_stats records and the two-call damage-rect
+// query; TimingCap* constants mirror WY_TIMING_CAP_* and returned slices/values
+// are Go copies. App exposes WindowCount/Windows (context-side native window
+// enumeration mapped to existing NewWindow wrappers, or live headless scene
+// wrappers for headless Apps), and ClipboardReadText/ClipboardWriteText
+// (copied UTF-8 text; returned wy_buffer storage is released before returning;
+// empty clipboard succeeds; adapters without the clipboard route return
+// StatusUnsupported). Window.HitTest runs the raw wy_context_hit_test query
+// and returns a validated non-owning *Element or nil on a miss. All new methods
+// are owner-thread confined; error-returning methods report structured *Error
+// values for stale handles, wrong-thread calls and native failures.
+//
 // # Diagnostics
 //
 // App, Window and Runtime expose the public diagnostics tier as coarse

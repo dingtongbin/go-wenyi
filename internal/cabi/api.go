@@ -22,33 +22,41 @@ type API struct {
 	ABIQuery   func(out *ABIIdentity) int32
 
 	// Context lifecycle and frame control.
-	ContextCreateEx        func(config *Config, out *unsafe.Pointer) int32
-	ContextDestroy         func(ctx unsafe.Pointer)
-	ContextGetError        func(ctx unsafe.Pointer, out *Error) int32
-	ContextLastError       func(ctx unsafe.Pointer) *byte
-	ContextClearError      func(ctx unsafe.Pointer) int32
-	ContextCommit          func(ctx unsafe.Pointer, flags uint32) uint64
-	ContextFrame           func(ctx unsafe.Pointer, dt float64) int32
-	ContextRequestFrame    func(ctx unsafe.Pointer)
-	ContextRequestQuit     func(ctx unsafe.Pointer)
-	ContextShouldQuit      func(ctx unsafe.Pointer) uint8
-	ContextPollEvents      func(ctx unsafe.Pointer) int32
-	ContextWaitIdle        func(ctx unsafe.Pointer, timeoutMS uint32) int32
-	ContextRoot            func(ctx unsafe.Pointer) uint64
-	ContextIsOwnerThread   func(ctx unsafe.Pointer) int32
-	ContextPresent         func(ctx unsafe.Pointer) int32
-	ContextCaptureBMP      func(ctx unsafe.Pointer, path *byte) int32
-	ContextDumpTree        func(ctx unsafe.Pointer, out *unsafe.Pointer) int32
-	ContextGetScaleInfo    func(ctx unsafe.Pointer, out *ScaleInfo) int32
-	ContextGetInfo         func(ctx unsafe.Pointer, out *Info) int32
-	ContextSetIMEArea      func(ctx unsafe.Pointer, rect Rect, caretX float32) int32
-	ContextResize          func(ctx unsafe.Pointer, logicalWidth, logicalHeight, pixelWidth, pixelHeight int32, contentScale float32) int32
-	ContextGetPageZoom     func(ctx unsafe.Pointer) float32
-	ContextSetPageZoom     func(ctx unsafe.Pointer, zoom float32) int32
-	ContextGetPinchZoom    func(ctx unsafe.Pointer) float32
-	ContextSetPinchZoom    func(ctx unsafe.Pointer, zoom float32) int32
-	ContextGetDisplayCount func(ctx unsafe.Pointer) uint32
-	ContextGetDisplayInfo  func(ctx unsafe.Pointer, index uint32, out *DisplayInfo) int32
+	ContextCreateEx           func(config *Config, out *unsafe.Pointer) int32
+	ContextDestroy            func(ctx unsafe.Pointer)
+	ContextGetError           func(ctx unsafe.Pointer, out *Error) int32
+	ContextLastError          func(ctx unsafe.Pointer) *byte
+	ContextClearError         func(ctx unsafe.Pointer) int32
+	ContextCommit             func(ctx unsafe.Pointer, flags uint32) uint64
+	ContextFrame              func(ctx unsafe.Pointer, dt float64) int32
+	ContextRequestFrame       func(ctx unsafe.Pointer)
+	ContextRequestQuit        func(ctx unsafe.Pointer)
+	ContextShouldQuit         func(ctx unsafe.Pointer) uint8
+	ContextPollEvents         func(ctx unsafe.Pointer) int32
+	ContextWaitIdle           func(ctx unsafe.Pointer, timeoutMS uint32) int32
+	ContextRoot               func(ctx unsafe.Pointer) uint64
+	ContextIsOwnerThread      func(ctx unsafe.Pointer) int32
+	ContextPresent            func(ctx unsafe.Pointer) int32
+	ContextCaptureBMP         func(ctx unsafe.Pointer, path *byte) int32
+	ContextDumpTree           func(ctx unsafe.Pointer, out *unsafe.Pointer) int32
+	ContextGetScaleInfo       func(ctx unsafe.Pointer, out *ScaleInfo) int32
+	ContextGetInfo            func(ctx unsafe.Pointer, out *Info) int32
+	ContextSetIMEArea         func(ctx unsafe.Pointer, rect Rect, caretX float32) int32
+	ContextResize             func(ctx unsafe.Pointer, logicalWidth, logicalHeight, pixelWidth, pixelHeight int32, contentScale float32) int32
+	ContextGetPageZoom        func(ctx unsafe.Pointer) float32
+	ContextSetPageZoom        func(ctx unsafe.Pointer, zoom float32) int32
+	ContextGetPinchZoom       func(ctx unsafe.Pointer) float32
+	ContextSetPinchZoom       func(ctx unsafe.Pointer, zoom float32) int32
+	ContextGetDisplayCount    func(ctx unsafe.Pointer) uint32
+	ContextGetDisplayInfo     func(ctx unsafe.Pointer, index uint32, out *DisplayInfo) int32
+	ContextGetFrameStats      func(ctx unsafe.Pointer, out *FrameStats) int32
+	ContextGetPresentStats    func(ctx unsafe.Pointer, out *PresentStats) int32
+	ContextGetDamageRects     func(ctx unsafe.Pointer, out *Rect, capacity uint32) uint32
+	ContextGetWindowCount     func(ctx unsafe.Pointer) uint32
+	ContextGetWindow          func(ctx unsafe.Pointer, index uint32) unsafe.Pointer
+	ContextClipboardReadText  func(ctx unsafe.Pointer, out *unsafe.Pointer) int32
+	ContextClipboardWriteText func(ctx unsafe.Pointer, utf8 *byte, length uint32) int32
+	ContextHitTest            func(ctx unsafe.Pointer, x, y float32) uint64
 
 	// Diagnostics input injection (public wenyi_diagnostics.h tier).
 	ContextInjectPointer   func(ctx unsafe.Pointer, eventType int32, x, y float32, button uint32) int32
@@ -94,6 +102,9 @@ type API struct {
 	WindowSetPinchZoom      func(window unsafe.Pointer, zoom float32) int32
 	WindowGetDisplay        func(window unsafe.Pointer, out *DisplayInfo) int32
 	WindowGetScaleInfo      func(window unsafe.Pointer, out *ScaleInfo) int32
+	WindowGetFrameStats     func(window unsafe.Pointer, out *FrameStats) int32
+	WindowGetPresentStats   func(window unsafe.Pointer, out *PresentStats) int32
+	WindowGetDamageRects    func(window unsafe.Pointer, out *Rect, capacity uint32) uint32
 	WindowQueryPresentMode  func(window unsafe.Pointer, mode int32, outSupported *uint8) int32
 	WindowGetPresentMode    func(window unsafe.Pointer, outMode *int32) int32
 	WindowSetFullscreen     func(window unsafe.Pointer, fullscreen uint8) int32
@@ -225,6 +236,14 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_context_set_pinch_zoom", &api.ContextSetPinchZoom)
 	bindFn("wy_context_get_display_count", &api.ContextGetDisplayCount)
 	bindFn("wy_context_get_display_info", &api.ContextGetDisplayInfo)
+	bindFn("wy_context_get_frame_stats", &api.ContextGetFrameStats)
+	bindFn("wy_context_get_present_stats", &api.ContextGetPresentStats)
+	bindFn("wy_context_get_damage_rects", &api.ContextGetDamageRects)
+	bindFn("wy_context_get_window_count", &api.ContextGetWindowCount)
+	bindFn("wy_context_get_window", &api.ContextGetWindow)
+	bindFn("wy_context_clipboard_read_text", &api.ContextClipboardReadText)
+	bindFn("wy_context_clipboard_write_text", &api.ContextClipboardWriteText)
+	bindFn("wy_context_hit_test", &api.ContextHitTest)
 
 	bindFn("wy_context_inject_pointer", &api.ContextInjectPointer)
 	bindFn("wy_context_inject_pointer_ex", &api.ContextInjectPointerEx)
@@ -267,6 +286,9 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_window_set_pinch_zoom", &api.WindowSetPinchZoom)
 	bindFn("wy_window_get_display", &api.WindowGetDisplay)
 	bindFn("wy_window_get_scale_info", &api.WindowGetScaleInfo)
+	bindFn("wy_window_get_frame_stats", &api.WindowGetFrameStats)
+	bindFn("wy_window_get_present_stats", &api.WindowGetPresentStats)
+	bindFn("wy_window_get_damage_rects", &api.WindowGetDamageRects)
 	bindFn("wy_window_query_present_mode", &api.WindowQueryPresentMode)
 	bindFn("wy_window_get_present_mode", &api.WindowGetPresentMode)
 	bindFn("wy_window_set_fullscreen", &api.WindowSetFullscreen)
