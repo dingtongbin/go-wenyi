@@ -58,6 +58,16 @@ type API struct {
 	ContextClipboardWriteText func(ctx unsafe.Pointer, utf8 *byte, length uint32) int32
 	ContextHitTest            func(ctx unsafe.Pointer, x, y float32) uint64
 
+	// Standalone presentation surfaces (public wenyi.h tier).
+	SurfaceDescInit         func(desc *SurfaceDesc)
+	SurfaceCreate           func(ctx unsafe.Pointer, desc *SurfaceDesc) unsafe.Pointer
+	SurfaceCreateEx         func(ctx unsafe.Pointer, desc *SurfaceDesc, out *unsafe.Pointer) int32
+	SurfaceDestroy          func(surface unsafe.Pointer)
+	SurfaceResize           func(surface unsafe.Pointer, width, height int32) int32
+	SurfaceGetPresentMode   func(surface unsafe.Pointer, outMode *int32) int32
+	SurfaceQueryPresentMode func(surface unsafe.Pointer, mode int32, outSupported *uint8) int32
+	Present                 func(ctx unsafe.Pointer, surface unsafe.Pointer) int32
+
 	// Diagnostics input injection (public wenyi_diagnostics.h tier).
 	ContextInjectPointer   func(ctx unsafe.Pointer, eventType int32, x, y float32, button uint32) int32
 	ContextInjectPointerEx func(ctx unsafe.Pointer, eventType int32, x, y float32, button uint32, pointerType, pointerID int32, pressure float32) int32
@@ -269,6 +279,15 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_context_clipboard_read_text", &api.ContextClipboardReadText)
 	bindFn("wy_context_clipboard_write_text", &api.ContextClipboardWriteText)
 	bindFn("wy_context_hit_test", &api.ContextHitTest)
+
+	bindFn("wy_surface_desc_init", &api.SurfaceDescInit)
+	bindFn("wy_surface_create", &api.SurfaceCreate)
+	bindFn("wy_surface_create_ex", &api.SurfaceCreateEx)
+	bindFn("wy_surface_destroy", &api.SurfaceDestroy)
+	bindFn("wy_surface_resize", &api.SurfaceResize)
+	bindFn("wy_surface_get_present_mode", &api.SurfaceGetPresentMode)
+	bindFn("wy_surface_query_present_mode", &api.SurfaceQueryPresentMode)
+	bindFn("wy_present", &api.Present)
 
 	bindFn("wy_context_inject_pointer", &api.ContextInjectPointer)
 	bindFn("wy_context_inject_pointer_ex", &api.ContextInjectPointerEx)

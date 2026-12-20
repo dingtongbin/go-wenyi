@@ -143,6 +143,9 @@ type App struct {
 	windows []*Window
 	fonts   []Font
 
+	surfacesMu sync.Mutex
+	surfaces   []*Surface
+
 	registryMu   sync.Mutex
 	kits         map[string]bool
 	components   map[string]ComponentDef
@@ -290,6 +293,10 @@ func (a *App) Close() {
 	if a.rt != nil {
 		a.rt.destroy()
 	}
+	// Standalone presentation surfaces must be detached and destroyed before
+	// the owning context (and before framework windows may release a shared
+	// platform surface handle).
+	a.closeSurfaces()
 	if len(a.windows) != 0 {
 		windows := append([]*Window(nil), a.windows...)
 		for _, w := range windows {

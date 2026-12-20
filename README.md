@@ -80,9 +80,13 @@ observability route (`wy_context_get_frame_stats`, `wy_context_get_present_stats
 `wy_context_get_damage_rects`, `wy_context_get_window_count`,
 `wy_context_get_window`, `wy_window_get_frame_stats`,
 `wy_window_get_present_stats`, `wy_window_get_damage_rects`), clipboard text
-read/write (`wy_context_clipboard_read_text`/`write_text`) and raw scene
-hit-testing (`wy_context_hit_test`), text layout measurement and caret
-geometry (`wy_text_measure`, `wy_text_offset_at`, `wy_text_caret_at`), the
+read/write (`wy_context_clipboard_read_text`/`write_text`), raw scene
+hit-testing (`wy_context_hit_test`) and standalone surface presentation
+(`wy_surface_desc_init`, `wy_surface_create`, `wy_surface_create_ex`,
+`wy_surface_destroy`, `wy_surface_resize`,
+`wy_surface_get_present_mode`, `wy_surface_query_present_mode`, `wy_present`),
+text layout measurement and caret geometry (`wy_text_measure`,
+`wy_text_offset_at`, `wy_text_caret_at`), the
 advanced Canvas draw route
 (`wy_canvas_set_transform`/`concat_transform`, `wy_canvas_set_blend`/
 `set_blur`/`set_shadow`, `wy_canvas_fill_gradient` and
@@ -128,6 +132,7 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_text_caret` / `wy_text_metrics` | 24 / 36 | caret geometry and text layout/font metrics; all field offsets checked |
 | `wy_config` | 80 | |
 | `wy_window_desc` | 72 | |
+| `wy_surface_desc` | 40 | opaque native window/display handles, size and present mode; all field offsets checked |
 | `wy_window_event` | 32 | |
 | `wy_dialog_filter` / `wy_file_dialog_desc` / `wy_message_dialog_desc` | 24 / 40 / 48 | native dialog descriptors |
 | `wy_canvas_desc` / `wy_stroke` | 276 / 40 | |
@@ -168,6 +173,7 @@ buffers are copied before returning to Go.
 │   ├── platform.go                    PlatformInfo, WindowMetrics, SetIMEArea, SetFullscreen, cap bits
 │   ├── window_controls.go             native window state/focus/cursor/capture/a11y/parent/modal controls
 │   ├── presentation.go                zoom, displays, scale info, present modes, context resize
+│   ├── surface.go                     standalone presentation surfaces (SurfaceDesc/Surface, wy_surface_*/wy_present)
 │   ├── chrome.go                      custom chrome state, metrics, hit testing, drag, system menu
 │   ├── values.go                      Color, Style/TextStyle builders, enums, Rect
 │   ├── stats.go                       FrameStats, PresentStats, DamageRects, timing capabilities
@@ -612,6 +618,26 @@ bridge returns `StatusUnsupported`.
   `Window.QueryPresentMode(mode)` wraps `wy_window_query_present_mode` and
   returns `(supported, nil)` without changing the active mode, or
   `StatusInvalidArgument` for an invalid mode.
+- Standalone surfaces: `App.NewSurface(SurfaceDesc) (*Surface, error)` wraps
+  `wy_surface_desc_init` and `wy_surface_create_ex`; `SurfaceDesc` mirrors
+  `wy_surface_desc` (`NativeWindow`, `NativeDisplay`, `Width`, `Height`,
+  `PresentMode`). Native handles are opaque and never dereferenced by Go or
+  the binding; `NativeWindow` is required and must stay valid until the
+  surface closes, `NativeDisplay` is optional, dimensions must be positive and
+  `PresentModeDefault` inherits the App context default. Explicit unsupported
+  modes fail creation with `StatusUnsupported`. `Surface` owns the native
+  `wy_surface*` and exposes owner-thread `Resize(width, height)` over
+  `wy_surface_resize`, `Present()` over `wy_present`, `PresentMode()` over
+  `wy_surface_get_present_mode`, `QueryPresentMode(mode)` over
+  `wy_surface_query_present_mode` (valid unsupported modes report
+  `(false, nil)`), `Valid()` and idempotent `Close()` over
+  `wy_surface_destroy`. `Resize` updates the attached context layout/render
+  viewport; `App.Close` detaches and destroys remaining surfaces before the
+  context is destroyed. Headless Apps and adapters without software
+  presentation return `StatusUnsupported` from `NewSurface`; closed, stale or
+  nil handles return `StatusInvalidHandle`; off-owner-thread calls return
+  `StatusWrongThread` and leave the surface live. No theme or package-global
+  surface state is added.
 - Context observability, window enumeration, clipboard and raw hit-test:
   - `App.FrameStats()`/`Window.FrameStats()` wrap
     `wy_context_get_frame_stats`/`wy_window_get_frame_stats` and mirror
