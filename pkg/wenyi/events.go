@@ -30,6 +30,7 @@ const (
 	EventClassDiagnostic uint32 = cabi.EventClassDiagnostic
 	EventClass3D         uint32 = cabi.EventClass3D
 	EventClassCustom     uint32 = cabi.EventClassCustom
+	EventClassTerm       uint32 = cabi.EventClassTerm
 )
 
 // EventClassAll matches every event class (WY_EVENT_CLASS_ALL).
@@ -61,6 +62,13 @@ const (
 	EventDragEnter          uint32 = cabi.ComponentEventDragEnter
 	EventDragOver           uint32 = cabi.ComponentEventDragOver
 	EventDragLeave          uint32 = cabi.ComponentEventDragLeave
+	EventTermOutput         uint32 = cabi.ComponentEventTermOutput
+	EventTermTitleChanged   uint32 = cabi.ComponentEventTermTitleChanged
+	EventTermBell           uint32 = cabi.ComponentEventTermBell
+	EventTermClipboard      uint32 = cabi.ComponentEventTermClipboard
+	EventTermResize         uint32 = cabi.ComponentEventTermResize
+	EventTermLinkActivated  uint32 = cabi.ComponentEventTermLinkActivated
+	EventTermSearchChanged  uint32 = cabi.ComponentEventTermSearchChanged
 	EventActivated          uint32 = cabi.EventActivated
 	EventToggled            uint32 = cabi.EventToggled
 	EventValueChanged       uint32 = cabi.EventValueChanged

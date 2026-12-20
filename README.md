@@ -105,6 +105,12 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_a11y_info` / `wy_app_config` / `wy_scale_info` | 48 / 32 / 80 | |
 | `wy_system_theme` / `wy_info` / `wy_window_metrics` | 28 / 104 / 36 | public platform/capability and window metric records |
 | `wy_automation_query_desc` / `wy_diff_desc` / `wy_diag_crash_info` | 40 / 56 / 32 | diagnostics query/diff/crash descriptors |
+| `wy_component_term_cell` | 80 | terminal cell record + flags/colors |
+| `wy_component_term_row` | 40 | terminal row record |
+| `wy_component_term_metrics` | 128 | terminal metrics snapshot |
+| `wy_component_term_selection` | 48 | terminal selection record |
+| `wy_component_term_search_match` | 48 | terminal search match record |
+| `wy_component_term_link` | 48 | terminal hyperlink span record |
 
 Every descriptor created by the binding sets `struct_size` to the exact record
 size. String C arguments are NUL-terminated (or explicit-length) and kept alive
@@ -132,6 +138,7 @@ buffers are copied before returning to Go.
 │   ├── runtime_tasks.go               owner-thread tasks, delayed timers, injectable clock
 │   ├── runtime_props.go               public WY_PROP_* property constants
 │   ├── element.go                     Element, 25 base constructors + convenience methods
+│   ├── term.go                        Term (type 27) constructor, actions, props, queries and subscriptions
 │   ├── tree_query.go                  Element component queries, safe Wrap, typed TreeSnapshot and lookups
 │   ├── actions.go                     public Action constants (WY_ACTION_*)
 │   ├── diagnostics.go                 diagnostics tier wrappers: dumps, snapshots, automation, replay, diff, bundle, crash
@@ -623,16 +630,17 @@ released.
 
 ### Elements and events
 
-All 25 public base component types are constructible and valid:
+All 25 original public base component types plus the built-in Term terminal
+component (type 27) are constructible and valid:
 
 `NewContainer`, `NewComponent`, `NewRow`, `NewColumn`, `NewText`, `NewButton`,
 `NewIconButton`, `NewInput`, `NewTextArea`, `NewCheckbox`, `NewRadio`,
 `NewToggle`, `NewRange`, `NewProgressBar`, `NewSpinner`, `NewBadge`,
 `NewDivider`, `NewSpacer`, `NewList`, `NewScrollArea`, `NewScrollBar`,
-`NewTooltip`, `NewModal`, `NewNotification`, `NewFocusScope` — each returns a
-non-nil `*Element`; construction/property errors are available through
-`Element.Err()`, and `NewTextE` / `NewButtonE` / `NewInputE` return explicit
-errors.
+`NewTooltip`, `NewModal`, `NewNotification`, `NewFocusScope`, plus `NewTerm` —
+each returns a non-nil `*Element`; construction/property errors are available
+through `Element.Err()`, and `NewTextE` / `NewButtonE` / `NewInputE` /
+`NewTermE` return explicit errors.
 
 Common methods: `Valid`, `Handle`, `SetStyle`, `SetTextStyle`, `SetStateStyle`,
 `ClearStateStyle`, `SetEnabled`/`Enabled`, `SetVisible`/`Visible`, `Layout`,
@@ -663,6 +671,53 @@ Convenience methods: see `element.go` for the full contract list (labels,
 values, placeholders, checked/group/select, range bounds/step/increment,
 progress/spinner/badge, list items/selection/offset, scroll area/scrollbar,
 overlay open/title/message/show/hide, focus-scope actions).
+
+### Term (type 27)
+
+`NewTerm(parent, style)` creates the built-in terminal component
+(`WY_TYPE_TERM = 27`, `TypeID() == 27`) over the public generic component
+runtime; the native library owns the libvterm parser, screen buffer,
+scrollback, selection, search, input encoding and accessibility metadata. The
+Go layer only forwards typed calls and copies borrowed callback-scoped text and
+record bytes into Go values.
+
+- Actions and helpers: `Write` (terminal output/ANSI bytes),
+  `SendText`/`Paste`/`SendKey` (encoded input), `Resize`/`Fit`/`SetCellSize`,
+  `ScrollLines`/`ScrollToOffset`/`ScrollToBottom`, `SetSelection`/
+  `ClearSelection`/`CopySelection`/`PasteClipboard`/`SetSelectionMode`,
+  `Search`/`SearchNext`/`SearchPrevious`/`ClearSearch`/`ScrollToMatch`,
+  `ActivateLink`, `SetPaletteColor`/`ResetPalette`, `ClearScrollback`,
+  `Reset`, `RefreshA11y` and `TakeOutput`.
+- Properties: typed getters/setters for `Cols`, `Rows`, `Font`/`SetFont`,
+  `FontSize`/`SetFontSize`, `CellWidth`/`CellHeight` (`SetCellWidth`/
+  `SetCellHeight`), `ScrollbackLimit`, `ScrollOffset`, `ScrollbackRows`,
+  `BufferRows`, `AlternateScreen`, cursor properties, `Title` (read-only from
+  OSC title escape; `SetTitle` returns `StatusReadOnly`), `BellCount`,
+  terminals modes (mouse/focus/bracketed paste/application cursor/keypad/
+  auto-wrap/reverse video/origin mode), `AutoFit`/`SetAutoFit`,
+  `Reflow`/`SetReflow`, explicit local colors (`SetBackground`/`Background`,
+  foreground, cursor, cursor text, selection, search, link, link hover,
+  link hover background, scrollbar thumb), `CompositionText`, `SearchError`,
+  `ActiveSearchMatch`, `SearchMatchCount`, `HoveredLink`,
+  `OSC52Clipboard`/`SetOSC52Clipboard`, `ShowScrollbar`/`SetShowScrollbar`,
+  `SelectionMode`/`SetSelectionMode` and `IMEActive`, plus the exported
+  `PropTerm*` property constants.
+- Queries: `CellAt` (`TermCell`), `RowAt`/`RowText` (`TermRow`), `TermMetrics`
+  (`TermMetrics`), `Selection` (`TermSelection`), `SelectedText`,
+  `SearchMatches` (`[]TermSearchMatch`), `Links` (`[]TermLink`), `LinkAt`,
+  `AccessibilityLines`, `AccessibilityCells` and `PaletteColor`. All returned
+  records/strings are copied before returning; borrowed callback-scoped
+  `item.text`/`item.data` pointers are never retained.
+- Events: `OnTermOutput`, `OnTermTitleChanged`, `OnTermBell`,
+  `OnTermClipboard`, `OnTermResize`, `OnTermLinkActivated` and
+  `OnTermSearchChanged` subscribe through the existing
+  `EventClassMask(EventClassTerm)` mechanism; `EventTermOutput` through
+  `EventTermSearchChanged`, `EventClassTerm`, `ActionTerm*`,
+  `ActionClearSelection` and the `TermCell*`/`TermRow*`/`TermMetrics*`/
+  `TermSelection*`/`TermLink*` flag constants are exported.
+- Tree snapshots report kind `"term"` for type 27. Terminal colors/palette and
+  all other state are explicit per-element values; no theme or package-global
+  state is added.
 
 ### Component tree queries and typed snapshots
 
@@ -703,8 +758,8 @@ context message):
   or paint) and does not parse `Window.DumpTree()` JSON; commit first when
   layout must reflect recent changes. `Kind` is the lowercase snake_case
   component type (`button`, `text`, `row`, `column`, `container`, `input`,
-  ...) or the native node kind (`box`, `text`, `canvas`, `image`, `view3d`)
-  for nodes without a known component type. `Text` is the first non-empty
+  `term`, ...) or the native node kind (`box`, `text`, `canvas`, `image`,
+  `view3d`) for nodes without a known component type. `Text` is the first non-empty
   primary text property supported by the component (`WY_PROP_TEXT`,
   `WY_PROP_LABEL`, `WY_PROP_TITLE`/`WY_PROP_MESSAGE` for overlays, or the
   accessibility name for `IconButton`). `Style` is the decoded computed style

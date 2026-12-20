@@ -306,6 +306,14 @@ func (e *Element) setColorProp(prop uint32, c Color, op string) error {
 	return e.setPropValue(prop, &value, op)
 }
 
+func (e *Element) getColorProp(prop uint32, op string) Color {
+	value, err := e.getPropValue(prop, op)
+	if err != nil || value.Kind != cabi.ValueColor {
+		return Color{}
+	}
+	return colorFromC(value.Color)
+}
+
 func (e *Element) setHandleProp(prop uint32, handle uint64, op string) error {
 	value := cabi.MakeHandle(handle)
 	return e.setPropValue(prop, &value, op)
@@ -1468,6 +1476,8 @@ func (e *Element) SetTitle(title string) error {
 	case cabi.TypeNotification:
 		e.overlayTitle = title
 		return e.syncNotificationMessage()
+	case cabi.TypeTerm:
+		return &Error{Op: "Element.SetTitle", Status: StatusReadOnly, Message: "terminal title is controlled by the terminal escape stream"}
 	default:
 		e.overlayTitle = title
 		return e.setStringProp(cabi.PropTitle, title, "Element.SetTitle")
@@ -1478,6 +1488,10 @@ func (e *Element) SetTitle(title string) error {
 func (e *Element) Title() string {
 	if e == nil {
 		return ""
+	}
+	if e.typeID == cabi.TypeTerm {
+		s, _ := e.getStringProp(cabi.PropTermTitle, "Element.Title")
+		return s
 	}
 	if e.typeID == cabi.TypeNotification || e.typeID == cabi.TypeTooltip {
 		return e.overlayTitle
@@ -1707,11 +1721,7 @@ func (e *Element) SetColor(c Color) error {
 
 // Color returns WY_PROP_COLOR.
 func (e *Element) Color() Color {
-	value, err := e.getPropValue(cabi.PropColor, "Element.Color")
-	if err != nil || value.Kind != cabi.ValueColor {
-		return Color{}
-	}
-	return colorFromC(value.Color)
+	return e.getColorProp(cabi.PropColor, "Element.Color")
 }
 
 // SetTextInputProperties is retained as a small helper for callers that want

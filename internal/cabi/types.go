@@ -300,6 +300,7 @@ const (
 	EventClassDiagnostic   uint32 = 15
 	EventClass3D           uint32 = 16
 	EventClassCustom       uint32 = 17
+	EventClassTerm         uint32 = 18
 )
 
 // Event class mask helper (WY_EVENT_CLASS_MASK).
@@ -332,6 +333,13 @@ const (
 	ComponentEventDragEnter          uint32 = 0x0041
 	ComponentEventDragOver           uint32 = 0x0042
 	ComponentEventDragLeave          uint32 = 0x0043
+	ComponentEventTermOutput         uint32 = 0x0701
+	ComponentEventTermTitleChanged   uint32 = 0x0702
+	ComponentEventTermBell           uint32 = 0x0703
+	ComponentEventTermClipboard      uint32 = 0x0704
+	ComponentEventTermResize         uint32 = 0x0705
+	ComponentEventTermLinkActivated  uint32 = 0x0706
+	ComponentEventTermSearchChanged  uint32 = 0x0707
 	EventActivated                   uint32 = 0x0101
 	EventToggled                     uint32 = 0x0102
 	EventValueChanged                uint32 = 0x0103
@@ -394,6 +402,8 @@ const (
 	TypeRow          uint32 = 23
 	TypeColumn       uint32 = 24
 	TypeContainer    uint32 = 25
+	// Type 26 is reserved for the deferred future View3D extension.
+	TypeTerm uint32 = 27
 )
 
 // Property IDs (WY_PROP_*).
@@ -500,6 +510,57 @@ const (
 	PropA11yValueNow    uint32 = 0x0B05
 )
 
+// Term component property IDs (WY_PROP_TERM_*).
+const (
+	PropTermCols                uint32 = 0x0D01
+	PropTermRows                uint32 = 0x0D02
+	PropTermFont                uint32 = 0x0D03
+	PropTermFontSize            uint32 = 0x0D04
+	PropTermCellWidth           uint32 = 0x0D05
+	PropTermCellHeight          uint32 = 0x0D06
+	PropTermScrollbackLimit     uint32 = 0x0D07
+	PropTermScrollOffset        uint32 = 0x0D08
+	PropTermScrollbackRows      uint32 = 0x0D09
+	PropTermBufferRows          uint32 = 0x0D0A
+	PropTermAlternateScreen     uint32 = 0x0D0B
+	PropTermCursorVisible       uint32 = 0x0D0C
+	PropTermCursorRow           uint32 = 0x0D0D
+	PropTermCursorCol           uint32 = 0x0D0E
+	PropTermCursorStyle         uint32 = 0x0D0F
+	PropTermCursorBlink         uint32 = 0x0D10
+	PropTermTitle               uint32 = 0x0D11
+	PropTermBellCount           uint32 = 0x0D12
+	PropTermMouseMode           uint32 = 0x0D13
+	PropTermFocusReporting      uint32 = 0x0D14
+	PropTermBracketedPaste      uint32 = 0x0D15
+	PropTermApplicationCursor   uint32 = 0x0D16
+	PropTermApplicationKeypad   uint32 = 0x0D17
+	PropTermAutoWrap            uint32 = 0x0D18
+	PropTermReverseVideo        uint32 = 0x0D19
+	PropTermOriginMode          uint32 = 0x0D1A
+	PropTermAutoFit             uint32 = 0x0D1B
+	PropTermReflow              uint32 = 0x0D1C
+	PropTermBackground          uint32 = 0x0D1D
+	PropTermForeground          uint32 = 0x0D1E
+	PropTermCursorColor         uint32 = 0x0D1F
+	PropTermCursorTextColor     uint32 = 0x0D20
+	PropTermSelectionColor      uint32 = 0x0D21
+	PropTermSearchColor         uint32 = 0x0D22
+	PropTermLinkColor           uint32 = 0x0D23
+	PropTermLinkHoverColor      uint32 = 0x0D24
+	PropTermLinkHoverBackground uint32 = 0x0D25
+	PropTermScrollbarThumbColor uint32 = 0x0D26
+	PropTermCompositionText     uint32 = 0x0D27
+	PropTermSearchError         uint32 = 0x0D28
+	PropTermActiveSearchMatch   uint32 = 0x0D29
+	PropTermSearchMatchCount    uint32 = 0x0D2A
+	PropTermHoveredLink         uint32 = 0x0D2B
+	PropTermOSC52Clipboard      uint32 = 0x0D2C
+	PropTermShowScrollbar       uint32 = 0x0D2D
+	PropTermSelectionMode       uint32 = 0x0D2E
+	PropTermIMEActive           uint32 = 0x0D2F
+)
+
 // Action IDs (WY_ACTION_*).
 const (
 	ActionFocus           uint32 = 0x0001
@@ -516,6 +577,7 @@ const (
 	ActionCancel          uint32 = 0x000C
 	ActionConfirm         uint32 = 0x000D
 	ActionSelect          uint32 = 0x000E
+	ActionClearSelection  uint32 = 0x000F
 	ActionScrollTo        uint32 = 0x0010
 	ActionScrollBy        uint32 = 0x0011
 	ActionEnsureVisible   uint32 = 0x0012
@@ -553,6 +615,36 @@ const (
 	ActionAdvance         uint32 = 0x0037
 )
 
+// Term component action IDs (WY_ACTION_TERM_*).
+const (
+	ActionTermWrite            uint32 = 0x0401
+	ActionTermResize           uint32 = 0x0402
+	ActionTermFit              uint32 = 0x0403
+	ActionTermSetCellSize      uint32 = 0x0404
+	ActionTermScrollLines      uint32 = 0x0405
+	ActionTermScrollTo         uint32 = 0x0406
+	ActionTermScrollToBottom   uint32 = 0x0407
+	ActionTermSetSelection     uint32 = 0x0408
+	ActionTermSetSelectionMode uint32 = 0x0409
+	ActionTermCopySelection    uint32 = 0x040A
+	ActionTermPasteClipboard   uint32 = 0x040B
+	ActionTermPaste            uint32 = 0x040C
+	ActionTermSendKey          uint32 = 0x040D
+	ActionTermSendText         uint32 = 0x040E
+	ActionTermSearch           uint32 = 0x040F
+	ActionTermSearchNext       uint32 = 0x0410
+	ActionTermSearchPrevious   uint32 = 0x0411
+	ActionTermClearSearch      uint32 = 0x0412
+	ActionTermScrollToMatch    uint32 = 0x0413
+	ActionTermActivateLink     uint32 = 0x0414
+	ActionTermSetPaletteColor  uint32 = 0x0415
+	ActionTermResetPalette     uint32 = 0x0416
+	ActionTermClearScrollback  uint32 = 0x0417
+	ActionTermReset            uint32 = 0x0418
+	ActionTermRefreshA11y      uint32 = 0x0419
+	ActionTermTakeOutput       uint32 = 0x041A
+)
+
 // Query IDs (WY_QUERY_*).
 const (
 	QueryInfo           uint32 = 0x0001
@@ -576,6 +668,21 @@ const (
 	QueryItemText       uint32 = 0x0204
 	QueryItemRect       uint32 = 0x0205
 	QueryScrollMetrics  uint32 = 0x0206
+)
+
+// Term component query IDs (WY_QUERY_TERM_*).
+const (
+	QueryTermCellAt             uint32 = 0x0801
+	QueryTermRowText            uint32 = 0x0802
+	QueryTermMetrics            uint32 = 0x0803
+	QueryTermSelection          uint32 = 0x0804
+	QueryTermSelectedText       uint32 = 0x0805
+	QueryTermSearchMatches      uint32 = 0x0806
+	QueryTermLinks              uint32 = 0x0807
+	QueryTermLinkAt             uint32 = 0x0808
+	QueryTermAccessibilityLines uint32 = 0x0809
+	QueryTermAccessibilityCells uint32 = 0x080A
+	QueryTermPaletteColor       uint32 = 0x080B
 )
 
 // Pointer event types used by wy_context_inject_pointer.
@@ -963,6 +1070,153 @@ type ComponentEvent struct {
 	Reserved          [2]uint64
 }
 
+// Terminal cell/row/metrics/selection/search-match/link flags
+// (WY_COMPONENT_TERM_*).
+const (
+	ComponentTermCellContinuation       uint32 = 1 << 0
+	ComponentTermCellDefaultFG          uint32 = 1 << 1
+	ComponentTermCellDefaultBG          uint32 = 1 << 2
+	ComponentTermCellBold               uint32 = 1 << 3
+	ComponentTermCellItalic             uint32 = 1 << 4
+	ComponentTermCellBlink              uint32 = 1 << 5
+	ComponentTermCellReverse            uint32 = 1 << 6
+	ComponentTermCellConceal            uint32 = 1 << 7
+	ComponentTermCellStrike             uint32 = 1 << 8
+	ComponentTermCellSmall              uint32 = 1 << 9
+	ComponentTermCellWide               uint32 = 1 << 10
+	ComponentTermCellSelected           uint32 = 1 << 11
+	ComponentTermCellCursor             uint32 = 1 << 12
+	ComponentTermCellSearchMatch        uint32 = 1 << 13
+	ComponentTermCellDoubleWidthLine    uint32 = 1 << 14
+	ComponentTermCellDoubleHeightTop    uint32 = 1 << 15
+	ComponentTermCellDoubleHeightBottom uint32 = 1 << 16
+)
+
+const (
+	ComponentTermRowContinuation    uint32 = 1 << 0
+	ComponentTermRowCursorRow       uint32 = 1 << 1
+	ComponentTermRowAlternateScreen uint32 = 1 << 2
+)
+
+const (
+	ComponentTermMetricsAlternateScreen   uint32 = 1 << 0
+	ComponentTermMetricsCursorVisible     uint32 = 1 << 1
+	ComponentTermMetricsCursorBlink       uint32 = 1 << 2
+	ComponentTermMetricsMouseTracking     uint32 = 1 << 3
+	ComponentTermMetricsFocusReporting    uint32 = 1 << 4
+	ComponentTermMetricsBracketedPaste    uint32 = 1 << 5
+	ComponentTermMetricsApplicationCursor uint32 = 1 << 6
+	ComponentTermMetricsApplicationKeypad uint32 = 1 << 7
+	ComponentTermMetricsAutoWrap          uint32 = 1 << 8
+	ComponentTermMetricsReverseVideo      uint32 = 1 << 9
+	ComponentTermMetricsOriginMode        uint32 = 1 << 10
+	ComponentTermMetricsScrollbarVisible  uint32 = 1 << 11
+	ComponentTermMetricsIMEActive         uint32 = 1 << 12
+)
+
+const (
+	ComponentTermSelectionActive uint32 = 1 << 0
+	ComponentTermSelectionBlock  uint32 = 1 << 1
+)
+
+const ComponentTermLinkExplicit uint32 = 1 << 0
+
+// ComponentTermCell is wy_component_term_cell.
+type ComponentTermCell struct {
+	StructSize   uint32
+	Flags        uint32
+	BufferRow    int32
+	Col          int32
+	Width        int32
+	Font         int32
+	Underline    int32
+	Baseline     int32
+	DoubleHeight uint32
+	DoubleWidth  uint32
+	Reserved0    uint32
+	FG           Color
+	BG           Color
+	ResolvedFG   Color
+	ResolvedBG   Color
+	Reserved     [2]uint64
+}
+
+// ComponentTermRow is wy_component_term_row.
+type ComponentTermRow struct {
+	StructSize uint32
+	Flags      uint32
+	BufferRow  int32
+	Cols       int32
+	CursorCol  int32
+	Reserved0  uint32
+	Reserved   [2]uint64
+}
+
+// ComponentTermMetrics is wy_component_term_metrics.
+type ComponentTermMetrics struct {
+	StructSize           uint32
+	Flags                uint32
+	Cols                 int32
+	Rows                 int32
+	ScrollbackRows       int32
+	ScrollbackLimit      int32
+	BufferRows           int32
+	ScrollOffset         int32
+	CursorRow            int32
+	CursorCol            int32
+	CursorStyle          int32
+	MouseMode            int32
+	SelectionMode        int32
+	SearchMatchCount     int32
+	ActiveSearchMatch    int32
+	CellWidth            float32
+	CellHeight           float32
+	FontSize             float32
+	Baseline             float32
+	ScrollbarThumbTop    float32
+	ScrollbarThumbHeight float32
+	ScrollbarWidth       float32
+	Reserved0            uint32
+	Reserved             [4]uint64
+}
+
+// ComponentTermSelection is wy_component_term_selection.
+type ComponentTermSelection struct {
+	StructSize uint32
+	Flags      uint32
+	StartRow   int32
+	StartCol   int32
+	EndRow     int32
+	EndCol     int32
+	Reserved0  uint32
+	Reserved   [2]uint64
+}
+
+// ComponentTermSearchMatch is wy_component_term_search_match.
+type ComponentTermSearchMatch struct {
+	StructSize uint32
+	Flags      uint32
+	Row        int32
+	Col        int32
+	EndRow     int32
+	EndCol     int32
+	Length     int32
+	Reserved0  uint32
+	Reserved   [2]uint64
+}
+
+// ComponentTermLink is wy_component_term_link.
+type ComponentTermLink struct {
+	StructSize uint32
+	Flags      uint32
+	StartRow   int32
+	StartCol   int32
+	EndRow     int32
+	EndCol     int32
+	Reserved0  uint32
+	Reserved   [2]uint64
+}
+
 // QueryItem is wy_query_item.
 type QueryItem struct {
 	StructSize uint32
@@ -1073,6 +1327,16 @@ var (
 	SizeofABIIdentity       = uint32(unsafe.Sizeof(ABIIdentity{}))
 	SizeofAppConfig         = uint32(unsafe.Sizeof(AppConfig{}))
 	SizeofScaleInfo         = uint32(unsafe.Sizeof(ScaleInfo{}))
+)
+
+// Sizes of Term query records (wy_component_term_*).
+var (
+	SizeofComponentTermCell        = uint32(unsafe.Sizeof(ComponentTermCell{}))
+	SizeofComponentTermRow         = uint32(unsafe.Sizeof(ComponentTermRow{}))
+	SizeofComponentTermMetrics     = uint32(unsafe.Sizeof(ComponentTermMetrics{}))
+	SizeofComponentTermSelection   = uint32(unsafe.Sizeof(ComponentTermSelection{}))
+	SizeofComponentTermSearchMatch = uint32(unsafe.Sizeof(ComponentTermSearchMatch{}))
+	SizeofComponentTermLink        = uint32(unsafe.Sizeof(ComponentTermLink{}))
 )
 
 // DefaultStyle mirrors wy_style_init in the public core.
