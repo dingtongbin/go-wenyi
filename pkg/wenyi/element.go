@@ -401,7 +401,12 @@ func (e *Element) invokeStr(action uint32, text string) error {
 }
 
 func (e *Element) query(queryID uint32, args []cabi.Value, fn func(*cabi.QueryItem) int) error {
-	if err := e.require("Element.query"); err != nil {
+	return e.queryOp("Element.query", queryID, args, fn)
+}
+
+// queryOp runs wy_component_query with an operation-specific structured error.
+func (e *Element) queryOp(op string, queryID uint32, args []cabi.Value, fn func(*cabi.QueryItem) int) error {
+	if err := e.require(op); err != nil {
 		return err
 	}
 	ensureCallbacks()
@@ -413,7 +418,7 @@ func (e *Element) query(queryID uint32, args []cabi.Value, fn func(*cabi.QueryIt
 	}
 	status := e.app.api.ComponentQuery(e.ctx, e.handle, queryID, argPtr, uint32(len(args)), queryEventCB, callbackID)
 	runtime.KeepAlive(args)
-	return opError(e.ctx, "Element.query", status)
+	return opError(e.ctx, op, status)
 }
 
 // ListLayout is a helper returning the laid-out bounds from WY_QUERY_LAYOUT.

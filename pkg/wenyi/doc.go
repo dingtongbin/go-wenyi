@@ -36,6 +36,16 @@
 // whole stack, Pump drains queued work in batches, and property bindings apply
 // updates inside native commits without per-property Go callbacks.
 //
+// # Component tree queries
+//
+// Element exposes Children, Parent, Bounds, ComputedStyle, StyleState, State,
+// A11y, Slots and Wrap over the public wy_component_query surface, and Window
+// exposes Wrap plus TreeSnapshot, a typed tree built from those queries with
+// FindByID, FindByDebugName, FindByPath and PrettyJSON helpers. Queries are
+// read-only and owner-thread confined. StyleState calls WY_QUERY_STYLE_STATE
+// directly; the current native type query contract omits that id, so it
+// currently returns a structured StatusNotFound error.
+//
 // # Diagnostics
 //
 // App, Window and Runtime expose the public diagnostics tier as coarse
