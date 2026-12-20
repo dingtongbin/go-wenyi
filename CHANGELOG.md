@@ -6,6 +6,28 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Context/window stats, damage rects, window list, clipboard text and raw
+  hit-test bindings (issue #28): bound `wy_context_get_frame_stats`,
+  `wy_window_get_frame_stats`, `wy_context_get_present_stats`,
+  `wy_window_get_present_stats`, `wy_context_get_damage_rects`,
+  `wy_window_get_damage_rects`, `wy_context_get_window_count`,
+  `wy_context_get_window`, `wy_context_clipboard_read_text`,
+  `wy_context_clipboard_write_text` and `wy_context_hit_test` through purego;
+  mirrored `wy_frame_stats` (152 bytes) and `wy_present_stats` (336 bytes) with
+  full offset checks in `layout_test.go` and `WY_TIMING_CAP_*` constants
+  (`TimingCap*`). Added `FrameStats`/`PresentStats` and `App`/`Window`
+  `FrameStats()`, `PresentStats()` and `DamageRects()` (two-call count/copy
+  query with retry/empty handling and fresh Go rect slices),
+  `App.WindowCount()`/`App.Windows()` (context-side native window enumeration
+  mapped to existing `NewWindow` wrappers; headless scene window wrappers for
+  headless Apps), `App.ClipboardReadText()`/`ClipboardWriteText(string)`
+  (copied UTF-8 text with `wy_buffer` release, empty/NUL/unsupported handling)
+  and `Window.HitTest(x, y)` (raw hit test returning a validated non-owning
+  `*Element` or nil on miss). Deterministic headless and fake-platform tests
+  cover ABI layout, timing constants, stats conversions, damage-rect copying,
+  window enumeration, clipboard success/error/release paths, hit-test
+  hit/miss/coordinate validation, wrong-thread/closed/nil handles and
+  unsupported routes.
 - Window control, zoom, display and present-mode bindings (issue #27): bound
   `wy_window_minimize`, `wy_window_maximize`, `wy_window_restore`,
   `wy_window_resize`, `wy_window_focus`, `wy_window_raise`,

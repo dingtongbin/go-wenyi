@@ -536,6 +536,61 @@ func (a *App) NewWindow(opts WindowOptions) (*Window, error) {
 	return w, nil
 }
 
+// WindowCount returns the number of live framework windows owned by this App.
+// Native Apps report wy_context_get_window_count over the context's framework
+// window list. Headless Apps have no native framework window handles, so they
+// report the number of live headless scene windows created through NewWindow.
+// Closed or nil Apps return 0.
+func (a *App) WindowCount() int {
+	if !a.alive() {
+		return 0
+	}
+	if a.headless {
+		return len(a.windows)
+	}
+	return int(a.api.ContextGetWindowCount(a.ctx))
+}
+
+// Windows returns the App's live windows in creation order as a fresh slice of
+// the existing *Window wrappers created by App.NewWindow. The slice itself is
+// a copy; closing a returned window closes that live window. Native Apps
+// enumerate context-owned window handles through wy_context_get_window and map
+// each handle onto its wrapper. Headless Apps return their live headless scene
+// window wrappers because headless windows have no native framework handle.
+// Closed or nil Apps, or Apps with no live windows, return nil.
+func (a *App) Windows() []*Window {
+	if !a.alive() {
+		return nil
+	}
+	if a.headless {
+		if len(a.windows) == 0 {
+			return nil
+		}
+		return append([]*Window(nil), a.windows...)
+	}
+	count := a.api.ContextGetWindowCount(a.ctx)
+	if count == 0 {
+		return nil
+	}
+	windows := make([]*Window, 0, count)
+	for index := uint32(0); index < count; index++ {
+		handle := a.api.ContextGetWindow(a.ctx, index)
+		if handle == nil {
+			continue
+		}
+		for _, candidate := range a.windows {
+			if candidate != nil && candidate.valid() && !candidate.headless && candidate.native == handle {
+				windows = append(windows, candidate)
+				break
+			}
+		}
+	}
+	if len(windows) == 0 {
+		return nil
+	}
+	return windows
+}
+
 // Root returns the non-owning root element view of this window's scene.
 func (w *Window) Root() *Element {
 	if w == nil {

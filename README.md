@@ -75,7 +75,13 @@ route (`wy_window_minimize`/`maximize`/`restore`/`resize`/`focus`/`raise`,
 `set_modal`, `wy_context_resize`, `wy_context_get/set_page_zoom`,
 `wy_context_get/set_pinch_zoom`, `wy_window_set_page_zoom`/`set_pinch_zoom`,
 `wy_context_get_display_count`/`get_display_info`, `wy_window_get_display`/
-`get_scale_info`/`get_present_mode`/`query_present_mode`) and the public
+`get_scale_info`/`get_present_mode`/`query_present_mode`), the context/window
+observability route (`wy_context_get_frame_stats`, `wy_context_get_present_stats`,
+`wy_context_get_damage_rects`, `wy_context_get_window_count`,
+`wy_context_get_window`, `wy_window_get_frame_stats`,
+`wy_window_get_present_stats`, `wy_window_get_damage_rects`), clipboard text
+read/write (`wy_context_clipboard_read_text`/`write_text`) and raw scene
+hit-testing (`wy_context_hit_test`) and the public
 diagnostics tier (dumps, snapshots, hit-test, automation, debug command,
 replay, waits, diff, bundle, redaction, crash context/handler and input
 injection).
@@ -117,6 +123,7 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_system_theme` / `wy_info` / `wy_window_metrics` | 28 / 104 / 36 | public platform/capability and window metric records |
 | `wy_window_chrome_metrics` | 20 | custom titlebar geometry; fields at offsets 4/8/12/16 |
 | `wy_display_info` | 48 | monitor index/primary/bounds/work area/scale; offsets 0/4/8/12/28/44 |
+| `wy_frame_stats` / `wy_present_stats` | 152 / 336 | per-frame stage/paint/tile/cache and cumulative present/GPU/cache counters; all public field offsets checked |
 | `wy_automation_query_desc` / `wy_diff_desc` / `wy_diag_crash_info` | 40 / 56 / 32 | diagnostics query/diff/crash descriptors |
 | `wy_component_term_cell` | 80 | terminal cell record + flags/colors |
 | `wy_component_term_row` | 40 | terminal row record |
@@ -143,7 +150,9 @@ buffers are copied before returning to Go.
 │   ├── presentation.go                zoom, displays, scale info, present modes, context resize
 │   ├── chrome.go                      custom chrome state, metrics, hit testing, drag, system menu
 │   ├── values.go                      Color, Style/TextStyle builders, enums, Rect
-│   ├── app.go                         App, Window, owner-thread Run loop, fonts, loading
+│   ├── stats.go                       FrameStats, PresentStats, DamageRects, timing capabilities
+│   ├── clipboard.go                   App clipboard text read/write over the public ABI
+│   ├── app.go                         App, Window, owner-thread Run loop, window enumeration, fonts, loading
 │   ├── runtime.go                     App.Runtime, feature/info/error/context/pump, scene bridges
 │   ├── runtime_values.go              public Value/ValueKind, AppValue, ABI encode/decode/own
 │   ├── runtime_callbacks.go           purego runtime thunks + closure registry
@@ -156,7 +165,7 @@ buffers are copied before returning to Go.
 │   ├── runtime_props.go               public WY_PROP_* property constants
 │   ├── element.go                     Element, 25 base constructors + convenience methods
 │   ├── term.go                        Term (type 27) constructor, actions, props, queries and subscriptions
-│   ├── tree_query.go                  Element component queries, safe Wrap, typed TreeSnapshot and lookups
+│   ├── tree_query.go                  Element component queries, safe Wrap, raw Window.HitTest, typed TreeSnapshot and lookups
 │   ├── actions.go                     public Action constants (WY_ACTION_*)
 │   ├── diagnostics.go                 diagnostics tier wrappers: dumps, snapshots, automation, replay, diff, bundle, crash
 │   ├── injection.go                   deterministic input injection: text, IME, wheel, file drop, pointer/key
@@ -569,6 +578,50 @@ bridge returns `StatusUnsupported`.
   `Window.QueryPresentMode(mode)` wraps `wy_window_query_present_mode` and
   returns `(supported, nil)` without changing the active mode, or
   `StatusInvalidArgument` for an invalid mode.
+- Context observability, window enumeration, clipboard and raw hit-test:
+  - `App.FrameStats()`/`Window.FrameStats()` wrap
+    `wy_context_get_frame_stats`/`wy_window_get_frame_stats` and mirror
+    `wy_frame_stats` (152 bytes; offsets checked in `layout_test.go`). All
+    stage/paint/tile/glyph/layer fields and timing capability constants
+    (`TimingCapLayout`, `TimingCapPaint`, `TimingCapCPURaster`,
+    `TimingCapCPUEncode`, `TimingCapCPUSubmit`, `TimingCapPresentWait`,
+    `TimingCapGPUWait`, `TimingCapGPUTimestamp`) are exposed. Headless windows
+    query their shared context scene through the context call.
+  - `App.PresentStats()`/`Window.PresentStats()` wrap
+    `wy_context_get_present_stats`/`wy_window_get_present_stats` and mirror
+    `wy_present_stats` (336 bytes); `PresentMode` is the negotiated
+    `wy_present_mode` of the last successful present and production present
+    paths keep readback/download counters at zero.
+  - `App.DamageRects()`/`Window.DamageRects()` apply the public two-call
+    damage-rect query convention (nil/0 count query, then copy up to capacity,
+    retrying if the count grows) and return fresh `[]Rect` copies or nil when
+    no rectangles are recorded; no borrowed native storage escapes. Headless
+    windows use their shared context scene.
+  - `App.WindowCount()`/`App.Windows()` enumerate live windows in creation
+    order and return fresh slices of existing `NewWindow` wrappers. Native Apps
+    use `wy_context_get_window_count`/`wy_context_get_window` and map each
+    borrowed context-owned handle to its owning wrapper; headless Apps return
+    their live headless scene window wrappers because headless windows have no
+    native framework handle. Closed or nil Apps return 0/nil, and the returned
+    slice does not transfer ownership.
+  - `App.ClipboardReadText()`/`App.ClipboardWriteText(text)` wrap
+    `wy_context_clipboard_read_text`/`wy_context_clipboard_write_text`. Reads
+    copy the UTF-8 bytes out of the library-owned `wy_buffer` and release it
+    before returning; an empty clipboard succeeds with `""`. Writes pass an
+    explicit byte length and the core copies the input; the core rejects NUL
+    bytes and oversized text with structured errors. Adapters without a
+    clipboard route (for example the headless adapter) return
+    `StatusUnsupported`.
+  - `Window.HitTest(x, y)` wraps the raw `wy_context_hit_test` query and returns
+    a validated non-owning `*Element` wrapper for the topmost enabled/visible
+    node under logical scene coordinates, or `(nil, nil)` on a miss. It is
+    read-only (no hover/focus/input/paint mutation), uses the committed layout,
+    rejects non-finite coordinates with `StatusInvalidArgument`, and returns
+    `StatusInvalidHandle`/`StatusWrongThread` for stale handles or off-owner
+    calls.
+  All these methods are owner-thread confined; error-returning methods report
+  structured `*Error` values for closed/nil handles, wrong-thread calls and
+  native failures.
 
 Custom chrome / self-drawn titlebar: `WindowOptions.CustomChrome` opts a native
 window into frameless custom chrome, and `Window` exposes the runtime custom
@@ -1517,6 +1570,17 @@ Coverage includes:
   validation and native hit-test regions (drag, caption buttons, resize edges),
   native drag/system-menu routes, adapter failure `WY_ERR_UNSUPPORTED` mapping
   and the unsupported-adapter path;
+- context/window stats, damage rects, window list, clipboard and raw hit-test:
+  `wy_frame_stats`/`wy_present_stats` ABI layouts (152/336 bytes with full
+  field offset checks), `WY_TIMING_CAP_*` (`TimingCap*`) constants and
+  Go/C conversion coverage; headless and fake-platform frame/present stats,
+  damage-rect query/copy behavior (capacity growth, shrinking count, empty
+  results, fresh-slice isolation and out-of-scene validation), native and
+  headless window enumeration wrapper mapping/order/close behavior, clipboard
+  fake-adapter read/write/empty/NUL/unsupported/error paths with `wy_buffer`
+  release counting, raw `Window.HitTest` hit/miss/finite-coordinate/wrong-thread/
+  stale-handle behavior, and off-thread/closed/nil structured errors for all
+  new methods;
 - native file/message dialog wrappers: headless `StatusUnsupported` and
   invalid-handle paths, exact descriptor/filter/button marshaling and
   `struct_size` layout, single-pending-window rejection, copied async UTF-8

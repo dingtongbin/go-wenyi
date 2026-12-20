@@ -85,6 +85,19 @@ const (
 	FontCapColorEmoji     uint32 = 1 << 2
 )
 
+// Stage-timing capability bits (WY_TIMING_CAP_*) reported by wy_frame_stats
+// and wy_present_stats.
+const (
+	TimingCapLayout       uint32 = 1 << 0
+	TimingCapPaint        uint32 = 1 << 1
+	TimingCapCPURaster    uint32 = 1 << 2
+	TimingCapCPUEncode    uint32 = 1 << 3
+	TimingCapCPUSubmit    uint32 = 1 << 4
+	TimingCapPresentWait  uint32 = 1 << 5
+	TimingCapGPUWait      uint32 = 1 << 6
+	TimingCapGPUTimestamp uint32 = 1 << 7
+)
+
 // Message dialog severity flags (WY_MESSAGE_DIALOG_*).
 const (
 	MessageDialogError       uint32 = 1 << 0
@@ -992,6 +1005,110 @@ type DisplayInfo struct {
 	Scale      float32
 }
 
+// FrameStats is wy_frame_stats (152 bytes). The Go field layout mirrors the
+// public C record, including natural alignment padding around uint64/uint8
+// fields.
+type FrameStats struct {
+	StructSize         uint32
+	FrameIndex         uint64
+	LayoutUS           uint32
+	PaintUS            uint32
+	RasterUS           uint32
+	UploadUS           uint32
+	CompositeUS        uint32
+	DirtyRects         uint32
+	DrawCalls          uint32
+	Instances          uint32
+	Triangles          uint32
+	Skipped            uint8
+	TileCount          uint32
+	TileRasterized     uint32
+	TileCacheHits      uint32
+	TileCacheMisses    uint32
+	TileDrawCalls      uint32
+	EncodeUS           uint32
+	SubmitUS           uint32
+	PresentWaitUS      uint32
+	GPUWaitUS          uint32
+	GPUUS              uint32
+	TimingCapabilities uint32
+	GPUTimingValid     uint8
+	CommandAcquireUS   uint32
+	PresentTileBlits   uint32
+	FrameTargetReused  uint8
+	GPUDrawCalls       uint32
+	GlyphAtlasDraws    uint32
+	GlyphAtlasGlyphs   uint32
+	GlyphPathDraws     uint32
+	LayerCacheHits     uint32
+	LayerCacheMisses   uint32
+	LayerCacheEntries  uint32
+	LayerCacheBytes    uint64
+}
+
+// PresentStats is wy_present_stats (336 bytes). The Go field layout mirrors
+// the public C record, including natural alignment padding around uint64
+// fields.
+type PresentStats struct {
+	StructSize                 uint32
+	PresentAttempts            uint32
+	PresentFrames              uint32
+	PresentAcquires            uint32
+	PresentWaits               uint32
+	PresentSubmits             uint32
+	PresentReadbacks           uint32
+	PresentDownloads           uint32
+	GPUSubmits                 uint32
+	GPUReadbacks               uint32
+	GPUDownloads               uint32
+	FrameCacheHits             uint32
+	FrameCacheMisses           uint32
+	DeviceLostCount            uint32
+	DamagePixels               uint64
+	RenderedPixels             uint64
+	GPUMemoryBytes             uint64
+	TileCacheBytes             uint64
+	TileCacheCapacityBytes     uint64
+	GPUIdleWaits               uint32
+	TilePresents               uint32
+	SoftwarePresents           uint32
+	PresentMode                uint32
+	FramesInFlightLimit        uint32
+	PresentConfigures          uint32
+	PacingSleeps               uint32
+	PacingSleepUS              uint64
+	PresentEncodeUS            uint64
+	PresentSubmitUS            uint64
+	PresentWaitUS              uint64
+	PresentGPUWaitUS           uint64
+	TimingCapabilities         uint32
+	PresentCommandAcquireUS    uint64
+	PresentTileBlits           uint64
+	PresentFullframePresents   uint32
+	FrameTargetAllocations     uint32
+	FrameTargetReuses          uint32
+	PresentEncodeMaxUS         uint32
+	PresentSubmitMaxUS         uint32
+	PresentWaitMaxUS           uint32
+	PresentCommandAcquireMaxUS uint32
+	StreamBufferAllocations    uint32
+	StreamBufferReuses         uint64
+	TransientTargetAllocations uint32
+	TransientTargetReuses      uint64
+	PathGeometryCacheHits      uint64
+	PathGeometryCacheMisses    uint64
+	GlyphAtlasUploads          uint64
+	GlyphAtlasFallbacks        uint64
+	GlyphAtlasBytes            uint64
+	GlyphAtlasPages            uint32
+	GlyphAtlasEntries          uint32
+	LayerCacheHits             uint64
+	LayerCacheMisses           uint64
+	LayerCacheEvictions        uint64
+	LayerCacheBytes            uint64
+	LayerCacheEntries          uint32
+}
+
 // WindowEvent is wy_window_event.
 type WindowEvent struct {
 	StructSize uint32
@@ -1419,6 +1536,8 @@ var (
 	SizeofWindowMetrics       = uint32(unsafe.Sizeof(WindowMetrics{}))
 	SizeofWindowChromeMetrics = uint32(unsafe.Sizeof(WindowChromeMetrics{}))
 	SizeofDisplayInfo         = uint32(unsafe.Sizeof(DisplayInfo{}))
+	SizeofFrameStats          = uint32(unsafe.Sizeof(FrameStats{}))
+	SizeofPresentStats        = uint32(unsafe.Sizeof(PresentStats{}))
 	SizeofCanvasDesc          = uint32(unsafe.Sizeof(CanvasDesc{}))
 	SizeofTextureDesc         = uint32(unsafe.Sizeof(TextureDesc{}))
 	SizeofStroke              = uint32(unsafe.Sizeof(Stroke{}))

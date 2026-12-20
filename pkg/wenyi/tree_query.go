@@ -5,6 +5,7 @@ package wenyi
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"runtime"
 	"unsafe"
 
@@ -200,6 +201,34 @@ func (w *Window) Wrap(handle uint64) (*Element, error) {
 	}
 	if err := requireOwnerThread(w.app, w.ctx, op); err != nil {
 		return nil, err
+	}
+	return wrapElementHandle(w.app, w.scene, w.ctx, handle, op)
+}
+
+// HitTest runs the raw owner-thread scene hit test (wy_context_hit_test) at
+// scene logical coordinates (x, y) and returns a non-owning Element wrapper
+// for the topmost enabled/visible node under the point, or (nil, nil) when no
+// node is hit. The query is read-only: it does not change hover, focus, input
+// recording or paint state. It uses the current layout, so commit after layout
+// changes before hit-testing. Non-finite coordinates return structured
+// StatusInvalidArgument errors; closed or nil windows return
+// StatusInvalidHandle and off-owner-thread calls return StatusWrongThread. The
+// returned wrapper is invalidated when its node is destroyed or the window or
+// App closes.
+func (w *Window) HitTest(x, y float32) (*Element, error) {
+	const op = "Window.HitTest"
+	if !w.valid() {
+		return nil, invalidHandleError(op)
+	}
+	if err := requireOwnerThread(w.app, w.ctx, op); err != nil {
+		return nil, err
+	}
+	if math.IsNaN(float64(x)) || math.IsInf(float64(x), 0) || math.IsNaN(float64(y)) || math.IsInf(float64(y), 0) {
+		return nil, &Error{Op: op, Status: StatusInvalidArgument, Message: "hit-test coordinates must be finite"}
+	}
+	handle := w.api.ContextHitTest(w.ctx, x, y)
+	if handle == 0 {
+		return nil, nil
 	}
 	return wrapElementHandle(w.app, w.scene, w.ctx, handle, op)
 }
