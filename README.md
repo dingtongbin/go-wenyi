@@ -690,13 +690,11 @@ context message):
   `Description`, `ValueMin`/`ValueMax`/`ValueNow`, `InputScope`);
   `(*Element).Slots() ([]Slot, error)` wraps `WY_QUERY_SLOTS` with wrapped
   `Child` elements and copied slot names.
-- `(*Element).StyleState() (State, error)` wraps `WY_QUERY_STYLE_STATE`.
-  Native contract note: the current wenyi generated type query contract does
-  not list `WY_QUERY_STYLE_STATE` in any type's query set, so the native
-  query currently returns `WY_ERR_NOT_FOUND` (`StatusNotFound`) even though the
-  query implementation exists. The wrapper calls the public query directly and
-  will decode the state once the native contract includes it; it does not
-  derive style state in Go.
+- `(*Element).StyleState() (State, error)` wraps `WY_QUERY_STYLE_STATE` and
+  returns the applied component style state (`StateNormal`, `StateHover`,
+  `StatePressed`, `StateDisabled`, `StateFocus`, `StateSelected`,
+  `StateError`, or 0 for nodes without component state data). The query id is
+  part of the generated common query contract (wenyi #25 / PR #26).
 - `(*Window).TreeSnapshot() (*TreeSnapshot, error)` walks the live tree with
   the public `WY_QUERY_INFO`/`CHILDREN`/`PARENT`/`BOUNDS`/`COMPUTED_STYLE`/
   `STATE` queries and returns typed, copied `TreeNode` values (`ID`, `Parent`,
@@ -832,16 +830,15 @@ and native validation failures return their status and context message.
   `KeyTab`, `KeyEnter`. `button` is forwarded unchanged to `Event.Button`
   (1 primary; non-primary values such as 2 or 3 are forwarded as given).
 - `InjectPointerEvent(PointerInjection{EventType, X, Y, Button, PointerType,
-  PointerID, Pressure}) error` is the structured pointer variant. The current
-  public C ABI signature
-  `wy_context_inject_pointer(ctx, event_type, x, y, button)` has no
-  pointer-type, pointer-ID or pressure parameters, and `wenyi.h` exposes the
-  `wy_event` fields only on delivered events with no public raw-event dispatch
-  entry point. `InjectPointerEvent` therefore delegates mouse events to
-  `wy_context_inject_pointer` and returns `StatusUnsupported` (without calling
-  native code) for `PointerTypeTouch`/`PointerTypePen`, non-zero `PointerID`
-  (multi-pointer) or non-zero `Pressure`. Those paths require a future public
-  wenyi C ABI addition; no private calls are invented in Go.
+  PointerID, Pressure}) error` is the structured pointer variant over
+  `wy_context_inject_pointer_ex` (wenyi #25 / PR #26). It supports
+  `PointerTypeUnknown`/`PointerTypeMouse`/`PointerTypeTouch`/`PointerTypePen`,
+  non-negative multi-pointer `PointerID` values and normalized 0..1
+  `Pressure`, preserving the hit-test, focus and event-order semantics of
+  `InjectPointer`. Invalid pointer types, negative IDs or non-finite/out-of-range
+  pressure return structured `StatusInvalidArgument` errors before native
+  dispatch; `Button` is forwarded unchanged to `Event.Button`. The legacy
+  `InjectPointer` remains the mouse/pointer-ID 0/pressure 0 shorthand.
 
 Focus requirements and event ordering for deterministic tests:
 

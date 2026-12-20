@@ -3,6 +3,7 @@
 package wenyi
 
 import (
+	"math"
 	"runtime"
 	"strings"
 	"unsafe"
@@ -31,14 +32,12 @@ const (
 )
 
 // PointerInjection describes a deterministic pointer event for
-// Window.InjectPointerEvent. The current public wenyi_diagnostics.h injection
-// entry point only accepts an event type, coordinates and a raw button value
-// (wy_context_inject_pointer); it does not carry pointer type, pointer ID or
-// pressure. PointerType must therefore be PointerTypeMouse (the zero value) or
-// PointerTypeUnknown, PointerID must be 0 and Pressure must be 0. Other values
-// return StatusUnsupported instead of being silently dropped. Button is
-// forwarded unchanged to Event.Button; 1 is the primary button, and non-primary
-// button values (for example 2 or 3) are forwarded to Event.Button as given.
+// Window.InjectPointerEvent. PointerType selects mouse (the zero value),
+// touch, pen or unknown; PointerID is a non-negative multi-pointer identifier;
+// Pressure is normalized to 0..1. Invalid pointer fields return structured
+// StatusInvalidArgument errors before native dispatch. Button is forwarded
+// unchanged to Event.Button; 1 is the primary button, and non-primary button
+// values (for example 2 or 3) are forwarded to Event.Button as given.
 type PointerInjection struct {
 	EventType   int32
 	X, Y        float32
@@ -81,8 +80,9 @@ func rejectNUL(op, field, value string) error {
 // Call Window.Commit after changing layout before computing coordinates.
 // button is forwarded unchanged to Event.Button (1 is the primary button; other
 // values such as 2 or 3 are passed through). Pointer down focuses the hit
-// target before dispatch. The public ABI always injects a mouse pointer with
-// pointer ID 0 and pressure 0; see PointerInjection/InjectPointerEvent.
+// target before dispatch. This legacy helper injects a mouse pointer with
+// pointer ID 0 and pressure 0; use PointerInjection/InjectPointerEvent for
+// touch/pen, multi-pointer IDs and pressure.
 func (w *Window) InjectPointer(eventType int32, x, y float32, button uint32) error {
 	const op = "Window.InjectPointer"
 	api, ctx, err := w.injectionContext(op)
@@ -93,12 +93,14 @@ func (w *Window) InjectPointer(eventType int32, x, y float32, button uint32) err
 	return opError(ctx, op, status)
 }
 
-// InjectPointerEvent is the structured pointer-injection variant. It validates
-// the fields that the public wenyi diagnostics ABI cannot transmit and returns
-// StatusUnsupported for touch/pen pointer types, non-zero pointer IDs
-// (multi-pointer) and non-zero pressure. Supported mouse fields are delegated
-// to InjectPointer, preserving its hit-test, focus and event-order semantics.
-// Button values are forwarded unchanged to Event.Button.
+// InjectPointerEvent is the structured pointer-injection variant over
+// wy_context_inject_pointer_ex. It supports mouse, touch, pen and unknown
+// pointer types, non-negative multi-pointer IDs and normalized 0..1 pressure,
+// preserving InjectPointer's hit-test, focus and event-order semantics. Button
+// values are forwarded unchanged to Event.Button. Invalid pointer fields return
+// structured StatusInvalidArgument errors without calling native code; closed
+// windows and off-owner-thread calls return structured invalid-handle/wrong-
+// thread errors.
 func (w *Window) InjectPointerEvent(event PointerInjection) error {
 	const op = "Window.InjectPointerEvent"
 	api, ctx, err := w.injectionContext(op)
@@ -106,29 +108,31 @@ func (w *Window) InjectPointerEvent(event PointerInjection) error {
 		return err
 	}
 	switch event.PointerType {
-	case PointerTypeMouse, PointerTypeUnknown:
+	case PointerTypeUnknown, PointerTypeMouse, PointerTypeTouch, PointerTypePen:
 	default:
 		return &Error{
 			Op:      op,
-			Status:  StatusUnsupported,
-			Message: "public wenyi diagnostics ABI injects mouse pointers only; touch/pen pointer_type injection is unavailable",
+			Status:  StatusInvalidArgument,
+			Message: "pointer type must be unknown, mouse, touch or pen",
 		}
 	}
-	if event.PointerID != 0 {
+	if event.PointerID < 0 {
 		return &Error{
 			Op:      op,
-			Status:  StatusUnsupported,
-			Message: "public wenyi diagnostics ABI has no pointer_id parameter for multi-pointer injection",
+			Status:  StatusInvalidArgument,
+			Message: "pointer ID must be non-negative",
 		}
 	}
-	if event.Pressure != 0 {
+	if math.IsNaN(float64(event.Pressure)) || math.IsInf(float64(event.Pressure), 0) ||
+		event.Pressure < 0 || event.Pressure > 1 {
 		return &Error{
 			Op:      op,
-			Status:  StatusUnsupported,
-			Message: "public wenyi diagnostics ABI has no pressure parameter for pointer injection",
+			Status:  StatusInvalidArgument,
+			Message: "pointer pressure must be finite and between 0 and 1",
 		}
 	}
-	status := api.ContextInjectPointer(ctx, event.EventType, event.X, event.Y, event.Button)
+	status := api.ContextInjectPointerEx(ctx, event.EventType, event.X, event.Y, event.Button,
+		int32(event.PointerType), event.PointerID, event.Pressure)
 	return opError(ctx, op, status)
 }
 

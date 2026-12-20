@@ -13,20 +13,22 @@ All notable user-visible changes are documented here.
   `wy_component_query` surface; `Window.TreeSnapshot` returns typed
   `TreeSnapshot`/`TreeNode` values with `FindByID`, `FindByDebugName`,
   `FindByPath` and `PrettyJSON`, built from public component queries without
-  parsing `DumpTree` JSON. `StyleState` calls `WY_QUERY_STYLE_STATE` directly;
-  the current native query contract omits that id, so it currently returns
-  structured `StatusNotFound` (documented). Added tests and docs.
+  parsing `DumpTree` JSON. `StyleState` calls `WY_QUERY_STYLE_STATE` directly
+  and now returns the applied normal/hover/pressed/disabled/focus/selected/
+  error state (wenyi #25 / PR #26 added the id to the generated common query
+  contract). Added tests and docs.
 - Deterministic input injection: exported `Window.InjectText` and
   `Window.InjectWheel`; added `Window.InjectTextEditing`,
   `Window.InjectTextCandidates` (binding `wy_context_inject_text_editing` and
   `wy_context_inject_text_candidates`), `Window.InjectFileDrop` and
   `Window.InjectPointerEvent(PointerInjection)` with owner-thread checks,
   structured errors, NUL/candidate/path validation, `PointerCancel` and
-  documented focus/event ordering. `InjectPointerEvent` validates unsupported
-  touch/pen pointer type, pointer ID and pressure fields and returns
-  `StatusUnsupported` because the current public wenyi diagnostics ABI exposes
-  only `wy_context_inject_pointer(ctx, event_type, x, y, button)` (mouse, zero
-  pointer ID/pressure); non-primary `button` values are forwarded unchanged.
+  documented focus/event ordering. `InjectPointerEvent` binds the additive
+  `wy_context_inject_pointer_ex` (wenyi #25 / PR #26) and now supports
+  touch/pen/unknown pointer types, non-negative multi-pointer IDs and
+  normalized 0..1 pressure with structured `StatusInvalidArgument` validation;
+  the legacy `InjectPointer` remains the mouse/pointer-ID 0/pressure 0
+  shorthand and non-primary `button` values are forwarded unchanged.
 - Diagnostics tier bindings: `internal/cabi` now binds the public
   `wenyi_diagnostics.h` symbols and records (`wy_automation_query_desc`,
   `wy_diff_desc`, `wy_diag_crash_info`), and `pkg/wenyi` exposes owner-thread,

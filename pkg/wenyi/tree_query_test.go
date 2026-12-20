@@ -168,16 +168,10 @@ func TestElementTreeQueries(t *testing.T) {
 	if buttonState&ComponentStateFocused == 0 {
 		t.Fatalf("button state after focus = %#x", buttonState)
 	}
-	// WY_QUERY_STYLE_STATE is implemented in the native core but omitted from
-	// the generated type query contract in the current wenyi build, so the
-	// public query currently returns WY_ERR_NOT_FOUND. Validate the value if a
-	// future native library exposes it, otherwise require the structured status.
-	if state, err := button.StyleState(); err == nil {
-		if state != StateFocus {
-			t.Fatalf("button StyleState after focus = %v, want %v", state, StateFocus)
-		}
-	} else {
-		requireStatus(t, err, StatusNotFound)
+	if state, err := button.StyleState(); err != nil {
+		t.Fatalf("button StyleState after focus: %v", err)
+	} else if state != StateFocus {
+		t.Fatalf("button StyleState after focus = %v, want %v", state, StateFocus)
 	}
 	computed, err := button.ComputedStyle()
 	if err != nil {
@@ -186,12 +180,10 @@ func TestElementTreeQueries(t *testing.T) {
 	if computed.Background != RGB(1, 2, 3) {
 		t.Fatalf("button focused computed background = %v", computed.Background)
 	}
-	if state, err := text.StyleState(); err == nil {
-		if state != StateNormal {
-			t.Fatalf("text StyleState = %v, want %v", state, StateNormal)
-		}
-	} else {
-		requireStatus(t, err, StatusNotFound)
+	if state, err := text.StyleState(); err != nil {
+		t.Fatalf("text StyleState: %v", err)
+	} else if state != StateNormal {
+		t.Fatalf("text StyleState = %v, want %v", state, StateNormal)
 	}
 
 	a11y, err := button.A11y()

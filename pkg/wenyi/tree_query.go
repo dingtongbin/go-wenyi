@@ -348,13 +348,6 @@ func (e *Element) ComputedStyle() (StyleSnapshot, error) {
 // StyleState returns the applied component style state from WY_QUERY_STYLE_STATE
 // (StateNormal, StateHover, StatePressed, StateDisabled, StateFocus,
 // StateSelected or StateError; 0 for nodes without component state data).
-//
-// Native contract note: in the current wenyi library the generated component
-// type query contract does not list WY_QUERY_STYLE_STATE, so
-// wy_component_query returns WY_ERR_NOT_FOUND (exposed as StatusNotFound) even
-// though the query implementation exists. The wrapper calls the public query
-// directly and will return the decoded state once the native contract includes
-// it; it does not derive style state in Go.
 func (e *Element) StyleState() (State, error) {
 	const op = "Element.StyleState"
 	if err := e.require(op); err != nil {
