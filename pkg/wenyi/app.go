@@ -296,6 +296,7 @@ func (a *App) Close() {
 		api.ContextDestroy(a.ctx)
 		a.ctx = nil
 	}
+	releaseAppDataProviders(a)
 	if a.locked {
 		runtime.UnlockOSThread()
 		a.locked = false

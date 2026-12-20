@@ -56,6 +56,19 @@
 // All query and event data is copied out of borrowed callback-scoped memory.
 // Terminal state is per-element; no theme or package-global state exists.
 //
+// # Text selection and ContextMenu (type 28)
+//
+// SetSelectable opts a Text element into the native read-only selection mode
+// (focusable, drag selection, Ctrl+A/C and the framework default Copy/Select
+// All context menu); plain Text stays non-selectable. Copy, SelectionStart,
+// SelectionEnd and SetSelectionRange wrap the public selection actions/props.
+// NewContextMenu/NewContextMenuE create the plain ContextMenu component;
+// SetContextMenu/AttachTo attach it to any component and OpenAt opens it at an
+// explicit point. SetDataItems installs a Go data provider with disabled and
+// separator flags, per-item height and accessibility names; ItemText,
+// ItemRect and ItemHandle query rows. All state is per-element; no theme or
+// package-global component state exists.
+//
 // # Diagnostics
 //
 // App, Window and Runtime expose the public diagnostics tier as coarse

@@ -61,6 +61,7 @@ const (
 	ActionSetItemText     Action = Action(cabi.ActionSetItemText)
 	ActionSetTextProvider Action = Action(cabi.ActionSetTextProvider)
 	ActionAdvance         Action = Action(cabi.ActionAdvance)
+	ActionOpenAt          Action = Action(cabi.ActionOpenAt)
 )
 
 // Term component action IDs mirrored from include/wenyi/wenyi_components.h.

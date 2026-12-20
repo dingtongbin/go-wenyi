@@ -42,6 +42,14 @@ const (
 	PointerTypePen     int32 = 2
 )
 
+// Pointer button values carried by wy_event.button and wy_platform_event.button
+// (WY_POINTER_BUTTON_*).
+const (
+	PointerButtonLeft   = 1
+	PointerButtonMiddle = 2
+	PointerButtonRight  = 3
+)
+
 // Gesture kinds (wy_gesture_kind).
 const (
 	GesturePinch int32 = 0
@@ -403,7 +411,8 @@ const (
 	TypeColumn       uint32 = 24
 	TypeContainer    uint32 = 25
 	// Type 26 is reserved for the deferred future View3D extension.
-	TypeTerm uint32 = 27
+	TypeTerm        uint32 = 27
+	TypeContextMenu uint32 = 28
 )
 
 // Property IDs (WY_PROP_*).
@@ -450,6 +459,7 @@ const (
 	PropCaret           uint32 = 0x0116
 	PropSelectionStart  uint32 = 0x0117
 	PropSelectionEnd    uint32 = 0x0118
+	PropSelectable      uint32 = 0x011D
 	PropValue           uint32 = 0x0201
 	PropMin             uint32 = 0x0202
 	PropMax             uint32 = 0x0203
@@ -484,6 +494,7 @@ const (
 	PropFocusTrap       uint32 = 0x030C
 	PropReturnFocus     uint32 = 0x030D
 	PropDragging        uint32 = 0x0310
+	PropContextMenu     uint32 = 0x0312
 	PropGap             uint32 = 0x0407
 	PropPadding         uint32 = 0x0408
 	PropMargin          uint32 = 0x0409
@@ -613,6 +624,7 @@ const (
 	ActionSetItemText     uint32 = 0x0031
 	ActionSetTextProvider uint32 = 0x0032
 	ActionAdvance         uint32 = 0x0037
+	ActionOpenAt          uint32 = 0x0038
 )
 
 // Term component action IDs (WY_ACTION_TERM_*).
@@ -644,6 +656,42 @@ const (
 	ActionTermRefreshA11y      uint32 = 0x0419
 	ActionTermTakeOutput       uint32 = 0x041A
 )
+
+// Accessibility roles added with contextual menus (WY_A11Y_ROLE_*).
+const (
+	A11yRoleMenu     int32 = 18
+	A11yRoleMenuItem int32 = 19
+)
+
+// Item flags carried by wy_data_item.flags (WY_DATA_ITEM_FLAG_*).
+const (
+	DataItemFlagDisabled  uint32 = 1 << 0
+	DataItemFlagSeparator uint32 = 1 << 1
+)
+
+// DataItem is wy_data_item.
+type DataItem struct {
+	StructSize uint32
+	Flags      uint32
+	Height     float32
+	A11yRole   int32
+	Reserved0  uint32
+	Text       Str
+	A11yName   Str
+	Reserved   [2]uint64
+}
+
+// DataProvider is wy_data_provider. User and callback fields are uintptr
+// because the public C contract stores them as void* and function pointers.
+type DataProvider struct {
+	StructSize uint32
+	Flags      uint32
+	User       uintptr
+	Count      uintptr
+	Item       uintptr
+	Text       uintptr
+	Reserved   [2]uint64
+}
 
 // Query IDs (WY_QUERY_*).
 const (
@@ -1327,6 +1375,8 @@ var (
 	SizeofABIIdentity       = uint32(unsafe.Sizeof(ABIIdentity{}))
 	SizeofAppConfig         = uint32(unsafe.Sizeof(AppConfig{}))
 	SizeofScaleInfo         = uint32(unsafe.Sizeof(ScaleInfo{}))
+	SizeofDataItem          = uint32(unsafe.Sizeof(DataItem{}))
+	SizeofDataProvider      = uint32(unsafe.Sizeof(DataProvider{}))
 )
 
 // Sizes of Term query records (wy_component_term_*).

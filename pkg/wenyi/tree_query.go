@@ -574,6 +574,8 @@ func componentKindName(typeID uint32) string {
 		return "container"
 	case cabi.TypeTerm:
 		return "term"
+	case cabi.TypeContextMenu:
+		return "context_menu"
 	default:
 		return ""
 	}

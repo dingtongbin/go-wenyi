@@ -32,6 +32,8 @@ const (
 	A11yRoleTooltip   A11yRole = 15
 	A11yRoleStatus    A11yRole = 16
 	A11yRoleAlert     A11yRole = 17
+	A11yRoleMenu      A11yRole = A11yRole(cabi.A11yRoleMenu)
+	A11yRoleMenuItem  A11yRole = A11yRole(cabi.A11yRoleMenuItem)
 )
 
 // Component state flags (WY_COMPONENT_STATE_*) carried by ComponentInfo.State.
@@ -82,6 +84,9 @@ type Element struct {
 	// Overlay wrapper state for tooltip/notification title+message mapping.
 	overlayTitle   string
 	overlayMessage string
+	// dataProviderID identifies the Go data-provider closure table entry
+	// installed by SetDataItems on this wrapper, or 0 when none is installed.
+	dataProviderID uintptr
 }
 
 func newRootElement(app *App, scene *sceneRef, handle uint64) *Element {
@@ -574,6 +579,12 @@ func (e *Element) SetFocusable(v bool) error {
 	return e.setBoolProp(cabi.PropFocusable, v, "Element.SetFocusable")
 }
 
+// Focusable returns WY_PROP_FOCUSABLE.
+func (e *Element) Focusable() bool {
+	v, err := e.getBoolProp(cabi.PropFocusable, "Element.Focusable")
+	return err == nil && v
+}
+
 // Focused reports the focused flag.
 func (e *Element) Focused() bool {
 	v, err := e.getBoolProp(cabi.PropFocused, "Element.Focused")
@@ -650,6 +661,10 @@ func (e *Element) Destroy() error {
 	status := e.app.api.ComponentDestroy(e.ctx, e.handle)
 	if err := opError(e.ctx, "Element.Destroy", status); err != nil {
 		return err
+	}
+	if e.dataProviderID != 0 {
+		releaseDataProvider(e.dataProviderID)
+		e.dataProviderID = 0
 	}
 	e.handle = 0
 	return nil
@@ -1116,6 +1131,46 @@ func (e *Element) Secure() bool {
 	return err == nil && v
 }
 
+// SetSelectable toggles WY_PROP_SELECTABLE. On a Text element this opts into
+// the native read-only selection/copy mode (focusable, mouse drag selection,
+// Ctrl+A/C, and the framework default Copy/Select All context menu); plain
+// Text stays non-selectable by default.
+func (e *Element) SetSelectable(v bool) error {
+	return e.setBoolProp(cabi.PropSelectable, v, "Element.SetSelectable")
+}
+
+// Selectable returns WY_PROP_SELECTABLE.
+func (e *Element) Selectable() bool {
+	v, err := e.getBoolProp(cabi.PropSelectable, "Element.Selectable")
+	return err == nil && v
+}
+
+// Copy invokes WY_ACTION_COPY to copy the selected text of a selectable Text
+// or text editor to the platform clipboard.
+func (e *Element) Copy() error {
+	return e.invokeNoArgs(cabi.ActionCopy)
+}
+
+// SelectionStart returns WY_PROP_SELECTION_START (UTF-8 byte offset).
+func (e *Element) SelectionStart() int64 {
+	v, _ := e.getI64Prop(cabi.PropSelectionStart, "Element.SelectionStart")
+	return v
+}
+
+// SelectionEnd returns WY_PROP_SELECTION_END (UTF-8 byte offset).
+func (e *Element) SelectionEnd() int64 {
+	v, _ := e.getI64Prop(cabi.PropSelectionEnd, "Element.SelectionEnd")
+	return v
+}
+
+// SetSelectionRange sets the text selection with WY_ACTION_SET_SELECTION.
+// start and end are UTF-8 byte offsets; the native core clamps them to the
+// text length. Term uses its own row/column SetSelection method instead.
+func (e *Element) SetSelectionRange(start, end int64) error {
+	_, err := e.invoke(cabi.ActionSetSelection, cabi.MakeI64(start), cabi.MakeI64(end))
+	return err
+}
+
 // Clear invokes WY_ACTION_CLEAR.
 func (e *Element) Clear() error {
 	return e.invokeNoArgs(cabi.ActionClear)
@@ -1540,6 +1595,11 @@ func (e *Element) syncNotificationMessage() error {
 		combined = e.overlayTitle
 	}
 	return e.setStringProp(cabi.PropMessage, combined, "Element.SetMessage")
+}
+
+// Close invokes WY_ACTION_CLOSE (closes a ContextMenu without dismissing).
+func (e *Element) Close() error {
+	return e.invokeNoArgs(cabi.ActionClose)
 }
 
 // Show invokes WY_ACTION_SHOW (tooltips, modals, notifications).

@@ -111,6 +111,7 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_component_term_selection` | 48 | terminal selection record |
 | `wy_component_term_search_match` | 48 | terminal search match record |
 | `wy_component_term_link` | 48 | terminal hyperlink span record |
+| `wy_data_item` / `wy_data_provider` | 72 / 56 | List/ContextMenu data provider rows and descriptor |
 
 Every descriptor created by the binding sets `struct_size` to the exact record
 size. String C arguments are NUL-terminated (or explicit-length) and kept alive
@@ -671,6 +672,30 @@ Convenience methods: see `element.go` for the full contract list (labels,
 values, placeholders, checked/group/select, range bounds/step/increment,
 progress/spinner/badge, list items/selection/offset, scroll area/scrollbar,
 overlay open/title/message/show/hide, focus-scope actions).
+
+### Text selection and ContextMenu (type 28)
+
+- Selectable Text: `Element.SetSelectable(true)` opts a Text element into the
+  native read-only selection/copy mode (focusable, drag selection, Ctrl+A/C
+  and the framework default Cut/Copy/Paste/Select All context menu). Plain
+  Text remains non-selectable by default. Helpers: `SetSelectable`,
+  `Selectable`, `Copy`, `SelectionStart`, `SelectionEnd`,
+  `SetSelectionRange(start, end)` (UTF-8 byte offsets) and `Focusable`.
+- ContextMenu: `NewContextMenu(parent, style)` / `NewContextMenuE` create
+  `WY_TYPE_CONTEXT_MENU` (type 28). `OpenAt(x, y)` opens at a scene point;
+  `Close` and `Dismiss` close without/with dismissal; `AttachTo(target)` or
+  `target.SetContextMenu(menu)` attaches it through `WY_PROP_CONTEXT_MENU`;
+  `target.ContextMenuHandle()` / `target.ContextMenu()` read it back.
+  `OnItemActivated` reports the activated item index in `Event.Int64`;
+  `OnDismissed` reports dismissal. `AppendItem`, `ClearItems`,
+  `SetItemHeight`, `RemoveItem`, `SetItemCount` and `SetItemText` cover simple
+  rows; `SetDataItems([]DataItem)` installs a Go data provider supporting
+  `DataItemFlagDisabled`, `DataItemFlagSeparator`, per-item height and
+  accessibility name, and `NotifyData`/`ClearDataProvider` update or detach it.
+  `ItemText`, `ItemRect` and `ItemHandle` wrap `WY_QUERY_ITEM_TEXT/RECT/AT`;
+  `ItemCount`/`SelectedIndex`/`Open` read component properties. Tree snapshots
+  report kind `"context_menu"`. All menu state is explicit per-element; no
+  theme or package-global state is added.
 
 ### Term (type 27)
 
