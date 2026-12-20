@@ -29,9 +29,13 @@ type AppOptions struct {
 	Width, Height int
 	Headless      bool
 	Renderer      Renderer
-	ContentScale  float32
-	MaxFPS        uint32
-	GPUDriver     string
+	// PresentMode selects the default present mode for framework windows
+	// created on this context (wy_config.present_mode). The zero value is
+	// PresentModeDefault.
+	PresentMode  PresentMode
+	ContentScale float32
+	MaxFPS       uint32
+	GPUDriver    string
 	// PlatformID selects a platform adapter ("android" or "sdl3" on Android,
 	// "sdl3" on desktop SDL3, "headless" for the built-in headless adapter).
 	// Empty resolves the default adapter.
@@ -52,6 +56,11 @@ type WindowOptions struct {
 	HighDPI       bool
 	CustomChrome  bool
 	Fullscreen    bool
+	// PresentMode requests a presentation mode for this window
+	// (wy_window_desc.present_mode). The zero value inherits the App's
+	// present mode; explicit unsupported modes fail window creation with
+	// StatusUnsupported instead of silently falling back.
+	PresentMode PresentMode
 }
 
 // RunOptions configures Window.Run.
@@ -177,6 +186,7 @@ func NewApp(opts AppOptions) (*App, error) {
 	cfg.Width = int32(width)
 	cfg.Height = int32(height)
 	cfg.Renderer = int32(opts.Renderer)
+	cfg.PresentMode = int32(opts.PresentMode)
 	cfg.Headless = boolToU8(opts.Headless)
 	cfg.ContentScale = opts.ContentScale
 	cfg.MaxFPS = opts.MaxFPS
@@ -477,6 +487,7 @@ func (a *App) NewWindow(opts WindowOptions) (*Window, error) {
 	desc.Hidden = boolToU8(!opts.Show)
 	desc.Fullscreen = boolToU8(opts.Fullscreen)
 	desc.CustomChrome = boolToU8(opts.CustomChrome)
+	desc.PresentMode = int32(opts.PresentMode)
 
 	var native unsafe.Pointer
 	status := a.api.WindowCreate(a.ctx, &desc, &native)

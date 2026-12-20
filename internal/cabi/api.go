@@ -22,26 +22,33 @@ type API struct {
 	ABIQuery   func(out *ABIIdentity) int32
 
 	// Context lifecycle and frame control.
-	ContextCreateEx      func(config *Config, out *unsafe.Pointer) int32
-	ContextDestroy       func(ctx unsafe.Pointer)
-	ContextGetError      func(ctx unsafe.Pointer, out *Error) int32
-	ContextLastError     func(ctx unsafe.Pointer) *byte
-	ContextClearError    func(ctx unsafe.Pointer) int32
-	ContextCommit        func(ctx unsafe.Pointer, flags uint32) uint64
-	ContextFrame         func(ctx unsafe.Pointer, dt float64) int32
-	ContextRequestFrame  func(ctx unsafe.Pointer)
-	ContextRequestQuit   func(ctx unsafe.Pointer)
-	ContextShouldQuit    func(ctx unsafe.Pointer) uint8
-	ContextPollEvents    func(ctx unsafe.Pointer) int32
-	ContextWaitIdle      func(ctx unsafe.Pointer, timeoutMS uint32) int32
-	ContextRoot          func(ctx unsafe.Pointer) uint64
-	ContextIsOwnerThread func(ctx unsafe.Pointer) int32
-	ContextPresent       func(ctx unsafe.Pointer) int32
-	ContextCaptureBMP    func(ctx unsafe.Pointer, path *byte) int32
-	ContextDumpTree      func(ctx unsafe.Pointer, out *unsafe.Pointer) int32
-	ContextGetScaleInfo  func(ctx unsafe.Pointer, out *ScaleInfo) int32
-	ContextGetInfo       func(ctx unsafe.Pointer, out *Info) int32
-	ContextSetIMEArea    func(ctx unsafe.Pointer, rect Rect, caretX float32) int32
+	ContextCreateEx        func(config *Config, out *unsafe.Pointer) int32
+	ContextDestroy         func(ctx unsafe.Pointer)
+	ContextGetError        func(ctx unsafe.Pointer, out *Error) int32
+	ContextLastError       func(ctx unsafe.Pointer) *byte
+	ContextClearError      func(ctx unsafe.Pointer) int32
+	ContextCommit          func(ctx unsafe.Pointer, flags uint32) uint64
+	ContextFrame           func(ctx unsafe.Pointer, dt float64) int32
+	ContextRequestFrame    func(ctx unsafe.Pointer)
+	ContextRequestQuit     func(ctx unsafe.Pointer)
+	ContextShouldQuit      func(ctx unsafe.Pointer) uint8
+	ContextPollEvents      func(ctx unsafe.Pointer) int32
+	ContextWaitIdle        func(ctx unsafe.Pointer, timeoutMS uint32) int32
+	ContextRoot            func(ctx unsafe.Pointer) uint64
+	ContextIsOwnerThread   func(ctx unsafe.Pointer) int32
+	ContextPresent         func(ctx unsafe.Pointer) int32
+	ContextCaptureBMP      func(ctx unsafe.Pointer, path *byte) int32
+	ContextDumpTree        func(ctx unsafe.Pointer, out *unsafe.Pointer) int32
+	ContextGetScaleInfo    func(ctx unsafe.Pointer, out *ScaleInfo) int32
+	ContextGetInfo         func(ctx unsafe.Pointer, out *Info) int32
+	ContextSetIMEArea      func(ctx unsafe.Pointer, rect Rect, caretX float32) int32
+	ContextResize          func(ctx unsafe.Pointer, logicalWidth, logicalHeight, pixelWidth, pixelHeight int32, contentScale float32) int32
+	ContextGetPageZoom     func(ctx unsafe.Pointer) float32
+	ContextSetPageZoom     func(ctx unsafe.Pointer, zoom float32) int32
+	ContextGetPinchZoom    func(ctx unsafe.Pointer) float32
+	ContextSetPinchZoom    func(ctx unsafe.Pointer, zoom float32) int32
+	ContextGetDisplayCount func(ctx unsafe.Pointer) uint32
+	ContextGetDisplayInfo  func(ctx unsafe.Pointer, index uint32, out *DisplayInfo) int32
 
 	// Diagnostics input injection (public wenyi_diagnostics.h tier).
 	ContextInjectPointer   func(ctx unsafe.Pointer, eventType int32, x, y float32, button uint32) int32
@@ -72,6 +79,23 @@ type API struct {
 	WindowDumpTree          func(window unsafe.Pointer, out *unsafe.Pointer) int32
 	WindowRequestClose      func(window unsafe.Pointer) int32
 	WindowGetMetrics        func(window unsafe.Pointer, out *WindowMetrics) int32
+	WindowMinimize          func(window unsafe.Pointer) int32
+	WindowRestore           func(window unsafe.Pointer) int32
+	WindowMaximize          func(window unsafe.Pointer) int32
+	WindowResize            func(window unsafe.Pointer, width, height int32) int32
+	WindowFocus             func(window unsafe.Pointer) int32
+	WindowRaise             func(window unsafe.Pointer) int32
+	WindowSetCursor         func(window unsafe.Pointer, shape int32) int32
+	WindowSetPointerCapture func(window unsafe.Pointer, enabled uint8) int32
+	WindowSetA11yEnabled    func(window unsafe.Pointer, enabled uint8) int32
+	WindowSetParent         func(window unsafe.Pointer, parent unsafe.Pointer) int32
+	WindowSetModal          func(window unsafe.Pointer, modal uint8) int32
+	WindowSetPageZoom       func(window unsafe.Pointer, zoom float32) int32
+	WindowSetPinchZoom      func(window unsafe.Pointer, zoom float32) int32
+	WindowGetDisplay        func(window unsafe.Pointer, out *DisplayInfo) int32
+	WindowGetScaleInfo      func(window unsafe.Pointer, out *ScaleInfo) int32
+	WindowQueryPresentMode  func(window unsafe.Pointer, mode int32, outSupported *uint8) int32
+	WindowGetPresentMode    func(window unsafe.Pointer, outMode *int32) int32
 	WindowSetFullscreen     func(window unsafe.Pointer, fullscreen uint8) int32
 	WindowSetCustomChrome   func(window unsafe.Pointer, enabled uint8) int32
 	WindowGetCustomChrome   func(window unsafe.Pointer) uint8
@@ -194,6 +218,13 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_context_get_scale_info", &api.ContextGetScaleInfo)
 	bindFn("wy_context_get_info", &api.ContextGetInfo)
 	bindFn("wy_context_set_ime_area", &api.ContextSetIMEArea)
+	bindFn("wy_context_resize", &api.ContextResize)
+	bindFn("wy_context_get_page_zoom", &api.ContextGetPageZoom)
+	bindFn("wy_context_set_page_zoom", &api.ContextSetPageZoom)
+	bindFn("wy_context_get_pinch_zoom", &api.ContextGetPinchZoom)
+	bindFn("wy_context_set_pinch_zoom", &api.ContextSetPinchZoom)
+	bindFn("wy_context_get_display_count", &api.ContextGetDisplayCount)
+	bindFn("wy_context_get_display_info", &api.ContextGetDisplayInfo)
 
 	bindFn("wy_context_inject_pointer", &api.ContextInjectPointer)
 	bindFn("wy_context_inject_pointer_ex", &api.ContextInjectPointerEx)
@@ -221,6 +252,23 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_window_dump_tree", &api.WindowDumpTree)
 	bindFn("wy_window_request_close", &api.WindowRequestClose)
 	bindFn("wy_window_get_metrics", &api.WindowGetMetrics)
+	bindFn("wy_window_minimize", &api.WindowMinimize)
+	bindFn("wy_window_restore", &api.WindowRestore)
+	bindFn("wy_window_maximize", &api.WindowMaximize)
+	bindFn("wy_window_resize", &api.WindowResize)
+	bindFn("wy_window_focus", &api.WindowFocus)
+	bindFn("wy_window_raise", &api.WindowRaise)
+	bindFn("wy_window_set_cursor", &api.WindowSetCursor)
+	bindFn("wy_window_set_pointer_capture", &api.WindowSetPointerCapture)
+	bindFn("wy_window_set_a11y_enabled", &api.WindowSetA11yEnabled)
+	bindFn("wy_window_set_parent", &api.WindowSetParent)
+	bindFn("wy_window_set_modal", &api.WindowSetModal)
+	bindFn("wy_window_set_page_zoom", &api.WindowSetPageZoom)
+	bindFn("wy_window_set_pinch_zoom", &api.WindowSetPinchZoom)
+	bindFn("wy_window_get_display", &api.WindowGetDisplay)
+	bindFn("wy_window_get_scale_info", &api.WindowGetScaleInfo)
+	bindFn("wy_window_query_present_mode", &api.WindowQueryPresentMode)
+	bindFn("wy_window_get_present_mode", &api.WindowGetPresentMode)
 	bindFn("wy_window_set_fullscreen", &api.WindowSetFullscreen)
 	bindFn("wy_window_set_custom_chrome", &api.WindowSetCustomChrome)
 	bindFn("wy_window_get_custom_chrome", &api.WindowGetCustomChrome)

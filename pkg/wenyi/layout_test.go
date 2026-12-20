@@ -34,6 +34,7 @@ func TestPublicStructSizes(t *testing.T) {
 		{"wy_info", unsafe.Sizeof(cabi.Info{}), 104},
 		{"wy_window_metrics", unsafe.Sizeof(cabi.WindowMetrics{}), 36},
 		{"wy_window_chrome_metrics", unsafe.Sizeof(cabi.WindowChromeMetrics{}), 20},
+		{"wy_display_info", unsafe.Sizeof(cabi.DisplayInfo{}), 48},
 		{"wy_canvas_desc", unsafe.Sizeof(cabi.CanvasDesc{}), 276},
 		{"wy_texture_desc", unsafe.Sizeof(cabi.TextureDesc{}), 32},
 		{"wy_stroke", unsafe.Sizeof(cabi.Stroke{}), 40},
@@ -152,6 +153,12 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"WindowChromeMetrics.CaptionButtonWidth", unsafe.Offsetof(cabi.WindowChromeMetrics{}.CaptionButtonWidth), 8},
 		{"WindowChromeMetrics.CaptionButtons", unsafe.Offsetof(cabi.WindowChromeMetrics{}.CaptionButtons), 12},
 		{"WindowChromeMetrics.ResizeBorder", unsafe.Offsetof(cabi.WindowChromeMetrics{}.ResizeBorder), 16},
+		{"DisplayInfo.StructSize", unsafe.Offsetof(cabi.DisplayInfo{}.StructSize), 0},
+		{"DisplayInfo.Index", unsafe.Offsetof(cabi.DisplayInfo{}.Index), 4},
+		{"DisplayInfo.Primary", unsafe.Offsetof(cabi.DisplayInfo{}.Primary), 8},
+		{"DisplayInfo.Bounds", unsafe.Offsetof(cabi.DisplayInfo{}.Bounds), 12},
+		{"DisplayInfo.WorkArea", unsafe.Offsetof(cabi.DisplayInfo{}.WorkArea), 28},
+		{"DisplayInfo.Scale", unsafe.Offsetof(cabi.DisplayInfo{}.Scale), 44},
 		{"CanvasDesc.Style", unsafe.Offsetof(cabi.CanvasDesc{}.Style), 4},
 		{"CanvasDesc.Antialias", unsafe.Offsetof(cabi.CanvasDesc{}.Antialias), 272},
 		{"Stroke.Dash", unsafe.Offsetof(cabi.Stroke{}.Dash), 24},
@@ -192,7 +199,18 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"ABIIdentity.BuildID", unsafe.Offsetof(cabi.ABIIdentity{}.BuildID), 24},
 		{"ABIIdentity.Capabilities", unsafe.Offsetof(cabi.ABIIdentity{}.Capabilities), 56},
 		{"ABIIdentity.Reserved", unsafe.Offsetof(cabi.ABIIdentity{}.Reserved), 88},
+		{"ScaleInfo.LayoutWidth", unsafe.Offsetof(cabi.ScaleInfo{}.LayoutWidth), 4},
+		{"ScaleInfo.PhysicalWidth", unsafe.Offsetof(cabi.ScaleInfo{}.PhysicalWidth), 12},
+		{"ScaleInfo.DeviceScale", unsafe.Offsetof(cabi.ScaleInfo{}.DeviceScale), 20},
+		{"ScaleInfo.PageZoom", unsafe.Offsetof(cabi.ScaleInfo{}.PageZoom), 24},
+		{"ScaleInfo.PinchZoom", unsafe.Offsetof(cabi.ScaleInfo{}.PinchZoom), 28},
+		{"ScaleInfo.RenderScale", unsafe.Offsetof(cabi.ScaleInfo{}.RenderScale), 32},
+		{"ScaleInfo.ContentOffsetX", unsafe.Offsetof(cabi.ScaleInfo{}.ContentOffsetX), 36},
+		{"ScaleInfo.ContentOffsetY", unsafe.Offsetof(cabi.ScaleInfo{}.ContentOffsetY), 40},
 		{"ScaleInfo.LayoutPasses", unsafe.Offsetof(cabi.ScaleInfo{}.LayoutPasses), 48},
+		{"ScaleInfo.LayoutSkips", unsafe.Offsetof(cabi.ScaleInfo{}.LayoutSkips), 56},
+		{"ScaleInfo.ScaleEpoch", unsafe.Offsetof(cabi.ScaleInfo{}.ScaleEpoch), 64},
+		{"ScaleInfo.TileCacheResets", unsafe.Offsetof(cabi.ScaleInfo{}.TileCacheResets), 72},
 		{"AutomationQueryDesc.AutomationID", unsafe.Offsetof(cabi.AutomationQueryDesc{}.AutomationID), 8},
 		{"AutomationQueryDesc.Role", unsafe.Offsetof(cabi.AutomationQueryDesc{}.Role), 16},
 		{"AutomationQueryDesc.Name", unsafe.Offsetof(cabi.AutomationQueryDesc{}.Name), 24},
@@ -295,5 +313,8 @@ func TestDefaultStructSizesPopulated(t *testing.T) {
 	}
 	if cm := cabi.DefaultWindowChromeMetrics(); cm.StructSize != cabi.SizeofWindowChromeMetrics || cm.StructSize != 20 {
 		t.Fatalf("window chrome metrics struct_size = %d", cm.StructSize)
+	}
+	if di := (cabi.DisplayInfo{StructSize: cabi.SizeofDisplayInfo}); di.StructSize != 48 {
+		t.Fatalf("display info struct_size = %d", di.StructSize)
 	}
 }

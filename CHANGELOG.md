@@ -6,6 +6,34 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Window control, zoom, display and present-mode bindings (issue #27): bound
+  `wy_window_minimize`, `wy_window_maximize`, `wy_window_restore`,
+  `wy_window_resize`, `wy_window_focus`, `wy_window_raise`,
+  `wy_window_set_cursor`, `wy_window_set_pointer_capture`,
+  `wy_window_set_a11y_enabled`, `wy_window_set_parent`, `wy_window_set_modal`,
+  `wy_context_resize`, `wy_context_get_page_zoom`, `wy_context_set_page_zoom`,
+  `wy_context_get_pinch_zoom`, `wy_context_set_pinch_zoom`,
+  `wy_window_set_page_zoom`, `wy_window_set_pinch_zoom`,
+  `wy_context_get_display_count`, `wy_context_get_display_info`,
+  `wy_window_get_display`, `wy_window_get_scale_info`,
+  `wy_window_get_present_mode` and `wy_window_query_present_mode` through
+  purego, and mirrored `wy_display_info` (48 bytes, offsets checked in
+  `layout_test.go`), `wy_present_mode` (`PresentModeDefault`/`VSync`/`Mailbox`/
+  `Immediate`), `WY_WINDOW_DISPLAY_PRIMARY` (`WindowDisplayPrimary`) and the
+  existing `wy_cursor_shape` constants. Added `Window.Minimize`, `Maximize`,
+  `Restore`, `Resize`, `Focus`, `Raise`, `SetCursor`, `SetPointerCapture`,
+  `SetA11yEnabled`, `SetParent(parent, modal)` and `SetModal`; `App.Resize`,
+  page/pinch zoom accessors/setters on `App` and `Window`; `DisplayInfo`,
+  `ScaleInfo`, `WindowDisplayPrimary`, `App.DisplayCount`, `App.DisplayInfo`,
+  `Window.DisplayInfo`, `App.ScaleInfo` and `Window.ScaleInfo`;
+  `Window.PresentMode()` and `Window.QueryPresentMode(mode)`; and
+  `AppOptions.PresentMode`/`WindowOptions.PresentMode` for mode selection.
+  Headless/unsupported routes return structured `StatusUnsupported`, stale or
+  nil handles return `StatusInvalidHandle`, native validation statuses
+  (`StatusInvalidArgument`, `StatusInvalidState`, `StatusUnsupported`) are
+  preserved, and deterministic headless plus fake-platform-adapter tests cover
+  controls, parent/modal transitions, zoom reflow/pinch/scale state, display
+  enumeration/info, present-mode negotiation/query and adapter failures.
 - Custom chrome / self-drawn titlebar bindings (issue #26): mirrored
   `wy_window_chrome_metrics` (20 bytes, offsets checked in `layout_test.go`),
   `wy_window_chrome_region` (`ChromeRegionClient`/`Drag`/`Minimize`/`Maximize`/

@@ -15,7 +15,7 @@ headers and no second UI runtime.
   Go-side application configuration/localization services over the public
   runtime Store, outside the wenyi core C ABI
 - Native dependency: `libwenyi.dll` (+ `SDL3.dll`, `libfreetype-6.dll`,
-  `libharfbuzz-0.dll`) built from wenyi commit `a9a1791+`, unified public ABI
+  `libharfbuzz-0.dll`) built from wenyi commit `4177576+`, unified public ABI
   `0.1.0`. Android uses `libwenyi.so` + `libSDL3.so` from the wenyi
   `android-x86_64` / `android` CMake presets.
 
@@ -69,9 +69,16 @@ including `wy_window_open_file_dialog`, `wy_window_save_file_dialog`,
 (`wy_window_set_custom_chrome`, `wy_window_get_custom_chrome`,
 `wy_window_chrome_metrics_init`, `wy_window_set_chrome_metrics`,
 `wy_window_hit_test_chrome`, `wy_window_begin_drag`,
-`wy_window_show_system_menu`) and the public diagnostics tier (dumps,
-snapshots, hit-test, automation, debug command, replay, waits, diff, bundle,
-redaction, crash context/handler and input injection).
+`wy_window_show_system_menu`), the window control/zoom/display/present-mode
+route (`wy_window_minimize`/`maximize`/`restore`/`resize`/`focus`/`raise`,
+`wy_window_set_cursor`/`set_pointer_capture`/`set_a11y_enabled`/`set_parent`/
+`set_modal`, `wy_context_resize`, `wy_context_get/set_page_zoom`,
+`wy_context_get/set_pinch_zoom`, `wy_window_set_page_zoom`/`set_pinch_zoom`,
+`wy_context_get_display_count`/`get_display_info`, `wy_window_get_display`/
+`get_scale_info`/`get_present_mode`/`query_present_mode`) and the public
+diagnostics tier (dumps, snapshots, hit-test, automation, debug command,
+replay, waits, diff, bundle, redaction, crash context/handler and input
+injection).
 Callback registration uses one process-wide `purego.NewCallback` thunk per C
 callback signature and an integer-id closure registry, so native callback slots
 are bounded by the ABI signature count rather than subscriptions/instances.
@@ -109,6 +116,7 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_a11y_info` / `wy_app_config` / `wy_scale_info` | 48 / 32 / 80 | |
 | `wy_system_theme` / `wy_info` / `wy_window_metrics` | 28 / 104 / 36 | public platform/capability and window metric records |
 | `wy_window_chrome_metrics` | 20 | custom titlebar geometry; fields at offsets 4/8/12/16 |
+| `wy_display_info` | 48 | monitor index/primary/bounds/work area/scale; offsets 0/4/8/12/28/44 |
 | `wy_automation_query_desc` / `wy_diff_desc` / `wy_diag_crash_info` | 40 / 56 / 32 | diagnostics query/diff/crash descriptors |
 | `wy_component_term_cell` | 80 | terminal cell record + flags/colors |
 | `wy_component_term_row` | 40 | terminal row record |
@@ -131,6 +139,8 @@ buffers are copied before returning to Go.
 │   ├── doc.go, errors.go, loader.go   library resolution, purego binding load, status/error
 │   ├── loader_android.go, loader_notandroid.go  /proc/self/maps Android native library dir discovery
 │   ├── platform.go                    PlatformInfo, WindowMetrics, SetIMEArea, SetFullscreen, cap bits
+│   ├── window_controls.go             native window state/focus/cursor/capture/a11y/parent/modal controls
+│   ├── presentation.go                zoom, displays, scale info, present modes, context resize
 │   ├── chrome.go                      custom chrome state, metrics, hit testing, drag, system menu
 │   ├── values.go                      Color, Style/TextStyle builders, enums, Rect
 │   ├── app.go                         App, Window, owner-thread Run loop, fonts, loading
@@ -513,7 +523,52 @@ Platform/mobile additions: `App.PlatformInfo() (PlatformInfo, error)` (from
 input/service/font capability bit constants (`InputCap*`, `ServiceCap*`,
 `FontCap*`). `WindowOptions` booleans are literal: `Show`, `Resizable`,
 `HighDPI`, `Fullscreen` and `CustomChrome` default to `false` in a zero struct;
-set them explicitly (the showcase does).
+set them explicitly (the showcase does). `AppOptions.PresentMode` and
+`WindowOptions.PresentMode` select the context default / window presentation
+mode (`PresentModeDefault` = inherit, `PresentModeVSync`, `PresentModeMailbox`,
+`PresentModeImmediate`); explicit unsupported modes fail creation with
+`StatusUnsupported` instead of silently falling back.
+
+Window controls, zoom, displays and presentation: `Window` exposes
+`Minimize`, `Maximize`, `Restore`, `Resize(width, height)`, `Focus`, `Raise`,
+`SetCursor(Cursor)`, `SetPointerCapture(bool)`, `SetA11yEnabled(bool)`,
+`SetParent(parent *Window, modal bool)` and `SetModal(bool)` over
+`wy_window_minimize`/`maximize`/`restore`/`resize`/`focus`/`raise`,
+`wy_window_set_cursor`/`set_pointer_capture`/`set_a11y_enabled`/`set_parent`/
+`set_modal`. Headless windows return structured `StatusUnsupported`; closed or
+nil windows return `StatusInvalidHandle`; adapters without the route surface
+the native `WY_ERR_UNSUPPORTED` status; invalid resize values/cursor shapes
+return the native `StatusInvalidArgument`. A parent must be a live native window
+of the same App; a nil parent detaches and clears modal state, while
+`SetModal(true)` without a parent returns `StatusInvalidState`.
+`SetA11yEnabled(false)` succeeds on native windows and enabling without a native
+bridge returns `StatusUnsupported`.
+
+- `App.Resize(logicalWidth, logicalHeight, pixelWidth, pixelHeight,
+  contentScale)` wraps `wy_context_resize`; invalid dimensions/scales return
+  `StatusInvalidArgument`, and `contentScale == 0` keeps the current device
+  scale.
+- Zoom: `App.PageZoom`/`PinchZoom`/`SetPageZoom`/`SetPinchZoom` and
+  `Window.PageZoom`/`PinchZoom`/`SetPageZoom`/`SetPinchZoom` wrap the context
+  getters/setters and `wy_window_set_page_zoom`/`set_pinch_zoom`. Zoom values
+  must be finite in `[0.1, 8.0]`, equal values are idempotent, page zoom reflows
+  the layout viewport and pinch zoom is transform-only. Headless windows apply
+  window-scoped zoom to their shared context scene.
+- Displays and scale: `DisplayInfo{Index, Primary, Bounds, WorkArea, Scale}`
+  mirrors `wy_display_info` and `ScaleInfo` mirrors `wy_scale_info`;
+  `App.DisplayCount`, `App.DisplayInfo(index)`, `Window.DisplayInfo`,
+  `App.ScaleInfo` and `Window.ScaleInfo` wrap
+  `wy_context_get_display_count`/`get_display_info`, `wy_window_get_display`
+  and `wy_context_get_scale_info`/`wy_window_get_scale_info`. Out-of-range
+  display indices return native `StatusInvalidArgument`; missing window display
+  routes return `StatusUnsupported`.
+- Presentation: `PresentMode` mirrors `wy_present_mode` (`PresentModeDefault`,
+  `PresentModeVSync`, `PresentModeMailbox`, `PresentModeImmediate`) and
+  `WindowDisplayPrimary` mirrors `WY_WINDOW_DISPLAY_PRIMARY`.
+  `Window.PresentMode()` wraps `wy_window_get_present_mode`;
+  `Window.QueryPresentMode(mode)` wraps `wy_window_query_present_mode` and
+  returns `(supported, nil)` without changing the active mode, or
+  `StatusInvalidArgument` for an invalid mode.
 
 Custom chrome / self-drawn titlebar: `WindowOptions.CustomChrome` opts a native
 window into frameless custom chrome, and `Window` exposes the runtime custom
