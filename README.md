@@ -644,9 +644,43 @@ overlay open/title/message/show/hide, focus-scope actions).
 `Canvas.Update(draw)` calls `wy_canvas_begin` (resetting the previous display
 list), invokes `CanvasDraw` (`Save`, `Restore`, `Translate`, `Scale`, `Rotate`,
 `SetOpacity`, `BeginPath`, `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`,
-`ClosePath`, `Rect`, `Circle`, `Ellipse`, `Fill`, `Stroke`, `Clip`, `DrawText`)
-and calls `wy_canvas_end`. Canvas nodes do not implement a second UI runtime;
-hit-testing/event routing stays with the parent component.
+`ClosePath`, `Rect`, `Circle`, `Ellipse`, `Fill`, `Stroke`, `Clip`, `DrawImage`,
+`DrawText`) and calls `wy_canvas_end`. Canvas nodes do not implement a second UI
+runtime; hit-testing/event routing stays with the parent component.
+
+### Textures and Image nodes
+
+Textures and raw Image nodes wrap the existing public C ABI resource helpers
+with purego (`CGO_ENABLED=0` desktop builds unchanged):
+
+- `(*App).NewTexture(desc TextureDesc) (*Texture, error)` wraps
+  `wy_texture_create`. `TextureDesc` carries `Width`, `Height`, `Stride`
+  (0 means `Width*4`), `Format` (`TextureFormatRGBA8UNORM` or
+  `TextureFormatRGBA8SRGB`) and row-major RGBA8 `Pixels`. Dimensions are limited
+  to 1..8192; the core copies the pixel bytes before the call returns, so the
+  Go slice can be reused immediately. Invalid dimensions, formats, strides or
+  short pixel buffers return structured `StatusInvalidArgument` errors without
+  calling native code.
+- `(*Texture).Release() error` wraps `wy_texture_release`; it is idempotent,
+  safe after `App.Close` (no-op) and rejects off-owner-thread calls with
+  `StatusWrongThread` without releasing the texture. `Valid`, `Handle`,
+  `Width`, `Height` and `Format` expose metadata. Textures live in the App's
+  shared resource store and remain usable from any window scene in the same
+  App.
+- `NewImage(parent, texture, ImageOptions{Style, Source, Fit}) (*Image, error)`
+  wraps `wy_image_node_create` plus `wy_node_set_style`. `Fit` selects
+  `ImageFitStretch` (default), `ImageFitContain` or `ImageFitCover`; a zero
+  `Source` width/height selects the full texture. `Image` exposes `Valid`,
+  `Handle`, `SetStyle`, `SetVisible` and `Destroy`; closing the window/app
+  invalidates the wrapper without touching destroyed native state. Image nodes
+  sample textures linearly in the core.
+- `(*CanvasDraw).DrawImage(texture, dst, src, tint, filter)` wraps
+  `wy_canvas_draw_image`. `filter` selects `ImageFilterNearest` or
+  `ImageFilterLinear`; invalid textures, foreign-app textures, bad filters and
+  non-finite rectangles record a structured error returned by `Canvas.Update`.
+
+Texture creation, image nodes and `Release` are owner-thread confined and
+return structured `StatusWrongThread`/`StatusInvalidHandle` errors otherwise.
 
 ### Per-App kit registry
 

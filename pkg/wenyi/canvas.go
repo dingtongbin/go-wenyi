@@ -78,7 +78,7 @@ func (c *Canvas) Update(draw func(*CanvasDraw)) (err error) {
 	if canvas == nil {
 		return contextError(c.ctx, "wy_canvas_begin", cabi.ErrInvalidState)
 	}
-	d := &CanvasDraw{api: api, ctx: c.ctx, canvas: canvas}
+	d := &CanvasDraw{api: api, ctx: c.ctx, canvas: canvas, app: c.app}
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			_ = api.CanvasEnd(canvas)
@@ -104,6 +104,7 @@ type CanvasDraw struct {
 	api    *cabi.API
 	ctx    unsafe.Pointer
 	canvas unsafe.Pointer
+	app    *App
 	err    error
 }
 
@@ -189,6 +190,35 @@ func (d *CanvasDraw) Stroke(width float32, c Color) {
 
 // Clip intersects the current clip with the recorded path.
 func (d *CanvasDraw) Clip() { d.api.CanvasClip(d.canvas, cabi.FillNonZero) }
+
+// DrawImage draws texture into dst using src (zero src width or height selects
+// the full texture), tint and filter (ImageFilterNearest or ImageFilterLinear).
+// The texture must be live and belong to the same App that owns the canvas.
+// Invalid textures, filters or non-finite rectangles record a structured
+// *Error that Canvas.Update returns; drawing continues with a no-op.
+func (d *CanvasDraw) DrawImage(texture *Texture, dst, src Rect, tint Color, filter ImageFilter) {
+	const op = "CanvasDraw.DrawImage"
+	if d.err != nil {
+		return
+	}
+	if texture == nil || !texture.Valid() {
+		d.err = &Error{Op: op, Status: StatusInvalidArgument, Message: "texture is nil, released or belongs to a closed app"}
+		return
+	}
+	if d.app != nil && texture.app != d.app {
+		d.err = &Error{Op: op, Status: StatusInvalidArgument, Message: "texture belongs to a different app"}
+		return
+	}
+	if filter != ImageFilterNearest && filter != ImageFilterLinear {
+		d.err = &Error{Op: op, Status: StatusInvalidArgument, Message: "image filter must be nearest or linear"}
+		return
+	}
+	if !finiteRect(dst) || !finiteRect(src) {
+		d.err = &Error{Op: op, Status: StatusInvalidArgument, Message: "image destination and source rectangles must be finite"}
+		return
+	}
+	d.api.CanvasDrawImage(d.canvas, texture.handle, dst.toC(), src.toC(), tint.toC(), int32(filter))
+}
 
 // DrawText draws UTF-8 text at (x, y) using the provided text style.
 func (d *CanvasDraw) DrawText(text string, x, y float32, ts TextStyle) {

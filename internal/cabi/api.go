@@ -107,6 +107,13 @@ type API struct {
 	ComponentGetA11y         func(ctx unsafe.Pointer, component uint64, out *A11yInfo) int32
 	ComponentSetParent       func(ctx unsafe.Pointer, component uint64, parent uint64, index uint32) int32
 
+	// Textures and image nodes.
+	TextureCreate   func(ctx unsafe.Pointer, desc *TextureDesc) uint64
+	TextureRelease  func(ctx unsafe.Pointer, texture uint64)
+	ImageNodeCreate func(ctx unsafe.Pointer, parent uint64, texture uint64, src Rect, fit uint8) uint64
+	NodeSetStyle    func(ctx unsafe.Pointer, node uint64, style *Style) int32
+	NodeDestroy     func(ctx unsafe.Pointer, node uint64)
+
 	// Canvas and raw scene node helpers.
 	CanvasCreate     func(ctx unsafe.Pointer, parent uint64, desc *CanvasDesc) uint64
 	NodeSetVisible   func(ctx unsafe.Pointer, node uint64, visible uint8) int32
@@ -130,6 +137,7 @@ type API struct {
 	CanvasFill       func(canvas unsafe.Pointer, color Color, rule int32)
 	CanvasStroke     func(canvas unsafe.Pointer, stroke *Stroke)
 	CanvasClip       func(canvas unsafe.Pointer, rule int32)
+	CanvasDrawImage  func(canvas unsafe.Pointer, texture uint64, dst Rect, src Rect, tint Color, filter int32)
 	CanvasDrawText   func(canvas unsafe.Pointer, utf8 *byte, length uint32, pos Point, style *TextStyle)
 }
 
@@ -234,6 +242,12 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_component_get_a11y", &api.ComponentGetA11y)
 	bindFn("wy_component_set_parent", &api.ComponentSetParent)
 
+	bindFn("wy_texture_create", &api.TextureCreate)
+	bindFn("wy_texture_release", &api.TextureRelease)
+	bindFn("wy_image_node_create", &api.ImageNodeCreate)
+	bindFn("wy_node_set_style", &api.NodeSetStyle)
+	bindFn("wy_node_destroy", &api.NodeDestroy)
+
 	bindFn("wy_canvas_create", &api.CanvasCreate)
 	bindFn("wy_node_set_visible", &api.NodeSetVisible)
 	bindFn("wy_canvas_begin", &api.CanvasBegin)
@@ -256,6 +270,7 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_canvas_fill", &api.CanvasFill)
 	bindFn("wy_canvas_stroke", &api.CanvasStroke)
 	bindFn("wy_canvas_clip", &api.CanvasClip)
+	bindFn("wy_canvas_draw_image", &api.CanvasDrawImage)
 	bindFn("wy_canvas_draw_text", &api.CanvasDrawText)
 
 	bindAppRuntime(api, bindFn)
