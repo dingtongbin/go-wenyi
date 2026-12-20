@@ -44,11 +44,12 @@ type API struct {
 	ContextSetIMEArea    func(ctx unsafe.Pointer, rect Rect, caretX float32) int32
 
 	// Diagnostics input injection (public wenyi_diagnostics.h tier).
-	ContextInjectPointer  func(ctx unsafe.Pointer, eventType int32, x, y float32, button uint32) int32
-	ContextInjectKey      func(ctx unsafe.Pointer, eventType int32, key int32, modifiers uint32) int32
-	ContextInjectText     func(ctx unsafe.Pointer, utf8 *byte, length uint32) int32
-	ContextInjectWheel    func(ctx unsafe.Pointer, x, y, dx, dy float32, modifiers uint32) int32
-	ContextInjectFileDrop func(ctx unsafe.Pointer, paths **byte, pathCount uint32, utf8 *byte, utf8Len uint32, x, y float32) int32
+	ContextInjectPointer   func(ctx unsafe.Pointer, eventType int32, x, y float32, button uint32) int32
+	ContextInjectPointerEx func(ctx unsafe.Pointer, eventType int32, x, y float32, button uint32, pointerType, pointerID int32, pressure float32) int32
+	ContextInjectKey       func(ctx unsafe.Pointer, eventType int32, key int32, modifiers uint32) int32
+	ContextInjectText      func(ctx unsafe.Pointer, utf8 *byte, length uint32) int32
+	ContextInjectWheel     func(ctx unsafe.Pointer, x, y, dx, dy float32, modifiers uint32) int32
+	ContextInjectFileDrop  func(ctx unsafe.Pointer, paths **byte, pathCount uint32, utf8 *byte, utf8Len uint32, x, y float32) int32
 
 	// Buffer helpers.
 	BufferData    func(buffer unsafe.Pointer, size *uint32) *byte
@@ -185,6 +186,7 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_context_set_ime_area", &api.ContextSetIMEArea)
 
 	bindFn("wy_context_inject_pointer", &api.ContextInjectPointer)
+	bindFn("wy_context_inject_pointer_ex", &api.ContextInjectPointerEx)
 	bindFn("wy_context_inject_key", &api.ContextInjectKey)
 	bindFn("wy_context_inject_text", &api.ContextInjectText)
 	bindFn("wy_context_inject_wheel", &api.ContextInjectWheel)

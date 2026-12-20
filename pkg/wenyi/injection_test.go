@@ -283,17 +283,50 @@ func TestInputInjectionTextWheelIMEAndOrdering(t *testing.T) {
 		t.Fatalf("InjectPointer cancel: %v", err)
 	}
 	before := len(pointerDowns)
-	for name, event := range map[string]PointerInjection{
-		"touch":     {EventType: PointerDown, X: bx, Y: by, PointerType: PointerTypeTouch},
-		"pen":       {EventType: PointerDown, X: bx, Y: by, PointerType: PointerTypePen},
-		"pointerID": {EventType: PointerDown, X: bx, Y: by, PointerID: 7},
-		"pressure":  {EventType: PointerDown, X: bx, Y: by, Pressure: 0.5},
+	for _, tc := range []struct {
+		name        string
+		pointerType PointerType
+		pointerID   int32
+		pressure    float32
+	}{
+		{"touch", PointerTypeTouch, 7, 0.5},
+		{"pen", PointerTypePen, 9, 0.75},
 	} {
-		err := window.InjectPointerEvent(event)
-		if err == nil {
-			t.Fatalf("InjectPointerEvent(%s) succeeded", name)
+		if err := window.InjectPointerEvent(PointerInjection{
+			EventType: PointerDown, X: bx, Y: by, Button: 1,
+			PointerType: tc.pointerType, PointerID: tc.pointerID, Pressure: tc.pressure,
+		}); err != nil {
+			t.Fatalf("InjectPointerEvent(%s): %v", tc.name, err)
 		}
-		requireStatus(t, err, StatusUnsupported)
+		if err := window.InjectPointerEvent(PointerInjection{
+			EventType: PointerUp, X: bx, Y: by, Button: 1,
+			PointerType: tc.pointerType, PointerID: tc.pointerID,
+		}); err != nil {
+			t.Fatalf("InjectPointerEvent(%s up): %v", tc.name, err)
+		}
+		if len(pointerDowns) != before+1 {
+			t.Fatalf("InjectPointerEvent(%s) down events = %+v", tc.name, pointerDowns)
+		}
+		pd := pointerDowns[len(pointerDowns)-1]
+		if pd.PointerType != tc.pointerType || pd.PointerID != tc.pointerID ||
+			pd.Pressure != tc.pressure || pd.Button != 1 {
+			t.Fatalf("InjectPointerEvent(%s) event = %+v", tc.name, pd)
+		}
+		before = len(pointerDowns)
+	}
+	if err := window.InjectPointerEvent(PointerInjection{
+		EventType: PointerDown, X: bx, Y: by, PointerType: PointerTypeTouch, PointerID: -1,
+	}); err == nil {
+		t.Fatal("negative pointer ID should fail")
+	} else {
+		requireStatus(t, err, StatusInvalidArgument)
+	}
+	if err := window.InjectPointerEvent(PointerInjection{
+		EventType: PointerDown, X: bx, Y: by, PointerType: PointerTypeTouch, Pressure: 1.5,
+	}); err == nil {
+		t.Fatal("out-of-range pressure should fail")
+	} else {
+		requireStatus(t, err, StatusInvalidArgument)
 	}
 	if len(pointerDowns) != before {
 		t.Fatalf("rejected pointer variants delivered events: %+v", pointerDowns)
@@ -403,6 +436,9 @@ type injectionMarshalingState struct {
 	pointerEventType   int32
 	pointerX, pointerY float32
 	pointerButton      uint32
+	pointerType        int32
+	pointerID          int32
+	pointerPressure    float32
 	pointerCalls       int
 
 	textStatus       int32
@@ -485,6 +521,19 @@ func TestInputInjectionMarshalingAndErrors(t *testing.T) {
 		state.pointerEventType = eventType
 		state.pointerX, state.pointerY = x, y
 		state.pointerButton = button
+		state.pointerType = int32(PointerTypeMouse)
+		state.pointerID = 0
+		state.pointerPressure = 0
+		return state.pointerStatus
+	}
+	cloned.ContextInjectPointerEx = func(_ unsafe.Pointer, eventType int32, x, y float32, button uint32, pointerType, pointerID int32, pressure float32) int32 {
+		state.pointerCalls++
+		state.pointerEventType = eventType
+		state.pointerX, state.pointerY = x, y
+		state.pointerButton = button
+		state.pointerType = pointerType
+		state.pointerID = pointerID
+		state.pointerPressure = pressure
 		return state.pointerStatus
 	}
 	win.api = &cloned
@@ -580,23 +629,50 @@ func TestInputInjectionMarshalingAndErrors(t *testing.T) {
 	state.wheelStatus = cabi.OK
 
 	calls := state.pointerCalls
-	if err := win.InjectPointerEvent(PointerInjection{EventType: PointerDown, X: 1, Y: 2, PointerType: PointerTypeTouch}); err == nil {
-		t.Fatal("expected touch unsupported error")
-	} else {
-		requireStatus(t, err, StatusUnsupported)
+	if err := win.InjectPointerEvent(PointerInjection{
+		EventType: PointerDown, X: 1, Y: 2, Button: 1,
+		PointerType: PointerTypeTouch, PointerID: 7, Pressure: 0.5,
+	}); err != nil {
+		t.Fatalf("InjectPointerEvent touch: %v", err)
 	}
-	if state.pointerCalls != calls {
-		t.Fatal("unsupported pointer variant reached native call")
+	if state.pointerCalls != calls+1 || state.pointerEventType != PointerDown ||
+		state.pointerX != 1 || state.pointerY != 2 || state.pointerButton != 1 ||
+		state.pointerType != int32(PointerTypeTouch) || state.pointerID != 7 ||
+		state.pointerPressure != 0.5 {
+		t.Fatalf("InjectPointerEvent touch marshal = %+v", state)
 	}
 	state.pointerStatus = cabi.ErrBusy
-	if err := win.InjectPointerEvent(PointerInjection{EventType: PointerMove, X: 3, Y: 4, Button: 3}); err == nil {
+	if err := win.InjectPointerEvent(PointerInjection{
+		EventType: PointerMove, X: 3, Y: 4, Button: 3,
+		PointerType: PointerTypePen, PointerID: 9, Pressure: 0.75,
+	}); err == nil {
 		t.Fatal("expected pointer status error")
 	} else {
 		requireStatus(t, err, StatusBusy)
 	}
-	if state.pointerCalls != calls+1 || state.pointerEventType != PointerMove ||
-		state.pointerX != 3 || state.pointerY != 4 || state.pointerButton != 3 {
-		t.Fatalf("InjectPointerEvent marshal = %+v", state)
+	if state.pointerCalls != calls+2 || state.pointerEventType != PointerMove ||
+		state.pointerX != 3 || state.pointerY != 4 || state.pointerButton != 3 ||
+		state.pointerType != int32(PointerTypePen) || state.pointerID != 9 ||
+		state.pointerPressure != 0.75 {
+		t.Fatalf("InjectPointerEvent pen marshal = %+v", state)
+	}
+	state.pointerStatus = cabi.OK
+	beforeInvalid := state.pointerCalls
+	for name, event := range map[string]PointerInjection{
+		"pointer type":  {EventType: PointerDown, X: 1, Y: 2, PointerType: PointerType(99)},
+		"negative ID":   {EventType: PointerDown, X: 1, Y: 2, PointerType: PointerTypeTouch, PointerID: -1},
+		"low pressure":  {EventType: PointerDown, X: 1, Y: 2, PointerType: PointerTypePen, Pressure: -0.1},
+		"high pressure": {EventType: PointerDown, X: 1, Y: 2, PointerType: PointerTypePen, Pressure: 1.1},
+		"NaN pressure":  {EventType: PointerDown, X: 1, Y: 2, PointerType: PointerTypePen, Pressure: float32(math.NaN())},
+	} {
+		if err := win.InjectPointerEvent(event); err == nil {
+			t.Fatalf("InjectPointerEvent(%s) succeeded", name)
+		} else {
+			requireStatus(t, err, StatusInvalidArgument)
+		}
+	}
+	if state.pointerCalls != beforeInvalid {
+		t.Fatal("invalid pointer fields reached native call")
 	}
 
 	// Closed window and wrong-thread calls fail before reaching native code.
