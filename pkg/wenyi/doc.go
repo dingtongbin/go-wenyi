@@ -84,6 +84,21 @@
 // returned by Canvas.Update while skipping the native call; the native core
 // owns all paint behavior and adds no theme or package-global state.
 //
+// # Text measurement and caret geometry
+//
+// App.MeasureText, App.TextCaretAt and App.TextOffsetAt wrap the public
+// wy_text_measure, wy_text_caret_at and wy_text_offset_at calls with explicit
+// UTF-8 byte lengths. TextMetrics and TextCaret mirror wy_text_metrics and
+// wy_text_caret; WrapMode mirrors the explicit wrap argument (WrapNone = 0,
+// WrapWord = 1, WrapCharacter = 2) and overrides the TextStyle wrap field.
+// maxWidth == 0 is unconstrained; positive widths constrain wrapped lines.
+// The zero TextStyle selects the native default 16px style. Calls are
+// owner-thread confined; non-finite/negative widths, unknown wrap modes and
+// non-finite coordinates return structured StatusInvalidArgument errors before
+// native code is called, closed/nil Apps return StatusInvalidHandle and
+// off-owner-thread calls return StatusWrongThread. No theme or package-global
+// state is involved.
+//
 // # Context observability, clipboard and raw hit-testing
 //
 // App and Window expose FrameStats, PresentStats and DamageRects over the

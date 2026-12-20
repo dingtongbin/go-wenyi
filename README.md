@@ -81,7 +81,9 @@ observability route (`wy_context_get_frame_stats`, `wy_context_get_present_stats
 `wy_context_get_window`, `wy_window_get_frame_stats`,
 `wy_window_get_present_stats`, `wy_window_get_damage_rects`), clipboard text
 read/write (`wy_context_clipboard_read_text`/`write_text`) and raw scene
-hit-testing (`wy_context_hit_test`), the advanced Canvas draw route
+hit-testing (`wy_context_hit_test`), text layout measurement and caret
+geometry (`wy_text_measure`, `wy_text_offset_at`, `wy_text_caret_at`), the
+advanced Canvas draw route
 (`wy_canvas_set_transform`/`concat_transform`, `wy_canvas_set_blend`/
 `set_blur`/`set_shadow`, `wy_canvas_fill_gradient` and
 `wy_canvas_draw_image_nine`) and the public
@@ -112,6 +114,7 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_length` | 8 | `kind` + `value` |
 | `wy_style` | 268 | matches `Style` |
 | `wy_text_style` | 40 | `font` at offset 8 |
+| `wy_text_caret` / `wy_text_metrics` | 24 / 36 | caret geometry and text layout/font metrics; all field offsets checked |
 | `wy_config` | 80 | |
 | `wy_window_desc` | 72 | |
 | `wy_window_event` | 32 | |
@@ -498,7 +501,8 @@ are implemented: `Display`, `Position`, `Absolute`, `Relative`, `Width`,
 `FillHeight`, `Clip`, `OverflowXY`.
 
 Enums: `Display*`, `Position*`, `Align*`, `Justify*`, `Overflow*`, `Cursor*`,
-`TextAlign*`, `State*` (`StateNormal`=1 .. `StateError`=7), `Renderer*`,
+`TextAlign*`, `WrapMode` (`WrapNone`/`WrapWord`/`WrapCharacter`),
+`State*` (`StateNormal`=1 .. `StateError`=7), `Renderer*`,
 `A11yRole*`, `BlendMode*` (`BlendSrcOver`=0 .. `BlendOverlay`=4),
 `FillRule*` (`FillNonZero`/`FillEvenOdd`), `GradientType*`
 (`GradientLinear`/`GradientRadial`/`GradientConic`) and `GradientSpread*`
@@ -713,6 +717,37 @@ Native dialogs:
   see `EventPhaseCapture`/`EventPhaseTarget`/`EventPhaseBubble` phases (a drop
   over a descendant bubbles through root after capture) and can inspect
   `Event.DroppedText`.
+
+### Text measurement and caret geometry
+
+`App` exposes the public deterministic text layout and caret ABI as coarse
+owner-thread methods; every call delegates shaping, wrapping, font fallback and
+line metrics to the native library:
+
+- `App.MeasureText(text string, style TextStyle, maxWidth float32, wrap WrapMode)
+  (TextMetrics, error)` wraps `wy_text_measure`. `TextMetrics` mirrors
+  `wy_text_metrics`: `LineCount`, `Width`, `Height`, `LineHeight`, `Ascent`,
+  `Descent` and `Baseline` (`Baseline` is 0 when there are no lines; empty text
+  reports `LineCount == 0` with resolved line/face metrics).
+- `App.TextCaretAt(text string, style TextStyle, maxWidth float32, wrap WrapMode,
+  byteOffset int32) (TextCaret, error)` wraps `wy_text_caret_at`. `TextCaret`
+  mirrors `wy_text_caret`: layout-origin `X`/`Y`, line box `Height`, zero-based
+  `LineIndex` and the clamped/snapped UTF-8 `ByteOffset`.
+- `App.TextOffsetAt(text string, style TextStyle, maxWidth float32, wrap WrapMode,
+  x, y float32) (int32, error)` wraps `wy_text_offset_at` and returns the
+  nearest UTF-8 byte offset for pointer caret hit-testing (inverse of
+  `TextCaretAt` for caret points).
+- `WrapMode` mirrors the explicit `wrap` argument: `WrapNone` (0, no wrapping),
+  `WrapWord` (1, word/ICU line breaking) and `WrapCharacter` (2, character
+  breaking). It overrides the `TextStyle` wrap field for these APIs.
+  `maxWidth == 0` is unconstrained; positive widths constrain wrapped lines.
+  The zero `TextStyle` selects the native 16px default style.
+- The UTF-8 byte length of `text` is passed explicitly. Non-finite or negative
+  `maxWidth`, unknown wrap modes and non-finite `x`/`y` return structured
+  `StatusInvalidArgument` errors before native code is called; invalid styles
+  surface native `StatusInvalidArgument` errors, closed or nil Apps return
+  `StatusInvalidHandle`, and off-owner-thread calls return
+  `StatusWrongThread`. No theme or package-global state is involved.
 
 ### Application runtime (`wenyi_app.h`, all 123 functions)
 
@@ -1629,6 +1664,15 @@ Coverage includes:
   blocking real dialog is opened);
 - programmatic activate/toggle/value/selection/text callbacks, pointer
   injection for hover/pressed/focus/enabled, unsubscribe and close cleanup;
+- text measurement and caret geometry: `wy_text_metrics`/`wy_text_caret` ABI
+  size/offset checks (36/24 bytes), `WrapMode` constants, native
+  `wy_text_measure`/`wy_text_offset_at`/`wy_text_caret_at` headless metrics,
+  explicit line-height/baseline parity, empty/multiline/wrapped line counts,
+  style-wrap override, UTF-8 multibyte clamping/round-trip and pointer offset
+  hit-testing, exact argument marshaling (`struct_size`, explicit UTF-8 byte
+  length, style fields, max width, wrap, coordinates, nil empty pointer),
+  structured native error mapping and invalid/wrong-thread/closed/nil handle
+  paths with no native call on rejected arguments;
 - Canvas recording and tree presence; advanced Canvas draw wrappers
   (`SetTransform`, `ConcatTransform`, `SetBlend`, `SetBlur`, `SetShadow`,
   `FillGradient`, `DrawImageNine`): `wy_gradient_stop`/`wy_gradient` ABI

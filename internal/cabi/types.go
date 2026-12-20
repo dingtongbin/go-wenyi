@@ -227,6 +227,15 @@ const (
 	TextAlignRight  int32 = 2
 )
 
+// Wrap modes for wy_text_measure, wy_text_caret_at and wy_text_offset_at
+// (explicit wrap argument: 0 = no wrap, 1 = word/ICU line breaking,
+// 2 = character breaking).
+const (
+	WrapNone      int32 = 0
+	WrapWord      int32 = 1
+	WrapCharacter int32 = 2
+)
+
 // Blend modes (wy_blend_mode).
 const (
 	BlendSrcOver  int32 = 0
@@ -908,6 +917,29 @@ type TextStyle struct {
 	LetterSpacing float32
 }
 
+// TextCaret is wy_text_caret.
+type TextCaret struct {
+	StructSize uint32
+	X          float32
+	Y          float32
+	Height     float32
+	LineIndex  int32
+	ByteOffset int32
+}
+
+// TextMetrics is wy_text_metrics.
+type TextMetrics struct {
+	StructSize uint32
+	LineCount  int32
+	Width      float32
+	Height     float32
+	LineHeight float32
+	Ascent     float32
+	Descent    float32
+	Baseline   float32
+	Reserved   uint32
+}
+
 // Config is wy_config.
 type Config struct {
 	StructSize            uint32
@@ -1558,6 +1590,8 @@ type ScaleInfo struct {
 var (
 	SizeofStyle               = uint32(unsafe.Sizeof(Style{}))
 	SizeofTextStyle           = uint32(unsafe.Sizeof(TextStyle{}))
+	SizeofTextCaret           = uint32(unsafe.Sizeof(TextCaret{}))
+	SizeofTextMetrics         = uint32(unsafe.Sizeof(TextMetrics{}))
 	SizeofConfig              = uint32(unsafe.Sizeof(Config{}))
 	SizeofWindowDesc          = uint32(unsafe.Sizeof(WindowDesc{}))
 	SizeofWindowEvent         = uint32(unsafe.Sizeof(WindowEvent{}))
@@ -1590,6 +1624,9 @@ var (
 	SizeofDataItem            = uint32(unsafe.Sizeof(DataItem{}))
 	SizeofDataProvider        = uint32(unsafe.Sizeof(DataProvider{}))
 )
+
+// TextMetricsMinSize mirrors WY_TEXT_METRICS_MIN_SIZE.
+const TextMetricsMinSize uint32 = 36
 
 // Sizes of Term query records (wy_component_term_*).
 var (
