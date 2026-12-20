@@ -6,6 +6,23 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Custom chrome / self-drawn titlebar bindings (issue #26): mirrored
+  `wy_window_chrome_metrics` (20 bytes, offsets checked in `layout_test.go`),
+  `wy_window_chrome_region` (`ChromeRegionClient`/`Drag`/`Minimize`/`Maximize`/
+  `Close`/`Resize*`), `WY_TITLEBAR_BUTTON_*` (`TitlebarButtonMinimize`/
+  `Maximize`/`Close`) and bound `wy_window_set_custom_chrome`,
+  `wy_window_get_custom_chrome`, `wy_window_chrome_metrics_init`,
+  `wy_window_set_chrome_metrics`, `wy_window_hit_test_chrome`,
+  `wy_window_begin_drag` and `wy_window_show_system_menu` through purego.
+  Added `ChromeMetrics` with `NewChromeMetrics()` native defaults (36 px
+  titlebar, 46 px caption buttons, 6 px resize border) and `Window`
+  methods `SetCustomChrome`, `CustomChrome`, `SetChromeMetrics`,
+  `HitTestChrome`, `BeginDrag` and `ShowSystemMenu`. Headless/closed/nil
+  windows return structured `StatusUnsupported`/`StatusInvalidHandle` errors,
+  unsupported adapters surface native `WY_ERR_UNSUPPORTED`, and deterministic
+  fake-platform-adapter tests cover success paths, hit-test regions, invalid
+  metrics/coordinates and adapter failures. No theme or package-global chrome
+  state was added.
 - Framework text selection/copy and ContextMenu support (wenyi issue #29 / PR
   #31): mirrored `WY_POINTER_BUTTON_LEFT/MIDDLE/RIGHT`,
   `WY_TYPE_CONTEXT_MENU = 28`, `WY_PROP_SELECTABLE`, `WY_PROP_CONTEXT_MENU`,

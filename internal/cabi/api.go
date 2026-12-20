@@ -73,6 +73,13 @@ type API struct {
 	WindowRequestClose      func(window unsafe.Pointer) int32
 	WindowGetMetrics        func(window unsafe.Pointer, out *WindowMetrics) int32
 	WindowSetFullscreen     func(window unsafe.Pointer, fullscreen uint8) int32
+	WindowSetCustomChrome   func(window unsafe.Pointer, enabled uint8) int32
+	WindowGetCustomChrome   func(window unsafe.Pointer) uint8
+	WindowChromeMetricsInit func(metrics *WindowChromeMetrics)
+	WindowSetChromeMetrics  func(window unsafe.Pointer, metrics *WindowChromeMetrics) int32
+	WindowHitTestChrome     func(window unsafe.Pointer, x, y float32, outRegion *int32) int32
+	WindowBeginDrag         func(window unsafe.Pointer) int32
+	WindowShowSystemMenu    func(window unsafe.Pointer, x, y int32) int32
 	WindowOpenFileDialog    func(window unsafe.Pointer, desc *FileDialogDesc, fn uintptr, user uintptr) int32
 	WindowSaveFileDialog    func(window unsafe.Pointer, desc *FileDialogDesc, fn uintptr, user uintptr) int32
 	WindowShowMessageDialog func(window unsafe.Pointer, desc *MessageDialogDesc, outButton *int32) int32
@@ -215,6 +222,13 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_window_request_close", &api.WindowRequestClose)
 	bindFn("wy_window_get_metrics", &api.WindowGetMetrics)
 	bindFn("wy_window_set_fullscreen", &api.WindowSetFullscreen)
+	bindFn("wy_window_set_custom_chrome", &api.WindowSetCustomChrome)
+	bindFn("wy_window_get_custom_chrome", &api.WindowGetCustomChrome)
+	bindFn("wy_window_chrome_metrics_init", &api.WindowChromeMetricsInit)
+	bindFn("wy_window_set_chrome_metrics", &api.WindowSetChromeMetrics)
+	bindFn("wy_window_hit_test_chrome", &api.WindowHitTestChrome)
+	bindFn("wy_window_begin_drag", &api.WindowBeginDrag)
+	bindFn("wy_window_show_system_menu", &api.WindowShowSystemMenu)
 	bindFn("wy_window_open_file_dialog", &api.WindowOpenFileDialog)
 	bindFn("wy_window_save_file_dialog", &api.WindowSaveFileDialog)
 	bindFn("wy_window_show_message_dialog", &api.WindowShowMessageDialog)

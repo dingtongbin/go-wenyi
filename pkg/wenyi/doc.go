@@ -92,6 +92,20 @@
 // only with pointer ID 0 and pressure 0; InjectPointerEvent returns
 // StatusUnsupported for touch/pen, multi-pointer ID and pressure fields.
 //
+// # Custom chrome (self-drawn titlebar)
+//
+// WindowOptions.CustomChrome opts a native window into frameless custom chrome.
+// Window exposes SetCustomChrome, CustomChrome, SetChromeMetrics,
+// HitTestChrome, BeginDrag and ShowSystemMenu over the public wy_window_*
+// custom-chrome ABI. ChromeMetrics mirrors wy_window_chrome_metrics;
+// NewChromeMetrics returns the native defaults (36 px titlebar, 46 px caption
+// buttons, minimize/maximize/close, 6 px resize border). HitTestChrome returns
+// ChromeRegion values covering client content, drag, caption buttons
+// (TitlebarButton* mask) and resize edges. Unsupported platform adapters surface
+// the native WY_ERR_UNSUPPORTED status as structured errors; headless windows
+// return StatusUnsupported and closed/nil handles return StatusInvalidHandle.
+// All chrome state is per-window; no theme or package-global state exists.
+//
 // # Native dialogs and file drops
 //
 // Window.OpenFileDialog and Window.SaveFileDialog wrap the public async

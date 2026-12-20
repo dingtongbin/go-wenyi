@@ -65,7 +65,11 @@ Only these public headers define the boundary used by the binding:
 `internal/cabi` declares the matching Go structs and purego function tables for
 all 123 `wenyi_app.h` exports plus the diagnostics/core symbols used above,
 including `wy_window_open_file_dialog`, `wy_window_save_file_dialog`,
-`wy_window_show_message_dialog` and the public diagnostics tier (dumps,
+`wy_window_show_message_dialog`, the custom-chrome window route
+(`wy_window_set_custom_chrome`, `wy_window_get_custom_chrome`,
+`wy_window_chrome_metrics_init`, `wy_window_set_chrome_metrics`,
+`wy_window_hit_test_chrome`, `wy_window_begin_drag`,
+`wy_window_show_system_menu`) and the public diagnostics tier (dumps,
 snapshots, hit-test, automation, debug command, replay, waits, diff, bundle,
 redaction, crash context/handler and input injection).
 Callback registration uses one process-wide `purego.NewCallback` thunk per C
@@ -104,6 +108,7 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_error` / `wy_abi_identity` | 80 / 120 | |
 | `wy_a11y_info` / `wy_app_config` / `wy_scale_info` | 48 / 32 / 80 | |
 | `wy_system_theme` / `wy_info` / `wy_window_metrics` | 28 / 104 / 36 | public platform/capability and window metric records |
+| `wy_window_chrome_metrics` | 20 | custom titlebar geometry; fields at offsets 4/8/12/16 |
 | `wy_automation_query_desc` / `wy_diff_desc` / `wy_diag_crash_info` | 40 / 56 / 32 | diagnostics query/diff/crash descriptors |
 | `wy_component_term_cell` | 80 | terminal cell record + flags/colors |
 | `wy_component_term_row` | 40 | terminal row record |
@@ -126,6 +131,7 @@ buffers are copied before returning to Go.
 │   ├── doc.go, errors.go, loader.go   library resolution, purego binding load, status/error
 │   ├── loader_android.go, loader_notandroid.go  /proc/self/maps Android native library dir discovery
 │   ├── platform.go                    PlatformInfo, WindowMetrics, SetIMEArea, SetFullscreen, cap bits
+│   ├── chrome.go                      custom chrome state, metrics, hit testing, drag, system menu
 │   ├── values.go                      Color, Style/TextStyle builders, enums, Rect
 │   ├── app.go                         App, Window, owner-thread Run loop, fonts, loading
 │   ├── runtime.go                     App.Runtime, feature/info/error/context/pump, scene bridges
@@ -506,8 +512,41 @@ Platform/mobile additions: `App.PlatformInfo() (PlatformInfo, error)` (from
 `Window.SetIMEArea(rect, caretX) error` (from `wy_context_set_ime_area`), and
 input/service/font capability bit constants (`InputCap*`, `ServiceCap*`,
 `FontCap*`). `WindowOptions` booleans are literal: `Show`, `Resizable`,
-`HighDPI`, `Fullscreen` default to `false` in a zero struct; set them
-explicitly (the showcase does).
+`HighDPI`, `Fullscreen` and `CustomChrome` default to `false` in a zero struct;
+set them explicitly (the showcase does).
+
+Custom chrome / self-drawn titlebar: `WindowOptions.CustomChrome` opts a native
+window into frameless custom chrome, and `Window` exposes the runtime custom
+chrome ABI through owner-thread methods with structured errors:
+
+- `SetCustomChrome(enabled bool) error` wraps `wy_window_set_custom_chrome`;
+  opting in requires a platform adapter with custom-chrome support and
+  otherwise returns the native `WY_ERR_UNSUPPORTED` error. `CustomChrome() bool`
+  wraps `wy_window_get_custom_chrome` (false for headless/closed/nil windows).
+- `SetChromeMetrics(ChromeMetrics) error` wraps
+  `wy_window_set_chrome_metrics`. `ChromeMetrics` mirrors
+  `wy_window_chrome_metrics` (`TitlebarHeight`, `CaptionButtonWidth`,
+  `CaptionButtons`, `ResizeBorder`); `NewChromeMetrics()` returns the native
+  defaults matching `wy_window_chrome_metrics_init` (36 px titlebar, 46 px
+  caption buttons, 6 px resize border, minimize/maximize/close buttons). Invalid
+  non-finite or negative geometry returns the native `StatusInvalidArgument`
+  error; adapters without the native hit-test route return `StatusUnsupported`.
+- `HitTestChrome(x, y float32) (ChromeRegion, error)` wraps
+  `wy_window_hit_test_chrome` and classifies logical client coordinates as
+  `ChromeRegionClient`, `ChromeRegionDrag`, `ChromeRegionMinimize`,
+  `ChromeRegionMaximize`, `ChromeRegionClose` or `ChromeRegionResize*` (left,
+  top, right, bottom and four corners). It returns `StatusInvalidState` when
+  custom chrome is not enabled and `StatusInvalidArgument` for non-finite
+  coordinates.
+- `BeginDrag() error` wraps `wy_window_begin_drag` (native move fallback) and
+  `ShowSystemMenu(x, y int32) error` wraps `wy_window_show_system_menu` (native
+  system menu at a logical client point). `TitlebarButtonMinimize`,
+  `TitlebarButtonMaximize` and `TitlebarButtonClose` mirror
+  `WY_TITLEBAR_BUTTON_*`.
+- Headless windows return structured `StatusUnsupported` errors; closed or nil
+  windows return structured `StatusInvalidHandle` errors; unsupported platform
+  adapters surface the native `WY_ERR_UNSUPPORTED` status and context message.
+  No theme or package-global chrome state is added.
 
 Windows shell helpers (pure Go, `CGO_ENABLED=0`):
 
@@ -1416,6 +1455,13 @@ Coverage includes:
 - headless App/Window lifecycle, forced commit, layout passes, non-blank BMP
   capture (pixel-verified), valid JSON tree dump, `Run` frame bounds;
 - all 25 base constructors and convenience methods, state styles, fonts;
+- custom chrome bindings: `wy_window_chrome_metrics` size/offsets (20 bytes)
+  and default metrics matching native `wy_window_chrome_metrics_init`, headless
+  `StatusUnsupported` and invalid/closed-handle paths, and a deterministic fake
+  platform adapter covering runtime custom-chrome enable/disable, metric
+  validation and native hit-test regions (drag, caption buttons, resize edges),
+  native drag/system-menu routes, adapter failure `WY_ERR_UNSUPPORTED` mapping
+  and the unsupported-adapter path;
 - native file/message dialog wrappers: headless `StatusUnsupported` and
   invalid-handle paths, exact descriptor/filter/button marshaling and
   `struct_size` layout, single-pending-window rejection, copied async UTF-8
