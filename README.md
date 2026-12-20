@@ -65,8 +65,9 @@ Only these public headers define the boundary used by the binding:
 `internal/cabi` declares the matching Go structs and purego function tables for
 all 123 `wenyi_app.h` exports plus the diagnostics/core symbols used above,
 including `wy_window_open_file_dialog`, `wy_window_save_file_dialog`,
-`wy_window_show_message_dialog` and the public diagnostics
-`wy_context_inject_file_drop`.
+`wy_window_show_message_dialog` and the public diagnostics tier (dumps,
+snapshots, hit-test, automation, debug command, replay, waits, diff, bundle,
+redaction, crash context/handler and input injection).
 Callback registration uses one process-wide `purego.NewCallback` thunk per C
 callback signature and an integer-id closure registry, so native callback slots
 are bounded by the ABI signature count rather than subscriptions/instances.
@@ -103,6 +104,7 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_error` / `wy_abi_identity` | 80 / 120 | |
 | `wy_a11y_info` / `wy_app_config` / `wy_scale_info` | 48 / 32 / 80 | |
 | `wy_system_theme` / `wy_info` / `wy_window_metrics` | 28 / 104 / 36 | public platform/capability and window metric records |
+| `wy_automation_query_desc` / `wy_diff_desc` / `wy_diag_crash_info` | 40 / 56 / 32 | diagnostics query/diff/crash descriptors |
 
 Every descriptor created by the binding sets `struct_size` to the exact record
 size. String C arguments are NUL-terminated (or explicit-length) and kept alive
@@ -130,6 +132,8 @@ buffers are copied before returning to Go.
 │   ├── runtime_tasks.go               owner-thread tasks, delayed timers, injectable clock
 │   ├── runtime_props.go               public WY_PROP_* property constants
 │   ├── element.go                     Element, 25 base constructors + convenience methods
+│   ├── actions.go                     public Action constants (WY_ACTION_*)
+│   ├── diagnostics.go                 diagnostics tier wrappers: dumps, snapshots, automation, replay, diff, bundle, crash
 │   ├── events.go                      Event, Subscription, typed event helpers
 │   ├── dialogs.go                     native file/message dialog options, async callback registry
 │   ├── callbacks.go                   core component/window callback thunks + registries
@@ -467,8 +471,9 @@ Enums: `Display*`, `Position*`, `Align*`, `Justify*`, `Overflow*`, `Cursor*`,
 
 `Window` exposes `Root`, `Commit(force)`, `Present`, `RequestFrame`,
 `RequestClose`, `CaptureBMP`, `DumpTree`, `Run(RunOptions)`, `SetTitle`, `Close`,
-`LayoutPasses` (plus `Headless`). `App` also exposes `RequestQuit()` and
-`ShouldQuit()`. `Run` pumps lifecycle events/runtime tasks, calls
+`LayoutPasses` (plus `Headless`) and the diagnostics methods documented under
+[Diagnostics](#diagnostics-wenyi_diagnosticsh). `App` also exposes
+`RequestQuit()` and `ShouldQuit()`. `Run` pumps lifecycle events/runtime tasks, calls
 `OnFrame(dt)`, commits, presents when `Present` is true and non-headless, and
 idle-waits via `wy_context_wait_idle` when nothing is dirty. Frames committed
 inside event callbacks or before `Run` starts are tracked as pending and
@@ -653,6 +658,80 @@ Convenience methods: see `element.go` for the full contract list (labels,
 values, placeholders, checked/group/select, range bounds/step/increment,
 progress/spinner/badge, list items/selection/offset, scroll area/scrollbar,
 overlay open/title/message/show/hide, focus-scope actions).
+
+### Diagnostics (`wenyi_diagnostics.h`)
+
+All public diagnostics-tier wrappers call only public C ABI symbols through
+purego (`CGO_ENABLED=0` desktop). Context/App/Window/Runtime methods are
+owner-thread confined and return structured `*wenyi.Error` values:
+`StatusInvalidHandle` after `Window.Close`/`App.Close`, `StatusWrongThread`
+off the owner goroutine, and native status/context errors otherwise. Package
+level helpers load the library on demand and return structured errors too.
+Borrowed output buffers are copied and released before returning; string and
+value arguments are kept alive across each call.
+
+- Dumps: `App` and `Window` expose `DumpDisplayListJSON()`, `DumpA11yJSON()`,
+  `DumpEventsJSON()` and `ClearEvents()`; `Window` uses the dedicated
+  `wy_window_dump_*` calls for native windows and the context calls for
+  headless scenes; `App.DumpFontProviderJSON()` wraps
+  `wy_context_dump_font_provider`.
+- Debug overlays: `DebugLayout`, `DebugPaint`, `DebugTiles`, `DebugEvents`,
+  `DebugOverdraw`; `App`/`Window.SetDebugFlags(flags uint32)` and
+  `DebugFlags() (uint32, error)` wrap the context debug flag calls.
+- Snapshots: `App`/`Window.SnapshotJSON(category DiagCoreCategory, flags uint32)`
+  wraps `wy_context_snapshot_json` with `DiagCoreScene` .. `DiagCoreAutomation`
+  and optional `DiagSnapshotStrictRedaction`;
+  `Runtime.SnapshotJSON(category DiagRuntimeCategory, flags uint32)` wraps
+  `wy_app_snapshot_json_ex` with `DiagRuntimeStores` .. `DiagRuntimeTasks`.
+  Snapshot queries are read-only (no commit, layout, paint, selector evaluation
+  or store/route mutation). `HitTestJSON(x, y)` wraps
+  `wy_context_hit_test_json`; non-finite coordinates return
+  `StatusInvalidArgument` without touching native state.
+- Semantic automation: `AutomationQuery{AutomationID, Role, Name, Limit}` with
+  `App`/`Window.AutomationQueryJSON` and `AutomationInvokeJSON(automationID,
+  action Action, value *Value)`. `Action` constants mirror `WY_ACTION_*`;
+  a nil value passes no argument, a non-nil `Value` is encoded with the same
+  value marshaling as the runtime tier. Missing automation IDs/invalid actions
+  return structured native errors; the default result/error buffers are
+  released.
+- Debug control: `App`/`Window.DebugCommandJSON(command)` and
+  `Runtime.DebugCommandJSON(command)` wrap `wy_context_debug_command_json` and
+  `wy_app_debug_command_json`, returning the single `wenyi.debug.response`
+  document (including `ok:false` protocol error responses, which are still
+  returned as JSON with a nil error).
+- Replay: `App`/`Window.ReplayJSONL(jsonl)` wraps `wy_context_replay_jsonl` and
+  returns the `wenyi.replay.result` document; `ReplayEvents(path)` wraps
+  `wy_context_replay_events` for legacy JSONL event files. Clear or dump the
+  event trace with `DumpEventsJSON`/`ClearEvents`.
+- Waits: `App`/`Window.WaitFor(condition DiagWaitCondition, timeout
+  time.Duration)` wraps `wy_context_wait_for`; `Runtime.WaitFor(...)` and
+  `Runtime.WaitForPredicate(DiagWaitPredicate, func() bool, timeout)` wrap
+  `wy_app_wait_for` (one process-wide predicate thunk with panic containment).
+  Timeout 0 checks once, positive sub-millisecond timeouts round up to 1 ms,
+  negative timeouts return `StatusInvalidArgument`, and native timeouts return
+  `StatusTimeout`.
+- Redaction: `App`/`Window.SetRedactionMode` and `RedactionMode` wrap the live
+  redaction mode calls (`DiagRedactionDefault`, `DiagRedactionStrict`);
+  `Runtime.SetValueSensitivity(target, id, key, secret)` wraps
+  `wy_diagnostics_set_value_sensitivity` with `DiagSensitive*` targets.
+- Diff, stack and bundles: `DiagnosticsDiffJSON(before, after, ignorePaths)`
+  (`wy_diagnostics_diff_json`, up to 64 ignore paths),
+  `DiagnosticsBMPDiffJSON(beforePath, afterPath, tolerance)` (`0..255`),
+  `DiagnosticsStackJSON(maxFrames)` (module-relative, no raw pointers),
+  `App.ErrorContextJSON()` (`wy_diagnostics_error_context_json`) and
+  `App.WriteDiagnosticsBundle(directory, flags)` with `DiagBundle*` flags
+  (redacted by default; `DiagBundleStrictRedaction` for strict mode).
+- Identity and crash tooling: `DiagnosticsSchemaVersion()`,
+  `DiagSchemaVersion`, `DiagnosticsInfoJSON()`,
+  `DiagnosticsCrashContextJSON(CrashInfo)` and
+  `DiagnosticsInstallCrashHandler`/`DiagnosticsUninstallCrashHandler` (Windows
+  opt-in process-wide handler writing `crash.json`; non-Windows returns
+  `StatusUnsupported`, empty directory or reserved flags return
+  `StatusInvalidArgument`).
+
+Context error lookup ignores a stale native error record whose status does not
+match the status returned by the current call, so a successful call after a
+failure cannot relabel a later error with the old status.
 
 ### Canvas
 

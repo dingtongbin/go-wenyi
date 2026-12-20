@@ -146,6 +146,11 @@ func contextError(ctx contextPtr, op string, status int32) *Error {
 	if api.ContextGetError(ctx, &raw) != cabi.OK {
 		return e
 	}
+	if raw.Status != 0 && raw.Status != status {
+		// Ignore a stale context error record from an earlier failed call; the
+		// status returned by this call is authoritative.
+		return e
+	}
 	if raw.Status != 0 {
 		e.Status = Status(raw.Status)
 	}

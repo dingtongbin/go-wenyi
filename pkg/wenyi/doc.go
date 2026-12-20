@@ -36,6 +36,17 @@
 // whole stack, Pump drains queued work in batches, and property bindings apply
 // updates inside native commits without per-property Go callbacks.
 //
+// # Diagnostics
+//
+// App, Window and Runtime expose the public diagnostics tier as coarse
+// owner-thread methods: dumps (display list, a11y, events, font provider),
+// debug overlay flags, core/runtime snapshots, hit-test, semantic automation
+// query/invoke, debug control commands, JSONL replay, condition waits,
+// redaction controls, diff/stack/error context, diagnostic bundles and crash
+// context/handler helpers. Package-level helpers load the library on demand.
+// All calls return structured *Error values for invalid handles, wrong-thread
+// use and native status failures.
+//
 // # Native dialogs and file drops
 //
 // Window.OpenFileDialog and Window.SaveFileDialog wrap the public async
