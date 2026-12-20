@@ -115,6 +115,22 @@
 // dialog. Window.OnFileDrop subscribes the window root to WY_EVENT_FILE_DROP
 // and reports copied dropped file paths.
 //
+// # Native window controls, zoom, displays and presentation
+//
+// Window exposes Minimize, Maximize, Restore, Resize, Focus, Raise, SetCursor,
+// SetPointerCapture, SetA11yEnabled, SetParent(parent, modal) and SetModal over
+// the public wy_window_* control ABI. App.Resize wraps wy_context_resize.
+// App and Window expose page/pinch zoom accessors and setters; page zoom
+// reflows layout and pinch zoom is transform-only. DisplayInfo and ScaleInfo
+// mirror wy_display_info/wy_scale_info; App.DisplayCount/DisplayInfo and
+// Window.DisplayInfo/ScaleInfo report monitors and scale state. PresentMode
+// mirrors wy_present_mode; Window.PresentMode and QueryPresentMode wrap
+// wy_window_get_present_mode/wy_window_query_present_mode, and
+// AppOptions.PresentMode/WindowOptions.PresentMode select the requested mode.
+// Headless windows return StatusUnsupported for native window routes; closed
+// or nil handles return StatusInvalidHandle; native validation and
+// WY_ERR_UNSUPPORTED statuses are preserved as structured errors.
+//
 // # Component registry
 //
 // Each App owns an independent namespaced component registry (Use,

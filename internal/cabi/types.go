@@ -100,6 +100,14 @@ const (
 	RendererNull     int32 = 3
 )
 
+// Present mode values (wy_present_mode).
+const (
+	PresentModeDefault   int32 = 0
+	PresentModeVSync     int32 = 1
+	PresentModeMailbox   int32 = 2
+	PresentModeImmediate int32 = 3
+)
+
 // Texture formats (wy_texture_format).
 const (
 	TextureFormatRGBA8UNORM int32 = 0
@@ -252,6 +260,10 @@ const (
 	TitlebarButtonMaximize uint32 = 1 << 1
 	TitlebarButtonClose    uint32 = 1 << 2
 )
+
+// WindowDisplayPrimary mirrors WY_WINDOW_DISPLAY_PRIMARY: the sentinel that
+// selects the primary monitor in wy_window_desc.display_index.
+const WindowDisplayPrimary uint32 = 0xffffffff
 
 // Value kinds (WY_VALUE_*).
 const (
@@ -969,6 +981,17 @@ type WindowChromeMetrics struct {
 	ResizeBorder       float32
 }
 
+// DisplayInfo is wy_display_info. Bounds and WorkArea are physical desktop
+// pixels; Scale maps logical window units to physical pixels.
+type DisplayInfo struct {
+	StructSize uint32
+	Index      uint32
+	Primary    uint8
+	Bounds     Rect
+	WorkArea   Rect
+	Scale      float32
+}
+
 // WindowEvent is wy_window_event.
 type WindowEvent struct {
 	StructSize uint32
@@ -1395,6 +1418,7 @@ var (
 	SizeofInfo                = uint32(unsafe.Sizeof(Info{}))
 	SizeofWindowMetrics       = uint32(unsafe.Sizeof(WindowMetrics{}))
 	SizeofWindowChromeMetrics = uint32(unsafe.Sizeof(WindowChromeMetrics{}))
+	SizeofDisplayInfo         = uint32(unsafe.Sizeof(DisplayInfo{}))
 	SizeofCanvasDesc          = uint32(unsafe.Sizeof(CanvasDesc{}))
 	SizeofTextureDesc         = uint32(unsafe.Sizeof(TextureDesc{}))
 	SizeofStroke              = uint32(unsafe.Sizeof(Stroke{}))
