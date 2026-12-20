@@ -6,6 +6,10 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Shell-open helper: `OpenWithDefaultApp(path string) error` (Windows
+  `ShellExecuteW` "open" verb with no cgo; non-Windows returns
+  `StatusUnsupported`) for opening extracted archive entries with the OS
+  default application.
 - Input secure flag wrappers: `Element.SetSecure(bool)` and
   `Element.Secure()` map `WY_PROP_SECURE` for masked password fields.
 - Native file-dialog wrappers in `pkg/wenyi`: `Window.OpenFileDialog` and
