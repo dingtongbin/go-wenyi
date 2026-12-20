@@ -6,6 +6,28 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- In-memory image capture/image access and extended tree dump bindings (issue
+  #31): bound `wy_context_capture`, `wy_window_capture`, `wy_image_data`,
+  `wy_image_save_bmp`, `wy_image_release`, `wy_image_diff_json`,
+  `wy_context_dump_tree_ex` and `wy_window_dump_tree_ex` through purego;
+  mirrored `wy_tree_dump_desc` (48 bytes, all field offsets checked in
+  `layout_test.go`), `WY_TREE_DUMP_PRETTY`/`WY_TREE_DUMP_SUMMARY`
+  (`TreeDumpPretty`/`TreeDumpSummary`) and `wy_node_kind`
+  (`NodeKindBox`/`Text`/`Canvas`/`Image`/`View3D`). Added `CapturedImage`
+  (named to preserve the existing `Image` scene-node type) with
+  `App.CaptureImage`, `Window.CaptureImage`, `Data` (copied row-major RGBA8
+  pixels plus width/height/stride; no borrowed pointer escapes), `SaveBMP`,
+  idempotent `Close` over `wy_image_release`, metadata getters and safe
+  stale/nil behavior, plus `DiffImages(before, after, tolerance uint8)`
+  returning the `wy_image_diff_json` schema-1 document. Added
+  `TreeDumpOptions` and `App.DumpTreeEx`/`Window.DumpTreeEx` for pretty,
+  summary, subtree, debug-name/prefix, kind-mask and indent options with
+  Go-side argument validation and structured invalid/stale/wrong-thread
+  errors. Deterministic headless and fake-native tests cover ABI layout,
+  capture pixels/stride/BMP save/diff/tolerance/size-mismatch, copy isolation,
+  release/double-close and post-App.Close safety, extended dump filters/modes,
+  and invalid/closed/nil/off-thread paths. No theme or package-global state
+  was added.
 - Text measurement and caret geometry bindings (issue #30): bound
   `wy_text_measure`, `wy_text_offset_at` and `wy_text_caret_at` through purego;
   mirrored `wy_text_metrics` (36 bytes) and `wy_text_caret` (24 bytes) with

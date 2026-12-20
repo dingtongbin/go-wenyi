@@ -60,6 +60,7 @@ func TestPublicStructSizes(t *testing.T) {
 		{"wy_automation_query_desc", unsafe.Sizeof(cabi.AutomationQueryDesc{}), 40},
 		{"wy_diff_desc", unsafe.Sizeof(cabi.DiffDesc{}), 56},
 		{"wy_diag_crash_info", unsafe.Sizeof(cabi.CrashInfo{}), 32},
+		{"wy_tree_dump_desc", unsafe.Sizeof(cabi.TreeDumpDesc{}), 48},
 		{"wy_component_term_cell", unsafe.Sizeof(cabi.ComponentTermCell{}), 80},
 		{"wy_component_term_row", unsafe.Sizeof(cabi.ComponentTermRow{}), 40},
 		{"wy_component_term_metrics", unsafe.Sizeof(cabi.ComponentTermMetrics{}), 128},
@@ -351,6 +352,14 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"CrashInfo.Address", unsafe.Offsetof(cabi.CrashInfo{}.Address), 16},
 		{"CrashInfo.MaxFrames", unsafe.Offsetof(cabi.CrashInfo{}.MaxFrames), 24},
 		{"CrashInfo.Reserved", unsafe.Offsetof(cabi.CrashInfo{}.Reserved), 28},
+		{"TreeDumpDesc.StructSize", unsafe.Offsetof(cabi.TreeDumpDesc{}.StructSize), 0},
+		{"TreeDumpDesc.Flags", unsafe.Offsetof(cabi.TreeDumpDesc{}.Flags), 4},
+		{"TreeDumpDesc.Node", unsafe.Offsetof(cabi.TreeDumpDesc{}.Node), 8},
+		{"TreeDumpDesc.DebugName", unsafe.Offsetof(cabi.TreeDumpDesc{}.DebugName), 16},
+		{"TreeDumpDesc.DebugNamePrefix", unsafe.Offsetof(cabi.TreeDumpDesc{}.DebugNamePrefix), 24},
+		{"TreeDumpDesc.KindMask", unsafe.Offsetof(cabi.TreeDumpDesc{}.KindMask), 32},
+		{"TreeDumpDesc.Indent", unsafe.Offsetof(cabi.TreeDumpDesc{}.Indent), 36},
+		{"TreeDumpDesc.Reserved", unsafe.Offsetof(cabi.TreeDumpDesc{}.Reserved), 40},
 		{"TermCell.Flags", unsafe.Offsetof(cabi.ComponentTermCell{}.Flags), 4},
 		{"TermCell.BufferRow", unsafe.Offsetof(cabi.ComponentTermCell{}.BufferRow), 8},
 		{"TermCell.Width", unsafe.Offsetof(cabi.ComponentTermCell{}.Width), 16},
@@ -440,5 +449,11 @@ func TestDefaultStructSizesPopulated(t *testing.T) {
 	}
 	if di := (cabi.DisplayInfo{StructSize: cabi.SizeofDisplayInfo}); di.StructSize != 48 {
 		t.Fatalf("display info struct_size = %d", di.StructSize)
+	}
+	if cabi.SizeofTreeDumpDesc != 48 || cabi.TreeDumpDescMinSize != 48 {
+		t.Fatalf("tree dump desc sizes = sizeof %d min %d", cabi.SizeofTreeDumpDesc, cabi.TreeDumpDescMinSize)
+	}
+	if cabi.SizeofTreeDumpDesc != cabi.TreeDumpDescMinSize {
+		t.Fatalf("tree dump desc sizeof %d differs from min %d", cabi.SizeofTreeDumpDesc, cabi.TreeDumpDescMinSize)
 	}
 }
