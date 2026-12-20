@@ -470,7 +470,10 @@ Enums: `Display*`, `Position*`, `Align*`, `Justify*`, `Overflow*`, `Cursor*`,
 `LayoutPasses` (plus `Headless`). `App` also exposes `RequestQuit()` and
 `ShouldQuit()`. `Run` pumps lifecycle events/runtime tasks, calls
 `OnFrame(dt)`, commits, presents when `Present` is true and non-headless, and
-idle-waits via `wy_context_wait_idle` when nothing is dirty.
+idle-waits via `wy_context_wait_idle` when nothing is dirty. Frames committed
+inside event callbacks or before `Run` starts are tracked as pending and
+presented on the current `Run` iteration even though the core dirty flags were
+cleared by the commit; a failed present stays pending until a later retry.
 
 Callback-safe close/quit sequence for `Window.Run`: from a button or menu
 callback (or `OnFrame`/`OnEvent`), call `Window.RequestClose()` to queue
