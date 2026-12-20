@@ -36,6 +36,15 @@
 // whole stack, Pump drains queued work in batches, and property bindings apply
 // updates inside native commits without per-property Go callbacks.
 //
+// # Native dialogs and file drops
+//
+// Window.OpenFileDialog and Window.SaveFileDialog wrap the public async
+// wy_window_open_file_dialog/wy_window_save_file_dialog calls; completion
+// callbacks run on the owner thread from the window event pump with copied
+// UTF-8 paths. Window.ShowMessageDialog wraps the synchronous native message
+// dialog. Window.OnFileDrop subscribes the window root to WY_EVENT_FILE_DROP
+// and reports copied dropped file paths.
+//
 // # Component registry
 //
 // Each App owns an independent namespaced component registry (Use,

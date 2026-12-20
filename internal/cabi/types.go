@@ -77,6 +77,13 @@ const (
 	FontCapColorEmoji     uint32 = 1 << 2
 )
 
+// Message dialog severity flags (WY_MESSAGE_DIALOG_*).
+const (
+	MessageDialogError       uint32 = 1 << 0
+	MessageDialogWarning     uint32 = 1 << 1
+	MessageDialogInformation uint32 = 1 << 2
+)
+
 // Renderer values (wy_renderer).
 const (
 	RendererAuto     int32 = 0
@@ -759,6 +766,36 @@ type WindowEvent struct {
 	Timestamp  float64
 }
 
+// DialogFilter is wy_dialog_filter. Strings are UTF-8 and copied by the core
+// when a dialog request is submitted.
+type DialogFilter struct {
+	StructSize uint32
+	Name       *byte
+	Pattern    *byte
+}
+
+// FileDialogDesc is wy_file_dialog_desc.
+type FileDialogDesc struct {
+	StructSize      uint32
+	Title           *byte
+	DefaultLocation *byte
+	Filters         *DialogFilter
+	FilterCount     uint32
+	AllowMultiple   uint8
+}
+
+// MessageDialogDesc is wy_message_dialog_desc.
+type MessageDialogDesc struct {
+	StructSize    uint32
+	Title         *byte
+	Message       *byte
+	Buttons       **byte
+	ButtonCount   uint32
+	DefaultButton int32
+	CancelButton  int32
+	Flags         uint32
+}
+
 // CanvasDesc is wy_canvas_desc.
 type CanvasDesc struct {
 	StructSize uint32
@@ -976,27 +1013,30 @@ type ScaleInfo struct {
 
 // Sizes of public C records, computed once from the Go definitions.
 var (
-	SizeofStyle          = uint32(unsafe.Sizeof(Style{}))
-	SizeofTextStyle      = uint32(unsafe.Sizeof(TextStyle{}))
-	SizeofConfig         = uint32(unsafe.Sizeof(Config{}))
-	SizeofWindowDesc     = uint32(unsafe.Sizeof(WindowDesc{}))
-	SizeofWindowEvent    = uint32(unsafe.Sizeof(WindowEvent{}))
-	SizeofSystemTheme    = uint32(unsafe.Sizeof(SystemTheme{}))
-	SizeofInfo           = uint32(unsafe.Sizeof(Info{}))
-	SizeofWindowMetrics  = uint32(unsafe.Sizeof(WindowMetrics{}))
-	SizeofCanvasDesc     = uint32(unsafe.Sizeof(CanvasDesc{}))
-	SizeofStroke         = uint32(unsafe.Sizeof(Stroke{}))
-	SizeofValue          = uint32(unsafe.Sizeof(Value{}))
-	SizeofProp           = uint32(unsafe.Sizeof(Prop{}))
-	SizeofComponentDesc  = uint32(unsafe.Sizeof(ComponentDesc{}))
-	SizeofComponentInfo  = uint32(unsafe.Sizeof(ComponentInfo{}))
-	SizeofComponentEvent = uint32(unsafe.Sizeof(ComponentEvent{}))
-	SizeofQueryItem      = uint32(unsafe.Sizeof(QueryItem{}))
-	SizeofError          = uint32(unsafe.Sizeof(Error{}))
-	SizeofA11yInfo       = uint32(unsafe.Sizeof(A11yInfo{}))
-	SizeofABIIdentity    = uint32(unsafe.Sizeof(ABIIdentity{}))
-	SizeofAppConfig      = uint32(unsafe.Sizeof(AppConfig{}))
-	SizeofScaleInfo      = uint32(unsafe.Sizeof(ScaleInfo{}))
+	SizeofStyle             = uint32(unsafe.Sizeof(Style{}))
+	SizeofTextStyle         = uint32(unsafe.Sizeof(TextStyle{}))
+	SizeofConfig            = uint32(unsafe.Sizeof(Config{}))
+	SizeofWindowDesc        = uint32(unsafe.Sizeof(WindowDesc{}))
+	SizeofWindowEvent       = uint32(unsafe.Sizeof(WindowEvent{}))
+	SizeofDialogFilter      = uint32(unsafe.Sizeof(DialogFilter{}))
+	SizeofFileDialogDesc    = uint32(unsafe.Sizeof(FileDialogDesc{}))
+	SizeofMessageDialogDesc = uint32(unsafe.Sizeof(MessageDialogDesc{}))
+	SizeofSystemTheme       = uint32(unsafe.Sizeof(SystemTheme{}))
+	SizeofInfo              = uint32(unsafe.Sizeof(Info{}))
+	SizeofWindowMetrics     = uint32(unsafe.Sizeof(WindowMetrics{}))
+	SizeofCanvasDesc        = uint32(unsafe.Sizeof(CanvasDesc{}))
+	SizeofStroke            = uint32(unsafe.Sizeof(Stroke{}))
+	SizeofValue             = uint32(unsafe.Sizeof(Value{}))
+	SizeofProp              = uint32(unsafe.Sizeof(Prop{}))
+	SizeofComponentDesc     = uint32(unsafe.Sizeof(ComponentDesc{}))
+	SizeofComponentInfo     = uint32(unsafe.Sizeof(ComponentInfo{}))
+	SizeofComponentEvent    = uint32(unsafe.Sizeof(ComponentEvent{}))
+	SizeofQueryItem         = uint32(unsafe.Sizeof(QueryItem{}))
+	SizeofError             = uint32(unsafe.Sizeof(Error{}))
+	SizeofA11yInfo          = uint32(unsafe.Sizeof(A11yInfo{}))
+	SizeofABIIdentity       = uint32(unsafe.Sizeof(ABIIdentity{}))
+	SizeofAppConfig         = uint32(unsafe.Sizeof(AppConfig{}))
+	SizeofScaleInfo         = uint32(unsafe.Sizeof(ScaleInfo{}))
 )
 
 // DefaultStyle mirrors wy_style_init in the public core.
@@ -1080,6 +1120,18 @@ func DefaultWindowDesc() WindowDesc {
 // DefaultAppConfig mirrors wy_app_config_init.
 func DefaultAppConfig() AppConfig {
 	return AppConfig{StructSize: SizeofAppConfig}
+}
+
+// DefaultFileDialogDesc mirrors the field initialization of
+// wy_file_dialog_desc_init. The Go wrapper supplies the default title string.
+func DefaultFileDialogDesc() FileDialogDesc {
+	return FileDialogDesc{StructSize: SizeofFileDialogDesc}
+}
+
+// DefaultMessageDialogDesc mirrors the field initialization of
+// wy_message_dialog_desc_init. The Go wrapper supplies the default title string.
+func DefaultMessageDialogDesc() MessageDialogDesc {
+	return MessageDialogDesc{StructSize: SizeofMessageDialogDesc}
 }
 
 // MakeI64 builds a wy_value carrying an int64.

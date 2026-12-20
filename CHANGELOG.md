@@ -2,6 +2,22 @@
 
 All notable user-visible changes are documented here.
 
+## [Unreleased]
+
+### Go binding
+
+- Native file-dialog wrappers in `pkg/wenyi`: `Window.OpenFileDialog` and
+  `Window.SaveFileDialog` with `FileDialogOptions`, `DialogFilter` and an
+  owner-thread async `FileDialogCallback` (one pending dialog per window,
+  copied paths, cancellation/error mapping, headless `StatusUnsupported`,
+  cleanup on completion/close and callback panic containment), plus synchronous
+  `Window.ShowMessageDialog` with `MessageDialogOptions` and
+  `MessageDialogFlags`.
+- File-drop events: `Event.Paths` and `Event.DroppedText` decode
+  `WY_EVENT_FILE_DROP` payloads, `Window.OnFileDrop` subscribes the window root
+  once per drop, and `EventPhase*` constants expose the component event
+  propagation phases.
+
 ## [0.1.0] - 2026-12-19
 
 Initial release line of the Go binding.
