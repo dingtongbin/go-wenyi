@@ -185,8 +185,8 @@ func TestChoiceValueTextAndScrollEvents(t *testing.T) {
 	if err := window.Commit(true); err != nil {
 		t.Fatalf("Commit 2: %v", err)
 	}
-	if err := window.injectText("abc"); err != nil {
-		t.Fatalf("injectText: %v", err)
+	if err := window.InjectText("abc"); err != nil {
+		t.Fatalf("InjectText: %v", err)
 	}
 	if got := input.StringValue(); got != "abc" {
 		t.Fatalf("input value after inject = %q", got)

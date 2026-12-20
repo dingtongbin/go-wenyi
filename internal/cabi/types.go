@@ -555,39 +555,45 @@ const (
 
 // Query IDs (WY_QUERY_*).
 const (
-	QueryInfo          uint32 = 0x0001
-	QueryLayout        uint32 = 0x0002
-	QueryBounds        uint32 = 0x0003
-	QueryA11y          uint32 = 0x0004
-	QueryComputedStyle uint32 = 0x0005
-	QueryStyle         uint32 = 0x0006
-	QueryChildren      uint32 = 0x0008
-	QueryParent        uint32 = 0x0009
-	QueryState         uint32 = 0x000A
-	QuerySlots         uint32 = 0x0010
-	QueryItemCount     uint32 = 0x0201
-	QueryItemAt        uint32 = 0x0202
-	QueryVisibleRange  uint32 = 0x0203
-	QueryItemText      uint32 = 0x0204
-	QueryItemRect      uint32 = 0x0205
-	QueryScrollMetrics uint32 = 0x0206
+	QueryInfo           uint32 = 0x0001
+	QueryLayout         uint32 = 0x0002
+	QueryBounds         uint32 = 0x0003
+	QueryA11y           uint32 = 0x0004
+	QueryComputedStyle  uint32 = 0x0005
+	QueryStyle          uint32 = 0x0006
+	QueryChildren       uint32 = 0x0008
+	QueryParent         uint32 = 0x0009
+	QueryState          uint32 = 0x000A
+	QuerySlots          uint32 = 0x0010
+	QueryComposition    uint32 = 0x0301
+	QueryCandidates     uint32 = 0x0302
+	QueryIMEArea        uint32 = 0x0303
+	QueryTextInputState uint32 = 0x0304
+	QueryStyleState     uint32 = 0x0503
+	QueryItemCount      uint32 = 0x0201
+	QueryItemAt         uint32 = 0x0202
+	QueryVisibleRange   uint32 = 0x0203
+	QueryItemText       uint32 = 0x0204
+	QueryItemRect       uint32 = 0x0205
+	QueryScrollMetrics  uint32 = 0x0206
 )
 
 // Pointer event types used by wy_context_inject_pointer.
 const (
-	EventPointerDown  int32 = 0
-	EventPointerUp    int32 = 1
-	EventPointerMove  int32 = 2
-	EventPointerEnter int32 = 3
-	EventPointerLeave int32 = 4
-	EventWheel        int32 = 5
-	EventKeyDown      int32 = 6
-	EventKeyUp        int32 = 7
-	EventTextInput    int32 = 8
-	EventTextEditing  int32 = 9
-	EventFocusIn      int32 = 10
-	EventFocusOut     int32 = 11
-	EventScroll       int32 = 12
+	EventPointerDown   int32 = 0
+	EventPointerUp     int32 = 1
+	EventPointerMove   int32 = 2
+	EventPointerEnter  int32 = 3
+	EventPointerLeave  int32 = 4
+	EventWheel         int32 = 5
+	EventPointerCancel int32 = 21
+	EventKeyDown       int32 = 6
+	EventKeyUp         int32 = 7
+	EventTextInput     int32 = 8
+	EventTextEditing   int32 = 9
+	EventFocusIn       int32 = 10
+	EventFocusOut      int32 = 11
+	EventScroll        int32 = 12
 )
 
 // Query result callback return codes.
