@@ -125,6 +125,24 @@
 // All calls return structured *Error values for invalid handles, wrong-thread
 // use and native status failures.
 //
+// # In-memory capture and extended tree dumps
+//
+// App.CaptureImage and Window.CaptureImage wrap wy_context_capture and
+// wy_window_capture and return a CapturedImage owning the library-created
+// wy_image. CapturedImage (named to avoid colliding with the existing Image
+// scene node) exposes Valid/Width/Height/Stride, Data (fresh Go-owned
+// row-major RGBA8 bytes plus dimensions and stride; no borrowed pointer
+// escapes), SaveBMP (wy_image_save_bmp) and idempotent Close
+// (wy_image_release); closed/nil receivers are safe. DiffImages wraps
+// wy_image_diff_json and returns the schema-1 image diff JSON document.
+// App.DumpTreeEx and Window.DumpTreeEx wrap wy_context_dump_tree_ex and
+// wy_window_dump_tree_ex with TreeDumpOptions mirroring wy_tree_dump_desc
+// (TreeDumpPretty, TreeDumpSummary, subtree Node, exact DebugName, debug-name
+// prefix, KindMask using NodeKind* bits, and Indent). Invalid option bits or
+// filters are rejected with structured StatusInvalidArgument errors; queries
+// are read-only, owner-thread confined and add no theme or package-global
+// state.
+//
 // # Deterministic input injection
 //
 // Window exposes InjectText, InjectWheel, InjectTextEditing,

@@ -89,7 +89,11 @@ advanced Canvas draw route
 `wy_canvas_draw_image_nine`) and the public
 diagnostics tier (dumps, snapshots, hit-test, automation, debug command,
 replay, waits, diff, bundle, redaction, crash context/handler and input
-injection).
+injection). The in-memory capture/image route (`wy_context_capture`,
+`wy_window_capture`, `wy_image_data`, `wy_image_save_bmp`,
+`wy_image_release`, `wy_image_diff_json`) and extended tree dump route
+(`wy_context_dump_tree_ex`, `wy_window_dump_tree_ex`) are bound through the
+same diagnostics tier.
 Callback registration uses one process-wide `purego.NewCallback` thunk per C
 callback signature and an integer-id closure registry, so native callback slots
 are bounded by the ABI signature count rather than subscriptions/instances.
@@ -132,6 +136,7 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_display_info` | 48 | monitor index/primary/bounds/work area/scale; offsets 0/4/8/12/28/44 |
 | `wy_frame_stats` / `wy_present_stats` | 152 / 336 | per-frame stage/paint/tile/cache and cumulative present/GPU/cache counters; all public field offsets checked |
 | `wy_automation_query_desc` / `wy_diff_desc` / `wy_diag_crash_info` | 40 / 56 / 32 | diagnostics query/diff/crash descriptors |
+| `wy_tree_dump_desc` | 48 | extended tree dump options/filters; all field offsets checked |
 | `wy_component_term_cell` | 80 | terminal cell record + flags/colors |
 | `wy_component_term_row` | 40 | terminal row record |
 | `wy_component_term_metrics` | 128 | terminal metrics snapshot |
@@ -175,6 +180,8 @@ buffers are copied before returning to Go.
 │   ├── tree_query.go                  Element component queries, safe Wrap, raw Window.HitTest, typed TreeSnapshot and lookups
 │   ├── actions.go                     public Action constants (WY_ACTION_*)
 │   ├── diagnostics.go                 diagnostics tier wrappers: dumps, snapshots, automation, replay, diff, bundle, crash
+│   ├── capture.go                     in-memory RGBA capture, CapturedImage pixels/BMP/diff and release
+│   ├── tree_dump.go                   extended DumpTreeEx options, filters and node-kind constants
 │   ├── injection.go                   deterministic input injection: text, IME, wheel, file drop, pointer/key
 │   ├── events.go                      Event, Subscription, typed event helpers
 │   ├── dialogs.go                     native file/message dialog options, async callback registry
@@ -512,14 +519,14 @@ Enums: `Display*`, `Position*`, `Align*`, `Justify*`, `Overflow*`, `Cursor*`,
 
 `NewApp(AppOptions)` creates the context and attached application runtime;
 `App.Close` is idempotent. `App` also exposes `NewWindow`, `RequestFrame`,
-`LoadFontFile`, `DefaultFont`, the per-App registry
+`CaptureImage`, `DumpTreeEx`, `LoadFontFile`, `DefaultFont`, the per-App registry
 (`Use`, `RegisterComponent`, `ComponentDef`, `ComponentNames`,
 `CreateComponent`, plus `InstalledKits`).
 
 `Window` exposes `Root`, `Commit(force)`, `Present`, `RequestFrame`,
-`RequestClose`, `CaptureBMP`, `DumpTree`, `TreeSnapshot`, `Wrap`,
-`Run(RunOptions)`, `SetTitle`, `Close`, `LayoutPasses` (plus `Headless`) and the
-diagnostics methods documented under
+`RequestClose`, `CaptureBMP`, `CaptureImage`, `DumpTree`, `DumpTreeEx`,
+`TreeSnapshot`, `Wrap`, `Run(RunOptions)`, `SetTitle`, `Close`, `LayoutPasses`
+(plus `Headless`) and the diagnostics methods documented under
 [Diagnostics](#diagnostics-wenyi_diagnosticsh). `App` also exposes
 `RequestQuit()` and `ShouldQuit()`. `Run` pumps lifecycle events/runtime tasks, calls
 `OnFrame(dt)`, commits, presents when `Present` is true and non-headless, and
@@ -1064,6 +1071,42 @@ value arguments are kept alive across each call.
 Context error lookup ignores a stale native error record whose status does not
 match the status returned by the current call, so a successful call after a
 failure cannot relabel a later error with the old status.
+
+### In-memory capture, image diff and extended tree dumps
+
+- `App.CaptureImage() (*CapturedImage, error)` and
+  `Window.CaptureImage() (*CapturedImage, error)` wrap `wy_context_capture`
+  and `wy_window_capture` (headless windows use the context call). The capture
+  calls are owner-thread confined and return structured
+  `StatusInvalidHandle`/`StatusWrongThread` errors. `CapturedImage` owns the
+  library-created `wy_image*` and releases it with idempotent `Close()`
+  (`wy_image_release`); it is named `CapturedImage` to avoid changing the
+  existing `Image` scene-node type. `Valid()`, `Width()`, `Height()`,
+  `Stride()`, `Data() (pixels []byte, width, height, stride int)` (copied
+  row-major RGBA8 pixels; no borrowed pointer escapes) and `SaveBMP(path)`
+  (`wy_image_save_bmp`; empty/NUL paths return `StatusInvalidArgument`) cover
+  image access. Closed/nil images return nil/zero metadata and
+  `StatusInvalidHandle` from `SaveBMP`; an image remains safe to inspect, save
+  and release after its originating App closes.
+- `DiffImages(before, after *CapturedImage, tolerance uint8) (string, error)`
+  wraps `wy_image_diff_json` and returns the schema-1 `wenyi.image.diff` JSON
+  document (schema, availability, dimensions, tolerance, equal/max/mean error,
+  diff/large-error pixel counts and bounded differences). Size mismatches
+  succeed with `available:false` and `unavailable_reason:"size-mismatch"`;
+  nil/closed/foreign images return `StatusInvalidArgument`.
+- `App.DumpTreeEx(opts TreeDumpOptions)` and
+  `Window.DumpTreeEx(opts TreeDumpOptions)` wrap `wy_context_dump_tree_ex` and
+  `wy_window_dump_tree_ex`. The zero options match `DumpTree`.
+  `TreeDumpOptions` mirrors `wy_tree_dump_desc`: `Flags` (`TreeDumpPretty`,
+  `TreeDumpSummary`), `Node` subtree root handle (0 = scene root), `DebugName`
+  exact filter, `DebugNamePrefix`, `KindMask` (bits `1 << NodeKindBox`,
+  `NodeKindText`, `NodeKindCanvas`, `NodeKindImage`, `NodeKindView3D`; 0 = all
+  kinds) and `Indent` (0 selects 2 spaces, valid 1..16). Matched filter nodes
+  are emitted with their descendants; summary mode keeps concise records with
+  path, kind, debug name, layout, key style fields, text and children.
+  Invalid flags/kind mask/indent/NUL filter strings return
+  `StatusInvalidArgument` before a native call, unknown subtree handles return
+  `StatusInvalidHandle`, and queries are read-only and owner-thread confined.
 
 ### Deterministic input injection
 
@@ -1633,6 +1676,14 @@ Coverage includes:
   `WENYI_LIBRARY`, `WENYI_ROOT`, local `bin/`, dev fallback), version `0.1.0`,
   ABI identity;
 - exact Go/C struct sizes and offsets for all used public records;
+- in-memory capture/image diff and extended tree dumps:
+  `wy_tree_dump_desc` ABI size/offsets (48 bytes), mirrored `TreeDumpPretty`/
+  `TreeDumpSummary` and `NodeKind*` constants, headless and fake-native
+  `CaptureImage` RGBA data/stride/copy isolation, BMP save verification,
+  `DiffImages` equal/changed/tolerant/size-mismatch documents and
+  close/release/idempotent lifecycle (including after `App.Close`),
+  `TreeDumpOptions` pretty/summary/subtree/debug-name/prefix/kind filters, and
+  invalid/stale/closed/nil/off-thread error paths;
 - headless App/Window lifecycle, forced commit, layout passes, non-blank BMP
   capture (pixel-verified), valid JSON tree dump, `Run` frame bounds;
 - all 25 base constructors and convenience methods, state styles, fonts;

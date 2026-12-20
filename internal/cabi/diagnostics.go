@@ -15,6 +15,19 @@ const (
 
 	DiagnosticsSchemaVersion uint32 = 1
 	DebugProtocolVersion     uint32 = 1
+
+	// Extended tree dump flags (WY_TREE_DUMP_*).
+	TreeDumpPretty  uint32 = 1 << 0
+	TreeDumpSummary uint32 = 1 << 1
+)
+
+// Node kind values (wy_node_kind) used by wy_tree_dump_desc.kind_mask.
+const (
+	NodeKindBox    uint32 = 0
+	NodeKindText   uint32 = 1
+	NodeKindCanvas uint32 = 2
+	NodeKindImage  uint32 = 3
+	NodeKindView3D uint32 = 4
 )
 
 // Core diagnostics snapshot categories (wy_diag_core_category).
@@ -125,11 +138,28 @@ type CrashInfo struct {
 	Reserved   uint32
 }
 
+// TreeDumpDesc is wy_tree_dump_desc (48 bytes). All fields mirror the public
+// C record; zero values select the compact full-tree dump.
+type TreeDumpDesc struct {
+	StructSize      uint32
+	Flags           uint32
+	Node            uint64
+	DebugName       *byte
+	DebugNamePrefix *byte
+	KindMask        uint32
+	Indent          uint32
+	Reserved        uint32
+}
+
+// TreeDumpDescMinSize mirrors WY_TREE_DUMP_DESC_MIN_SIZE.
+const TreeDumpDescMinSize uint32 = 48
+
 // Sizes of diagnostics public C records, computed from the Go definitions.
 var (
 	SizeofAutomationQueryDesc = uint32(unsafe.Sizeof(AutomationQueryDesc{}))
 	SizeofDiffDesc            = uint32(unsafe.Sizeof(DiffDesc{}))
 	SizeofCrashInfo           = uint32(unsafe.Sizeof(CrashInfo{}))
+	SizeofTreeDumpDesc        = uint32(unsafe.Sizeof(TreeDumpDesc{}))
 )
 
 // DiagnosticsAPI holds purego bindings for the public wenyi_diagnostics.h
@@ -139,6 +169,16 @@ type DiagnosticsAPI struct {
 	// helpers already bound on API).
 	ContextInjectTextEditing    func(ctx unsafe.Pointer, utf8 *byte, length uint32, selectionStart int32, selectionEnd int32, compositionStart int32, compositionEnd int32) int32
 	ContextInjectTextCandidates func(ctx unsafe.Pointer, candidates **byte, candidateCount uint32, selectedCandidate int32) int32
+
+	// Synchronous in-memory capture, image access/diff and extended tree dumps.
+	ContextCapture    func(ctx unsafe.Pointer, out *unsafe.Pointer) int32
+	WindowCapture     func(window unsafe.Pointer, out *unsafe.Pointer) int32
+	ImageData         func(image unsafe.Pointer, width, height, stride *uint32) *byte
+	ImageSaveBMP      func(image unsafe.Pointer, path *byte) int32
+	ImageRelease      func(image unsafe.Pointer)
+	ImageDiffJSON     func(before, after unsafe.Pointer, tolerance uint32, out *unsafe.Pointer) int32
+	ContextDumpTreeEx func(ctx unsafe.Pointer, desc *TreeDumpDesc, out *unsafe.Pointer) int32
+	WindowDumpTreeEx  func(window unsafe.Pointer, desc *TreeDumpDesc, out *unsafe.Pointer) int32
 
 	// Tree/a11y/display-list/font-provider/event dumps.
 	ContextDumpFontProvider func(ctx unsafe.Pointer, out *unsafe.Pointer) int32
@@ -194,6 +234,14 @@ type DiagnosticsAPI struct {
 func bindDiagnostics(api *API, bindFn func(name string, ptr any)) {
 	bindFn("wy_context_inject_text_editing", &api.ContextInjectTextEditing)
 	bindFn("wy_context_inject_text_candidates", &api.ContextInjectTextCandidates)
+	bindFn("wy_context_capture", &api.ContextCapture)
+	bindFn("wy_window_capture", &api.WindowCapture)
+	bindFn("wy_image_data", &api.ImageData)
+	bindFn("wy_image_save_bmp", &api.ImageSaveBMP)
+	bindFn("wy_image_release", &api.ImageRelease)
+	bindFn("wy_image_diff_json", &api.ImageDiffJSON)
+	bindFn("wy_context_dump_tree_ex", &api.ContextDumpTreeEx)
+	bindFn("wy_window_dump_tree_ex", &api.WindowDumpTreeEx)
 	bindFn("wy_context_dump_font_provider", &api.ContextDumpFontProvider)
 	bindFn("wy_context_dump_display_list", &api.ContextDumpDisplayList)
 	bindFn("wy_context_dump_a11y", &api.ContextDumpA11y)
