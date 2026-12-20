@@ -6,6 +6,20 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Text measurement and caret geometry bindings (issue #30): bound
+  `wy_text_measure`, `wy_text_offset_at` and `wy_text_caret_at` through purego;
+  mirrored `wy_text_metrics` (36 bytes) and `wy_text_caret` (24 bytes) with
+  full size/offset checks in `layout_test.go`, `WY_TEXT_METRICS_MIN_SIZE`
+  layout parity and the explicit wrap mode values (`WrapNone` = 0, `WrapWord` =
+  1, `WrapCharacter` = 2). Added `TextMetrics`, `TextCaret`, `WrapMode`,
+  `App.MeasureText`, `App.TextCaretAt` and `App.TextOffsetAt` with explicit
+  UTF-8 byte lengths, style normalization, finite/non-negative width and
+  finite-coordinate/wrap validation, structured errors and no native call on
+  rejected arguments. Deterministic headless tests cover metrics, line
+  height/baseline parity, empty/multiline/wrapped text, style wrap override,
+  UTF-8 multibyte clamping and caret/offset round-trips, exact argument
+  marshaling and invalid/wrong-thread/closed/nil handle paths. No theme or
+  package-global state was added.
 - Advanced Canvas draw bindings (issue #29): bound
   `wy_canvas_set_transform`, `wy_canvas_concat_transform`,
   `wy_canvas_set_blend`, `wy_canvas_set_blur`, `wy_canvas_set_shadow`,

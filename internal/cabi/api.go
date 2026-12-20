@@ -119,6 +119,11 @@ type API struct {
 	WindowSaveFileDialog    func(window unsafe.Pointer, desc *FileDialogDesc, fn uintptr, user uintptr) int32
 	WindowShowMessageDialog func(window unsafe.Pointer, desc *MessageDialogDesc, outButton *int32) int32
 
+	// Text layout measurement and caret geometry.
+	TextMeasure  func(ctx unsafe.Pointer, utf8 *byte, length uint32, style *TextStyle, maxWidth float32, wrap int32, out *TextMetrics) int32
+	TextOffsetAt func(ctx unsafe.Pointer, utf8 *byte, length uint32, style *TextStyle, maxWidth float32, wrap int32, x, y float32, outByteOffset *int32) int32
+	TextCaretAt  func(ctx unsafe.Pointer, utf8 *byte, length uint32, style *TextStyle, maxWidth float32, wrap int32, byteOffset int32, out *TextCaret) int32
+
 	// Fonts.
 	FontDefault func(ctx unsafe.Pointer) uint64
 	FontLoad    func(ctx unsafe.Pointer, data unsafe.Pointer, size uint64) uint64
@@ -309,6 +314,10 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_window_open_file_dialog", &api.WindowOpenFileDialog)
 	bindFn("wy_window_save_file_dialog", &api.WindowSaveFileDialog)
 	bindFn("wy_window_show_message_dialog", &api.WindowShowMessageDialog)
+
+	bindFn("wy_text_measure", &api.TextMeasure)
+	bindFn("wy_text_offset_at", &api.TextOffsetAt)
+	bindFn("wy_text_caret_at", &api.TextCaretAt)
 
 	bindFn("wy_font_default", &api.FontDefault)
 	bindFn("wy_font_load", &api.FontLoad)
