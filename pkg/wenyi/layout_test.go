@@ -28,6 +28,7 @@ func TestPublicStructSizes(t *testing.T) {
 		{"wy_text_metrics", unsafe.Sizeof(cabi.TextMetrics{}), 36},
 		{"wy_config", unsafe.Sizeof(cabi.Config{}), 80},
 		{"wy_window_desc", unsafe.Sizeof(cabi.WindowDesc{}), 72},
+		{"wy_surface_desc", unsafe.Sizeof(cabi.SurfaceDesc{}), 40},
 		{"wy_window_event", unsafe.Sizeof(cabi.WindowEvent{}), 32},
 		{"wy_dialog_filter", unsafe.Sizeof(cabi.DialogFilter{}), 24},
 		{"wy_file_dialog_desc", unsafe.Sizeof(cabi.FileDialogDesc{}), 40},
@@ -130,6 +131,12 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"WindowDesc.CustomChrome", unsafe.Offsetof(cabi.WindowDesc{}.CustomChrome), 48},
 		{"WindowDesc.Parent", unsafe.Offsetof(cabi.WindowDesc{}.Parent), 56},
 		{"WindowDesc.Modal", unsafe.Offsetof(cabi.WindowDesc{}.Modal), 64},
+		{"SurfaceDesc.StructSize", unsafe.Offsetof(cabi.SurfaceDesc{}.StructSize), 0},
+		{"SurfaceDesc.NativeWindow", unsafe.Offsetof(cabi.SurfaceDesc{}.NativeWindow), 8},
+		{"SurfaceDesc.NativeDisplay", unsafe.Offsetof(cabi.SurfaceDesc{}.NativeDisplay), 16},
+		{"SurfaceDesc.Width", unsafe.Offsetof(cabi.SurfaceDesc{}.Width), 24},
+		{"SurfaceDesc.Height", unsafe.Offsetof(cabi.SurfaceDesc{}.Height), 28},
+		{"SurfaceDesc.PresentMode", unsafe.Offsetof(cabi.SurfaceDesc{}.PresentMode), 32},
 		{"WindowEvent.Timestamp", unsafe.Offsetof(cabi.WindowEvent{}.Timestamp), 24},
 		{"DialogFilter.Name", unsafe.Offsetof(cabi.DialogFilter{}.Name), 8},
 		{"DialogFilter.Pattern", unsafe.Offsetof(cabi.DialogFilter{}.Pattern), 16},
@@ -504,5 +511,11 @@ func TestDefaultStructSizesPopulated(t *testing.T) {
 	}
 	if cabi.SizeofAnimationInfo != 40 || cabi.AnimationInfoMinSize != 40 || cabi.AnimationInfoMinSize != cabi.SizeofAnimationInfo {
 		t.Fatalf("animation info sizes = sizeof %d min %d, want 40", cabi.SizeofAnimationInfo, cabi.AnimationInfoMinSize)
+	}
+	if cabi.SizeofSurfaceDesc != 40 || uint32(unsafe.Sizeof(cabi.SurfaceDesc{})) != 40 {
+		t.Fatalf("surface desc size = %d/%d, want 40", cabi.SizeofSurfaceDesc, unsafe.Sizeof(cabi.SurfaceDesc{}))
+	}
+	if sd := cabi.DefaultSurfaceDesc(); sd.StructSize != 40 || sd.PresentMode != cabi.PresentModeDefault {
+		t.Fatalf("DefaultSurfaceDesc() = %+v, want 40-byte default present mode", sd)
 	}
 }

@@ -1077,6 +1077,17 @@ type WindowDesc struct {
 	Modal         uint8
 }
 
+// SurfaceDesc is wy_surface_desc. NativeWindow and NativeDisplay are opaque
+// platform-native handles interpreted by the selected platform adapter.
+type SurfaceDesc struct {
+	StructSize    uint32
+	NativeWindow  unsafe.Pointer
+	NativeDisplay unsafe.Pointer
+	Width         int32
+	Height        int32
+	PresentMode   int32
+}
+
 // SystemTheme is wy_system_theme (OS appearance snapshot, not a design theme).
 type SystemTheme struct {
 	StructSize  uint32
@@ -1688,6 +1699,7 @@ var (
 	SizeofTextMetrics         = uint32(unsafe.Sizeof(TextMetrics{}))
 	SizeofConfig              = uint32(unsafe.Sizeof(Config{}))
 	SizeofWindowDesc          = uint32(unsafe.Sizeof(WindowDesc{}))
+	SizeofSurfaceDesc         = uint32(unsafe.Sizeof(SurfaceDesc{}))
 	SizeofWindowEvent         = uint32(unsafe.Sizeof(WindowEvent{}))
 	SizeofDialogFilter        = uint32(unsafe.Sizeof(DialogFilter{}))
 	SizeofFileDialogDesc      = uint32(unsafe.Sizeof(FileDialogDesc{}))
@@ -1797,6 +1809,11 @@ func DefaultConfig() Config {
 		MaxFramesInFlight:     2,
 		OutputColorSpace:      0,
 	}
+}
+
+// DefaultSurfaceDesc mirrors wy_surface_desc_init.
+func DefaultSurfaceDesc() SurfaceDesc {
+	return SurfaceDesc{StructSize: SizeofSurfaceDesc, PresentMode: PresentModeDefault}
 }
 
 // DefaultWindowDesc mirrors wy_window_desc_init in the public core.

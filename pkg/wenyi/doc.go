@@ -138,6 +138,24 @@
 // off-owner-thread calls return StatusWrongThread. No theme or package-global
 // state is involved.
 //
+// # Standalone surface presentation
+//
+// App.NewSurface wraps wy_surface_desc_init and wy_surface_create_ex to create
+// a standalone wy_surface over an opaque platform-native window handle and an
+// optional display handle. SurfaceDesc mirrors wy_surface_desc (NativeWindow,
+// NativeDisplay, Width, Height, PresentMode); NativeWindow is required and
+// must outlive the surface, and dimensions must be positive. Surface exposes
+// Resize (wy_surface_resize), Present (wy_present), PresentMode
+// (wy_surface_get_present_mode), QueryPresentMode
+// (wy_surface_query_present_mode), Valid and idempotent Close
+// (wy_surface_destroy). Surfaces are owner-thread confined and attached to the
+// App; App.Close destroys remaining surfaces before context teardown. Headless
+// Apps and adapters without software presentation return StatusUnsupported
+// from NewSurface; valid unsupported present modes report (false, nil) from
+// QueryPresentMode; closed, stale or nil handles return StatusInvalidHandle
+// and off-owner-thread calls return StatusWrongThread. No theme or
+// package-global surface state is involved.
+//
 // # Context observability, clipboard and raw hit-testing
 //
 // App and Window expose FrameStats, PresentStats and DamageRects over the

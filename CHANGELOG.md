@@ -6,6 +6,23 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Standalone surface presentation bindings (issue #34): bound
+  `wy_surface_desc_init`, `wy_surface_create`, `wy_surface_create_ex`,
+  `wy_surface_destroy`, `wy_surface_resize`, `wy_surface_get_present_mode`,
+  `wy_surface_query_present_mode` and `wy_present` through purego; mirrored
+  `wy_surface_desc` (40 bytes, all field offsets checked in `layout_test.go`)
+  and reused the existing `wy_present_mode` constants
+  (`PresentModeDefault`/`VSync`/`Mailbox`/`Immediate`). Added `SurfaceDesc`,
+  `App.NewSurface(SurfaceDesc)`, and `Surface` with owner-thread `Resize`,
+  `Present`, `PresentMode`, `QueryPresentMode`, `Valid` and idempotent `Close`;
+  `App.Close` destroys remaining surfaces before context teardown.
+  Deterministic headless, fake-platform-adapter and API-spy tests cover ABI
+  layout/defaults, exact descriptor marshaling, inherited and explicit present
+  modes, context resize and present statistics, `StatusUnsupported` for
+  headless/no-software/unsupported-mode creation and adapter present failure,
+  unsupported present-mode queries as `(false, nil)`, invalid/closed/nil/
+  wrong-thread handles, post-`App.Close` safety and per-App isolation. No theme
+  or package-global surface state was added.
 - 2D property animation bindings (issue #33): bound `wy_animation_create`,
   `wy_animation_destroy`, `wy_animation_get_info`, `wy_animation_play`,
   `wy_animation_pause`, `wy_animation_stop` and `wy_animation_seek` through
