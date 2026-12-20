@@ -56,6 +56,9 @@ func TestPublicStructSizes(t *testing.T) {
 		{"wy_error", unsafe.Sizeof(cabi.Error{}), 80},
 		{"wy_a11y_info", unsafe.Sizeof(cabi.A11yInfo{}), 48},
 		{"wy_abi_identity", unsafe.Sizeof(cabi.ABIIdentity{}), 120},
+		{"wy_abi_request", unsafe.Sizeof(cabi.ABIRequest{}), 64},
+		{"wy_abi_report", unsafe.Sizeof(cabi.ABIReport{}), 72},
+		{"wy_metadata", unsafe.Sizeof(cabi.Metadata{}), 112},
 		{"wy_app_config", unsafe.Sizeof(cabi.AppConfig{}), 32},
 		{"wy_scale_info", unsafe.Sizeof(cabi.ScaleInfo{}), 80},
 		{"wy_automation_query_desc", unsafe.Sizeof(cabi.AutomationQueryDesc{}), 40},
@@ -334,6 +337,33 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"ABIIdentity.BuildID", unsafe.Offsetof(cabi.ABIIdentity{}.BuildID), 24},
 		{"ABIIdentity.Capabilities", unsafe.Offsetof(cabi.ABIIdentity{}.Capabilities), 56},
 		{"ABIIdentity.Reserved", unsafe.Offsetof(cabi.ABIIdentity{}.Reserved), 88},
+		{"ABIRequest.StructSize", unsafe.Offsetof(cabi.ABIRequest{}.StructSize), 0},
+		{"ABIRequest.ABIMajor", unsafe.Offsetof(cabi.ABIRequest{}.ABIMajor), 4},
+		{"ABIRequest.ABIMinor", unsafe.Offsetof(cabi.ABIRequest{}.ABIMinor), 8},
+		{"ABIRequest.ABIRevision", unsafe.Offsetof(cabi.ABIRequest{}.ABIRevision), 12},
+		{"ABIRequest.RequiredFeatures", unsafe.Offsetof(cabi.ABIRequest{}.RequiredFeatures), 16},
+		{"ABIRequest.Reserved", unsafe.Offsetof(cabi.ABIRequest{}.Reserved), 48},
+		{"ABIReport.StructSize", unsafe.Offsetof(cabi.ABIReport{}.StructSize), 0},
+		{"ABIReport.Status", unsafe.Offsetof(cabi.ABIReport{}.Status), 4},
+		{"ABIReport.LibraryMajor", unsafe.Offsetof(cabi.ABIReport{}.LibraryMajor), 8},
+		{"ABIReport.LibraryMinor", unsafe.Offsetof(cabi.ABIReport{}.LibraryMinor), 12},
+		{"ABIReport.LibraryRevision", unsafe.Offsetof(cabi.ABIReport{}.LibraryRevision), 16},
+		{"ABIReport.LibraryFeatureLevel", unsafe.Offsetof(cabi.ABIReport{}.LibraryFeatureLevel), 20},
+		{"ABIReport.MissingFeatures", unsafe.Offsetof(cabi.ABIReport{}.MissingFeatures), 24},
+		{"ABIReport.Reserved", unsafe.Offsetof(cabi.ABIReport{}.Reserved), 56},
+		{"Metadata.StructSize", unsafe.Offsetof(cabi.Metadata{}.StructSize), 0},
+		{"Metadata.Kind", unsafe.Offsetof(cabi.Metadata{}.Kind), 4},
+		{"Metadata.ID", unsafe.Offsetof(cabi.Metadata{}.ID), 8},
+		{"Metadata.Owner", unsafe.Offsetof(cabi.Metadata{}.Owner), 12},
+		{"Metadata.Flags", unsafe.Offsetof(cabi.Metadata{}.Flags), 16},
+		{"Metadata.ValueKind", unsafe.Offsetof(cabi.Metadata{}.ValueKind), 20},
+		{"Metadata.EventClass", unsafe.Offsetof(cabi.Metadata{}.EventClass), 24},
+		{"Metadata.BaseType", unsafe.Offsetof(cabi.Metadata{}.BaseType), 28},
+		{"Metadata.Name", unsafe.Offsetof(cabi.Metadata{}.Name), 32},
+		{"Metadata.Description", unsafe.Offsetof(cabi.Metadata{}.Description), 48},
+		{"Metadata.MinI64", unsafe.Offsetof(cabi.Metadata{}.MinI64), 64},
+		{"Metadata.MaxI64", unsafe.Offsetof(cabi.Metadata{}.MaxI64), 72},
+		{"Metadata.Reserved", unsafe.Offsetof(cabi.Metadata{}.Reserved), 80},
 		{"ScaleInfo.LayoutWidth", unsafe.Offsetof(cabi.ScaleInfo{}.LayoutWidth), 4},
 		{"ScaleInfo.PhysicalWidth", unsafe.Offsetof(cabi.ScaleInfo{}.PhysicalWidth), 12},
 		{"ScaleInfo.DeviceScale", unsafe.Offsetof(cabi.ScaleInfo{}.DeviceScale), 20},
@@ -514,6 +544,13 @@ func TestDefaultStructSizesPopulated(t *testing.T) {
 	}
 	if cabi.SizeofSurfaceDesc != 40 || uint32(unsafe.Sizeof(cabi.SurfaceDesc{})) != 40 {
 		t.Fatalf("surface desc size = %d/%d, want 40", cabi.SizeofSurfaceDesc, unsafe.Sizeof(cabi.SurfaceDesc{}))
+	}
+	if cabi.SizeofABIRequest != 64 || cabi.SizeofABIReport != 72 || cabi.SizeofMetadata != 112 {
+		t.Fatalf("ABI/registry record sizes = request %d report %d metadata %d, want 64/72/112",
+			cabi.SizeofABIRequest, cabi.SizeofABIReport, cabi.SizeofMetadata)
+	}
+	if cabi.ABIFeatureLevel != 1 {
+		t.Fatalf("ABI feature level = %d, want 1", cabi.ABIFeatureLevel)
 	}
 	if sd := cabi.DefaultSurfaceDesc(); sd.StructSize != 40 || sd.PresentMode != cabi.PresentModeDefault {
 		t.Fatalf("DefaultSurfaceDesc() = %+v, want 40-byte default present mode", sd)

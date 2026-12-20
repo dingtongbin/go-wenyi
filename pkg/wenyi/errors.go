@@ -42,6 +42,29 @@ const (
 	StatusQuery             Status = Status(cabi.ErrQuery)
 )
 
+// Error domains (WY_DOMAIN_*) carried by wy_error.domain and
+// Error.Domain. Unknown/non-domain values map to "unknown" in
+// ErrorDomainName, matching the native contract.
+const (
+	DomainABI         int32 = cabi.DomainABI
+	DomainArgument    int32 = cabi.DomainArgument
+	DomainState       int32 = cabi.DomainState
+	DomainMemory      int32 = cabi.DomainMemory
+	DomainIO          int32 = cabi.DomainIO
+	DomainGPU         int32 = cabi.DomainGPU
+	DomainPlatform    int32 = cabi.DomainPlatform
+	DomainComponent   int32 = cabi.DomainComponent
+	DomainQuery       int32 = cabi.DomainQuery
+	DomainResource    int32 = cabi.DomainResource
+	DomainA11y        int32 = cabi.DomainA11y
+	DomainStyle       int32 = cabi.DomainStyle
+	DomainData        int32 = cabi.DomainData
+	DomainDialog      int32 = cabi.DomainDialog
+	DomainAnimation   int32 = cabi.DomainAnimation
+	DomainDiagnostics int32 = cabi.DomainDiagnostics
+	Domain3D          int32 = cabi.Domain3D
+)
+
 var statusNames = map[Status]string{
 	StatusOK:                "WY_OK",
 	StatusInvalidArgument:   "WY_ERR_INVALID_ARGUMENT",
@@ -81,6 +104,21 @@ func (s Status) Name() string {
 
 // OK reports whether the status is WY_OK.
 func (s Status) OK() bool { return s == StatusOK }
+
+// ErrorDomainName returns the stable native name for an error domain through
+// wy_error_domain_name. Domain* constants mirror WY_DOMAIN_* and map to their
+// names ("abi", "argument", ..., "3d"); unknown domains return "unknown" with a
+// nil error, matching the native contract. The borrowed native string is copied
+// into Go memory before returning.
+func ErrorDomainName(domain int32) (string, error) {
+	api, err := ensureLoaded("")
+	if err != nil {
+		return "", err
+	}
+	return callABIString("wy_error_domain_name", func(out *cabi.Str) int32 {
+		return api.ErrorDomainName(domain, out)
+	})
+}
 
 // Error is a structured binding error: the failed operation, C status and any
 // context error message reported by the wenyi library.

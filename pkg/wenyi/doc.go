@@ -14,6 +14,25 @@
 // router transition, window record, message and task is executed by the native
 // wenyi library.
 //
+// # ABI introspection, content registry and error domains
+//
+// QueryABIInfo remains the canonical wy_abi_query identity snapshot, while
+// CheckABI, SupportsABI, ABIBuildID and ABILockHash wrap wy_abi_check,
+// wy_abi_supports, wy_abi_build_id and wy_abi_lock_hash with ABIRequest,
+// ABIReport and ABIFeature constants mirroring wy_abi_request, wy_abi_report
+// and WY_FEATURE_*. On an ABI mismatch CheckABI returns the populated report
+// (library version, feature level and MissingFeatures) plus a structured
+// *Error carrying StatusABITooOld or StatusABIFeatureMissing. RegistryCount,
+// RegistryAt and RegistryGet wrap wy_registry_count/at/get over the native
+// content registry and return RegistryMetadata descriptors mirroring
+// wy_metadata; RegistryKind mirrors WY_REGISTRY_*, MetaFlag* mirrors
+// WY_META_FLAG_*, and borrowed Name/Description strings are copied into Go
+// memory. The native content registry is distinct from the per-App kit/
+// component registry and adds no package-global Go state. ErrorDomainName
+// wraps wy_error_domain_name with Domain* constants mirroring WY_DOMAIN_*;
+// unknown domains return "unknown" with a nil error. Build IDs, lock hashes,
+// registry strings and domain names are copied before returning.
+//
 // # Owner thread
 //
 // The wenyi context and application runtime are owner-thread confined. NewApp

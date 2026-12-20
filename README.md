@@ -104,7 +104,12 @@ route (`wy_component_set_many`, `wy_component_get_many`, `wy_component_reset`,
 `wy_data_item`/`wy_data_provider` (`DataItem`/`DataProvider`), the
 `wy_data_count_fn`/`wy_data_item_fn`/`wy_data_text_fn` callback slots, and the
 mirrored `WY_PROP_DATA_PROVIDER`/`OVERSCAN`/`RECYCLE`/`VARIABLE_HEIGHT` and
-`WY_QUERY_DATA_PROVIDER` constants.
+`WY_QUERY_DATA_PROVIDER` constants. The ABI check/support, identity-string,
+error-domain and content-registry route (`wy_abi_check`, `wy_abi_supports`,
+`wy_abi_build_id`, `wy_abi_lock_hash`, `wy_error_domain_name`,
+`wy_registry_count`, `wy_registry_at`, `wy_registry_get`) is bound with
+`wy_abi_request`, `wy_abi_report` and `wy_metadata` mirrors and the
+`ABI*`, `Registry*`, `Domain*` and `MetaFlag*` constants.
 Callback registration uses one process-wide `purego.NewCallback` thunk per C
 callback signature and an integer-id closure registry, so native callback slots
 are bounded by the ABI signature count rather than subscriptions/instances.
@@ -142,6 +147,7 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_component_event` | 304 | |
 | `wy_query_item` | 216 | |
 | `wy_error` / `wy_abi_identity` | 80 / 120 | |
+| `wy_abi_request` / `wy_abi_report` / `wy_metadata` | 64 / 72 / 112 | ABI negotiation records and content-registry metadata; all field offsets checked |
 | `wy_a11y_info` / `wy_app_config` / `wy_scale_info` | 48 / 32 / 80 | |
 | `wy_system_theme` / `wy_info` / `wy_window_metrics` | 28 / 104 / 36 | public platform/capability and window metric records |
 | `wy_window_chrome_metrics` | 20 | custom titlebar geometry; fields at offsets 4/8/12/16 |
@@ -170,6 +176,8 @@ buffers are copied before returning to Go.
 ├── pkg/wenyi/                         public Go binding package (`wenyi`)
 │   ├── doc.go, errors.go, loader.go   library resolution, purego binding load, status/error
 │   ├── loader_android.go, loader_notandroid.go  /proc/self/maps Android native library dir discovery
+│   ├── abi.go                         ABI check/supports/build-id/lock-hash helpers
+│   ├── content_registry.go            native content-registry count/at/get metadata queries
 │   ├── platform.go                    PlatformInfo, WindowMetrics, SetIMEArea, SetFullscreen, cap bits
 │   ├── window_controls.go             native window state/focus/cursor/capture/a11y/parent/modal controls
 │   ├── presentation.go                zoom, displays, scale info, present modes, context resize
@@ -796,6 +804,40 @@ line metrics to the native library:
   surface native `StatusInvalidArgument` errors, closed or nil Apps return
   `StatusInvalidHandle`, and off-owner-thread calls return
   `StatusWrongThread`. No theme or package-global state is involved.
+
+### ABI introspection, content registry and error domains
+
+- `QueryABIInfo()` remains the canonical `wy_abi_query` identity snapshot.
+  `CheckABI(ABIRequest) (ABIReport, error)` wraps `wy_abi_check`: the request
+  requires the library major version, a minor/revision no newer than the
+  library's, and every bit in `RequiredFeatures` (256-bit `wy_caps` layout).
+  On a mismatch it returns the populated `ABIReport` (library version, feature
+  level and `MissingFeatures`) together with a structured `*Error` carrying
+  `StatusABITooOld` or `StatusABIFeatureMissing`. `ABIRequest` and `ABIReport`
+  mirror `wy_abi_request` (64 bytes) and `wy_abi_report` (72 bytes);
+  `ABIFeatureLevel` mirrors `WY_ABI_FEATURE_LEVEL` and `ABIFeature*` constants
+  mirror `WY_FEATURE_*`.
+- `SupportsABI(ABIFeature) bool` wraps `wy_abi_supports` for feature indices
+  0..255 (false for unsupported/unknown/out-of-range bits). `ABIBuildID()` and
+  `ABILockHash()` wrap `wy_abi_build_id` and `wy_abi_lock_hash`, copying the
+  borrowed `wy_str` bytes into Go strings; the same values remain available in
+  `ABIInfo.BuildID` and `ABIInfo.LockHash`.
+- `RegistryCount(kind RegistryKind, owner uint32) (uint32, error)`,
+  `RegistryAt(kind, owner, index) (RegistryMetadata, error)` and
+  `RegistryGet(kind, owner, id) (RegistryMetadata, error)` wrap
+  `wy_registry_count`/`wy_registry_at`/`wy_registry_get` over the native static
+  content registry. `RegistryKind` mirrors `WY_REGISTRY_*`,
+  `MetaFlag*` mirrors `WY_META_FLAG_*`, and `RegistryMetadata` mirrors
+  `wy_metadata` (112 bytes) with `Name`/`Description` copied out of static
+  borrowed storage. `owner` is the component type ID for type-scoped tables or
+  0 for global catalogs. This native content registry is distinct from the
+  per-App kit/component registry (`App.Use`, `App.RegisterComponent`) and adds
+  no package-global Go state; invalid kinds/owners/IDs/indices surface the
+  native statuses (`StatusInvalidArgument`/`StatusNotFound`).
+- `ErrorDomainName(domain int32) (string, error)` wraps
+  `wy_error_domain_name`; `Domain*` constants mirror `WY_DOMAIN_*` (`abi`,
+  `argument`, ..., `3d`), unknown domains return `"unknown"` with a nil error
+  matching the native contract, and the returned borrowed string is copied.
 
 ### Application runtime (`wenyi_app.h`, all 123 functions)
 
