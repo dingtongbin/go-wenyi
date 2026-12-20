@@ -238,6 +238,21 @@ func TestInputAndTextAreaMethods(t *testing.T) {
 	if err := input.SetReadOnly(false); err != nil {
 		t.Fatalf("SetReadOnly false: %v", err)
 	}
+	if input.Secure() {
+		t.Fatal("Secure should start false")
+	}
+	if err := input.SetSecure(true); err != nil {
+		t.Fatalf("SetSecure: %v", err)
+	}
+	if !input.Secure() {
+		t.Fatal("Secure should be true")
+	}
+	if err := input.SetSecure(false); err != nil || input.Secure() {
+		t.Fatalf("SetSecure false: err=%v secure=%v", err, input.Secure())
+	}
+	if (&Element{}).Secure() {
+		t.Fatal("zero Element.Secure() should be false")
+	}
 
 	area := NewTextArea(root, "Notes", "line1\nline2", NewStyle().Width(200).Height(80), TextStyle{})
 	if area.Err() != nil {

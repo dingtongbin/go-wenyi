@@ -1092,6 +1092,17 @@ func (e *Element) ReadOnly() bool {
 	return err == nil && v
 }
 
+// SetSecure toggles WY_PROP_SECURE (masked password text input).
+func (e *Element) SetSecure(v bool) error {
+	return e.setBoolProp(cabi.PropSecure, v, "Element.SetSecure")
+}
+
+// Secure returns WY_PROP_SECURE.
+func (e *Element) Secure() bool {
+	v, err := e.getBoolProp(cabi.PropSecure, "Element.Secure")
+	return err == nil && v
+}
+
 // Clear invokes WY_ACTION_CLEAR.
 func (e *Element) Clear() error {
 	return e.invokeNoArgs(cabi.ActionClear)
