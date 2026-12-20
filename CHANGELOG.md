@@ -6,6 +6,21 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Built-in Term component (type 27): mirrored `WY_TYPE_TERM`, `WY_EVENT_CLASS_TERM`,
+  `WY_COMPONENT_EVENT_TERM_*`, `WY_PROP_TERM_*`, `WY_ACTION_CLEAR_SELECTION`,
+  `WY_ACTION_TERM_*`, `WY_QUERY_TERM_*`, cell/row/metrics/selection/search/link
+  flags and `wy_component_term_*` record layouts in `internal/cabi` with ABI
+  size/offset tests. Added `NewTerm`/`NewTermE`, typed `*Element` Term
+  actions, property accessors, query methods (`CellAt`, `RowAt`/`RowText`,
+  `TermMetrics`, `Selection`, `SelectedText`, `SearchMatches`, `Links`,
+  `LinkAt`, `AccessibilityLines`, `AccessibilityCells`, `PaletteColor`) that
+  copy borrowed callback-scoped text/data into Go values, typed event
+  subscriptions (`OnTermOutput`, `OnTermTitleChanged`, `OnTermBell`,
+  `OnTermClipboard`, `OnTermResize`, `OnTermLinkActivated`,
+  `OnTermSearchChanged`), Term tree kind `"term"`, and deterministic headless
+  tests for ANSI output, grid/metrics, selection, search, palette, links,
+  scrollback/modes, events, local per-element state and invalid/stale handles.
+  No theme or package-global component state was added.
 - Component tree queries and typed snapshots: `Element.Children`, `Parent`,
   `Bounds`, `ComputedStyle` (`StyleSnapshot`/`StyleLength`/`LengthKind`),
   `StyleState`, `State`, `A11y` (`A11yInfo` and `A11yFlag*` constants), `Slots`,

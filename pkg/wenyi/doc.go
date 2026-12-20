@@ -39,12 +39,22 @@
 // # Component tree queries
 //
 // Element exposes Children, Parent, Bounds, ComputedStyle, StyleState, State,
-// A11y, Slots and Wrap over the public wy_component_query surface, and Window
-// exposes Wrap plus TreeSnapshot, a typed tree built from those queries with
-// FindByID, FindByDebugName, FindByPath and PrettyJSON helpers. Queries are
-// read-only and owner-thread confined. StyleState calls WY_QUERY_STYLE_STATE
-// directly; the current native type query contract omits that id, so it
-// currently returns a structured StatusNotFound error.
+// A11y, Slots, Term cell/row/metrics/selection/search/link queries and Wrap
+// over the public wy_component_query surface, and Window exposes Wrap plus
+// TreeSnapshot, a typed tree built from those queries with FindByID,
+// FindByDebugName, FindByPath and PrettyJSON helpers. Queries are read-only
+// and owner-thread confined.
+//
+// # Terminal component (type 27)
+//
+// NewTerm creates the built-in Term component. Element exposes typed terminal
+// actions (Write, SendText, Paste, Resize, Fit, SetCellSize, scrolling,
+// selection, search, links, palette, reset and output draining), typed
+// property accessors (WY_PROP_TERM_* including explicit local colors) and
+// event subscriptions (OnTermOutput, OnTermTitleChanged, OnTermBell,
+// OnTermClipboard, OnTermResize, OnTermLinkActivated, OnTermSearchChanged).
+// All query and event data is copied out of borrowed callback-scoped memory.
+// Terminal state is per-element; no theme or package-global state exists.
 //
 // # Diagnostics
 //

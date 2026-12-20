@@ -572,6 +572,8 @@ func componentKindName(typeID uint32) string {
 		return "column"
 	case cabi.TypeContainer:
 		return "container"
+	case cabi.TypeTerm:
+		return "term"
 	default:
 		return ""
 	}
