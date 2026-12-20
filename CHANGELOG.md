@@ -6,6 +6,8 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Input secure flag wrappers: `Element.SetSecure(bool)` and
+  `Element.Secure()` map `WY_PROP_SECURE` for masked password fields.
 - Native file-dialog wrappers in `pkg/wenyi`: `Window.OpenFileDialog` and
   `Window.SaveFileDialog` with `FileDialogOptions`, `DialogFilter` and an
   owner-thread async `FileDialogCallback` (one pending dialog per window,
