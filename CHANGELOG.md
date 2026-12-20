@@ -6,6 +6,25 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Advanced Canvas draw bindings (issue #29): bound
+  `wy_canvas_set_transform`, `wy_canvas_concat_transform`,
+  `wy_canvas_set_blend`, `wy_canvas_set_blur`, `wy_canvas_set_shadow`,
+  `wy_canvas_fill_gradient` and `wy_canvas_draw_image_nine` through purego;
+  mirrored `wy_gradient_stop` (8 bytes) and `wy_gradient` (56 bytes) with full
+  size/offset checks in `layout_test.go`, `WY_GRADIENT_*` type/spread
+  constants, `wy_blend_mode` and `wy_fill_rule` constants. Added `Point`,
+  `BlendMode` (`BlendSrcOver`, `BlendPlus`, `BlendMultiply`, `BlendScreen`,
+  `BlendOverlay`), `FillRule` (`FillNonZero`, `FillEvenOdd`), `GradientType`,
+  `GradientSpread`, `GradientStop`, `Gradient` and `CanvasDraw` methods
+  `SetTransform`, `ConcatTransform`, `SetBlend`, `SetBlur`, `SetShadow`,
+  `FillGradient` and `DrawImageNine` (four-value top/right/bottom/left
+  insets). Arguments and texture/filter handles are validated with structured
+  `StatusInvalidArgument` errors that preserve the first error and skip the
+  native call; the core retains all drawing, gradient, blend, blur, shadow and
+  nine-patch behavior with no Go runtime logic, theme or package-global state.
+  Deterministic tests cover ABI layout/constants, exact argument marshaling,
+  headless gradient/nine-slice/transform/blend/blur/shadow rendering,
+  invalid/foreign/released/stale cases, and update README/package docs.
 - Context/window stats, damage rects, window list, clipboard text and raw
   hit-test bindings (issue #28): bound `wy_context_get_frame_stats`,
   `wy_window_get_frame_stats`, `wy_context_get_present_stats`,

@@ -145,6 +145,25 @@ const (
 	TextAlignRight  TextAlign = TextAlign(cabi.TextAlignRight)
 )
 
+// BlendMode mirrors wy_blend_mode for Canvas compositing and styles.
+type BlendMode int32
+
+const (
+	BlendSrcOver  BlendMode = BlendMode(cabi.BlendSrcOver)
+	BlendPlus     BlendMode = BlendMode(cabi.BlendPlus)
+	BlendMultiply BlendMode = BlendMode(cabi.BlendMultiply)
+	BlendScreen   BlendMode = BlendMode(cabi.BlendScreen)
+	BlendOverlay  BlendMode = BlendMode(cabi.BlendOverlay)
+)
+
+// FillRule mirrors wy_fill_rule and selects the nonzero or even-odd path rule.
+type FillRule int32
+
+const (
+	FillNonZero FillRule = FillRule(cabi.FillNonZero)
+	FillEvenOdd FillRule = FillRule(cabi.FillEvenOdd)
+)
+
 // State identifies a component style state (WY_STYLE_STATE_*).
 type State int32
 
@@ -160,6 +179,13 @@ const (
 
 // Font is a font handle owned by the App/context. 0 selects the default font.
 type Font uint64
+
+// Point is a 2D point in canvas or layout units.
+type Point struct {
+	X, Y float32
+}
+
+func (p Point) toC() cabi.Point { return cabi.Point{X: p.X, Y: p.Y} }
 
 // Rect is an axis-aligned rectangle in layout units.
 type Rect struct {

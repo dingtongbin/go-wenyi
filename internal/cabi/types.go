@@ -140,6 +140,20 @@ const (
 	ImageFilterLinear  int32 = 1
 )
 
+// Gradient types (wy_gradient_type).
+const (
+	GradientLinear int32 = 0
+	GradientRadial int32 = 1
+	GradientConic  int32 = 2
+)
+
+// Gradient spread modes (wy_gradient_spread).
+const (
+	GradientPad     int32 = 0
+	GradientRepeat  int32 = 1
+	GradientReflect int32 = 2
+)
+
 // Display values (wy_display).
 const (
 	DisplayBlock  int32 = 0
@@ -1166,6 +1180,25 @@ type TextureDesc struct {
 	Format     int32
 }
 
+// GradientStop is wy_gradient_stop.
+type GradientStop struct {
+	Offset float32
+	Color  Color
+}
+
+// Gradient is wy_gradient.
+type Gradient struct {
+	StructSize uint32
+	Type       int32
+	Spread     int32
+	Start      Point
+	End        Point
+	Radius     float32
+	Angle      float32
+	Stops      *GradientStop
+	StopCount  uint32
+}
+
 // Stroke is wy_stroke.
 type Stroke struct {
 	StructSize uint32
@@ -1540,6 +1573,8 @@ var (
 	SizeofPresentStats        = uint32(unsafe.Sizeof(PresentStats{}))
 	SizeofCanvasDesc          = uint32(unsafe.Sizeof(CanvasDesc{}))
 	SizeofTextureDesc         = uint32(unsafe.Sizeof(TextureDesc{}))
+	SizeofGradientStop        = uint32(unsafe.Sizeof(GradientStop{}))
+	SizeofGradient            = uint32(unsafe.Sizeof(Gradient{}))
 	SizeofStroke              = uint32(unsafe.Sizeof(Stroke{}))
 	SizeofValue               = uint32(unsafe.Sizeof(Value{}))
 	SizeofProp                = uint32(unsafe.Sizeof(Prop{}))

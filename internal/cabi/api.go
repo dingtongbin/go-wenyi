@@ -162,30 +162,37 @@ type API struct {
 	NodeDestroy     func(ctx unsafe.Pointer, node uint64)
 
 	// Canvas and raw scene node helpers.
-	CanvasCreate     func(ctx unsafe.Pointer, parent uint64, desc *CanvasDesc) uint64
-	NodeSetVisible   func(ctx unsafe.Pointer, node uint64, visible uint8) int32
-	CanvasBegin      func(ctx unsafe.Pointer, node uint64) unsafe.Pointer
-	CanvasEnd        func(canvas unsafe.Pointer) int32
-	CanvasSave       func(canvas unsafe.Pointer) int32
-	CanvasRestore    func(canvas unsafe.Pointer) int32
-	CanvasTranslate  func(canvas unsafe.Pointer, x, y float32)
-	CanvasScale      func(canvas unsafe.Pointer, sx, sy float32)
-	CanvasRotate     func(canvas unsafe.Pointer, radians float32)
-	CanvasSetOpacity func(canvas unsafe.Pointer, opacity float32)
-	CanvasBeginPath  func(canvas unsafe.Pointer)
-	CanvasMoveTo     func(canvas unsafe.Pointer, x, y float32)
-	CanvasLineTo     func(canvas unsafe.Pointer, x, y float32)
-	CanvasQuadTo     func(canvas unsafe.Pointer, cx, cy, x, y float32)
-	CanvasCubicTo    func(canvas unsafe.Pointer, c1x, c1y, c2x, c2y, x, y float32)
-	CanvasClose      func(canvas unsafe.Pointer)
-	CanvasRect       func(canvas unsafe.Pointer, rect Rect, rx, ry float32)
-	CanvasCircle     func(canvas unsafe.Pointer, cx, cy, r float32)
-	CanvasEllipse    func(canvas unsafe.Pointer, cx, cy, rx, ry float32)
-	CanvasFill       func(canvas unsafe.Pointer, color Color, rule int32)
-	CanvasStroke     func(canvas unsafe.Pointer, stroke *Stroke)
-	CanvasClip       func(canvas unsafe.Pointer, rule int32)
-	CanvasDrawImage  func(canvas unsafe.Pointer, texture uint64, dst Rect, src Rect, tint Color, filter int32)
-	CanvasDrawText   func(canvas unsafe.Pointer, utf8 *byte, length uint32, pos Point, style *TextStyle)
+	CanvasCreate          func(ctx unsafe.Pointer, parent uint64, desc *CanvasDesc) uint64
+	NodeSetVisible        func(ctx unsafe.Pointer, node uint64, visible uint8) int32
+	CanvasBegin           func(ctx unsafe.Pointer, node uint64) unsafe.Pointer
+	CanvasEnd             func(canvas unsafe.Pointer) int32
+	CanvasSave            func(canvas unsafe.Pointer) int32
+	CanvasRestore         func(canvas unsafe.Pointer) int32
+	CanvasSetTransform    func(canvas unsafe.Pointer, transform *float32)
+	CanvasConcatTransform func(canvas unsafe.Pointer, transform *float32)
+	CanvasTranslate       func(canvas unsafe.Pointer, x, y float32)
+	CanvasScale           func(canvas unsafe.Pointer, sx, sy float32)
+	CanvasRotate          func(canvas unsafe.Pointer, radians float32)
+	CanvasSetOpacity      func(canvas unsafe.Pointer, opacity float32)
+	CanvasSetBlend        func(canvas unsafe.Pointer, mode int32)
+	CanvasSetBlur         func(canvas unsafe.Pointer, radius float32)
+	CanvasSetShadow       func(canvas unsafe.Pointer, offsetX, offsetY, blur float32, color Color)
+	CanvasBeginPath       func(canvas unsafe.Pointer)
+	CanvasMoveTo          func(canvas unsafe.Pointer, x, y float32)
+	CanvasLineTo          func(canvas unsafe.Pointer, x, y float32)
+	CanvasQuadTo          func(canvas unsafe.Pointer, cx, cy, x, y float32)
+	CanvasCubicTo         func(canvas unsafe.Pointer, c1x, c1y, c2x, c2y, x, y float32)
+	CanvasClose           func(canvas unsafe.Pointer)
+	CanvasRect            func(canvas unsafe.Pointer, rect Rect, rx, ry float32)
+	CanvasCircle          func(canvas unsafe.Pointer, cx, cy, r float32)
+	CanvasEllipse         func(canvas unsafe.Pointer, cx, cy, rx, ry float32)
+	CanvasFill            func(canvas unsafe.Pointer, color Color, rule int32)
+	CanvasFillGradient    func(canvas unsafe.Pointer, gradient *Gradient, rule int32)
+	CanvasStroke          func(canvas unsafe.Pointer, stroke *Stroke)
+	CanvasClip            func(canvas unsafe.Pointer, rule int32)
+	CanvasDrawImage       func(canvas unsafe.Pointer, texture uint64, dst Rect, src Rect, tint Color, filter int32)
+	CanvasDrawImageNine   func(canvas unsafe.Pointer, texture uint64, dst Rect, src Rect, insets Insets, tint Color, filter int32)
+	CanvasDrawText        func(canvas unsafe.Pointer, utf8 *byte, length uint32, pos Point, style *TextStyle)
 }
 
 // Bind resolves every required public symbol from handle and registers typed
@@ -347,10 +354,15 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_canvas_end", &api.CanvasEnd)
 	bindFn("wy_canvas_save", &api.CanvasSave)
 	bindFn("wy_canvas_restore", &api.CanvasRestore)
+	bindFn("wy_canvas_set_transform", &api.CanvasSetTransform)
+	bindFn("wy_canvas_concat_transform", &api.CanvasConcatTransform)
 	bindFn("wy_canvas_translate", &api.CanvasTranslate)
 	bindFn("wy_canvas_scale", &api.CanvasScale)
 	bindFn("wy_canvas_rotate", &api.CanvasRotate)
 	bindFn("wy_canvas_set_opacity", &api.CanvasSetOpacity)
+	bindFn("wy_canvas_set_blend", &api.CanvasSetBlend)
+	bindFn("wy_canvas_set_blur", &api.CanvasSetBlur)
+	bindFn("wy_canvas_set_shadow", &api.CanvasSetShadow)
 	bindFn("wy_canvas_begin_path", &api.CanvasBeginPath)
 	bindFn("wy_canvas_move_to", &api.CanvasMoveTo)
 	bindFn("wy_canvas_line_to", &api.CanvasLineTo)
@@ -361,9 +373,11 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_canvas_circle", &api.CanvasCircle)
 	bindFn("wy_canvas_ellipse", &api.CanvasEllipse)
 	bindFn("wy_canvas_fill", &api.CanvasFill)
+	bindFn("wy_canvas_fill_gradient", &api.CanvasFillGradient)
 	bindFn("wy_canvas_stroke", &api.CanvasStroke)
 	bindFn("wy_canvas_clip", &api.CanvasClip)
 	bindFn("wy_canvas_draw_image", &api.CanvasDrawImage)
+	bindFn("wy_canvas_draw_image_nine", &api.CanvasDrawImageNine)
 	bindFn("wy_canvas_draw_text", &api.CanvasDrawText)
 
 	bindAppRuntime(api, bindFn)

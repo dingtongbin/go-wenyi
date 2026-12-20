@@ -81,7 +81,10 @@ observability route (`wy_context_get_frame_stats`, `wy_context_get_present_stats
 `wy_context_get_window`, `wy_window_get_frame_stats`,
 `wy_window_get_present_stats`, `wy_window_get_damage_rects`), clipboard text
 read/write (`wy_context_clipboard_read_text`/`write_text`) and raw scene
-hit-testing (`wy_context_hit_test`) and the public
+hit-testing (`wy_context_hit_test`), the advanced Canvas draw route
+(`wy_canvas_set_transform`/`concat_transform`, `wy_canvas_set_blend`/
+`set_blur`/`set_shadow`, `wy_canvas_fill_gradient` and
+`wy_canvas_draw_image_nine`) and the public
 diagnostics tier (dumps, snapshots, hit-test, automation, debug command,
 replay, waits, diff, bundle, redaction, crash context/handler and input
 injection).
@@ -114,6 +117,7 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_window_event` | 32 | |
 | `wy_dialog_filter` / `wy_file_dialog_desc` / `wy_message_dialog_desc` | 24 / 40 / 48 | native dialog descriptors |
 | `wy_canvas_desc` / `wy_stroke` | 276 / 40 | |
+| `wy_gradient_stop` / `wy_gradient` | 8 / 56 | gradient stop and fill descriptor; all field offsets checked |
 | `wy_str` / `wy_value` / `wy_prop` | 16 / 128 / 136 | |
 | `wy_component_desc` / `wy_component_info` | 144 / 72 | |
 | `wy_component_event` | 304 | |
@@ -477,8 +481,9 @@ func main() {
 
 ### Values and builders
 
-`Color` (`RGB`, `RGBA`, `HexColor`, `WithAlpha`, `String`), `Font`, `Rect`,
-`Style` (`NewStyle`), `TextStyle` (`NewTextStyle`).
+`Color` (`RGB`, `RGBA`, `HexColor`, `WithAlpha`, `String`), `Font`, `Point`,
+`Rect`, `FillRule`, `BlendMode`, `GradientType`, `GradientSpread`,
+`GradientStop`, `Gradient`, `Style` (`NewStyle`), `TextStyle` (`NewTextStyle`).
 
 `Style` is an opaque value matching `wy_style`; the zero `Style{}` and
 `TextStyle{}` are valid and normalize to native defaults. All contract builders
@@ -494,7 +499,10 @@ are implemented: `Display`, `Position`, `Absolute`, `Relative`, `Width`,
 
 Enums: `Display*`, `Position*`, `Align*`, `Justify*`, `Overflow*`, `Cursor*`,
 `TextAlign*`, `State*` (`StateNormal`=1 .. `StateError`=7), `Renderer*`,
-`A11yRole*`.
+`A11yRole*`, `BlendMode*` (`BlendSrcOver`=0 .. `BlendOverlay`=4),
+`FillRule*` (`FillNonZero`/`FillEvenOdd`), `GradientType*`
+(`GradientLinear`/`GradientRadial`/`GradientConic`) and `GradientSpread*`
+(`GradientPad`/`GradientRepeat`/`GradientReflect`).
 
 ### App and Window
 
@@ -1095,11 +1103,39 @@ Focus requirements and event ordering for deterministic tests:
 
 `NewCanvas(parent, style)` creates a raw `wy_canvas_create` node.
 `Canvas.Update(draw)` calls `wy_canvas_begin` (resetting the previous display
-list), invokes `CanvasDraw` (`Save`, `Restore`, `Translate`, `Scale`, `Rotate`,
-`SetOpacity`, `BeginPath`, `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`,
-`ClosePath`, `Rect`, `Circle`, `Ellipse`, `Fill`, `Stroke`, `Clip`, `DrawImage`,
-`DrawText`) and calls `wy_canvas_end`. Canvas nodes do not implement a second UI
-runtime; hit-testing/event routing stays with the parent component.
+list), invokes `CanvasDraw` (`Save`, `Restore`, `SetTransform`,
+`ConcatTransform`, `Translate`, `Scale`, `Rotate`, `SetOpacity`, `SetBlend`,
+`SetBlur`, `SetShadow`, `BeginPath`, `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`,
+`ClosePath`, `Rect`, `Circle`, `Ellipse`, `Fill`, `FillGradient`, `Stroke`,
+`Clip`, `DrawImage`, `DrawImageNine`, `DrawText`) and calls `wy_canvas_end`.
+Canvas nodes do not implement a second UI runtime; hit-testing/event routing
+stays with the parent component.
+
+- `SetTransform([6]float32)` and `ConcatTransform([6]float32)` wrap
+  `wy_canvas_set_transform` and `wy_canvas_concat_transform` with the
+  column-major affine matrix `[a, b, c, d, e, f]`.
+- `SetBlend(BlendMode)`, `SetBlur(radius)` and
+  `SetShadow(offsetX, offsetY, blur, color)` wrap `wy_canvas_set_blend`,
+  `wy_canvas_set_blur` and `wy_canvas_set_shadow`; blur and shadow state are
+  saved/restored with `Save`/`Restore`.
+- `FillGradient(gradient Gradient, rule FillRule)` wraps
+  `wy_canvas_fill_gradient`. `Gradient` carries `Type` (`GradientType`),
+  `Spread` (`GradientSpread`), `Start`/`End` `Point`, `Radius`, `Angle` and
+  `Stops []GradientStop` (`Offset` in 0..1 plus `Color`); the core copies the
+  stops. Invalid types, spreads, stop counts/offsets, radial radii, fill rules
+  or non-finite geometry record a structured `*Error` returned by
+  `Canvas.Update`.
+- `DrawImageNine(texture, dst, src, insets, tint, filter)` wraps
+  `wy_canvas_draw_image_nine`; `insets` is `[4]float32` in top, right, bottom,
+  left order and is source-relative. Zero `src` width or height selects the
+  full texture; invalid textures, filters, rectangles, insets or slices record
+  a structured `*Error` returned by `Canvas.Update` and skip the native call.
+  `SetTransform`, `ConcatTransform`, `SetBlend`, `SetBlur` and `SetShadow`
+  likewise validate and record the first `StatusInvalidArgument` error without
+  calling native code.
+- `Point`, `BlendMode`, `FillRule`, `GradientType`, `GradientSpread`,
+  `GradientStop` and `Gradient` mirror the public C value/enum records; no
+  theme or package-global Canvas state is involved.
 
 ### Textures and Image nodes
 
@@ -1130,7 +1166,9 @@ with purego (`CGO_ENABLED=0` desktop builds unchanged):
 - `(*CanvasDraw).DrawImage(texture, dst, src, tint, filter)` wraps
   `wy_canvas_draw_image`. `filter` selects `ImageFilterNearest` or
   `ImageFilterLinear`; invalid textures, foreign-app textures, bad filters and
-  non-finite rectangles record a structured error returned by `Canvas.Update`.
+  non-finite or negative rectangles record a structured error returned by
+  `Canvas.Update`. `DrawImageNine` draws scalable nine-patch textures with the
+  same texture/filter validation plus inset/slice validation.
 
 Texture creation, image nodes and `Release` are owner-thread confined and
 return structured `StatusWrongThread`/`StatusInvalidHandle` errors otherwise.
@@ -1591,7 +1629,14 @@ Coverage includes:
   blocking real dialog is opened);
 - programmatic activate/toggle/value/selection/text callbacks, pointer
   injection for hover/pressed/focus/enabled, unsubscribe and close cleanup;
-- Canvas recording and tree presence;
+- Canvas recording and tree presence; advanced Canvas draw wrappers
+  (`SetTransform`, `ConcatTransform`, `SetBlend`, `SetBlur`, `SetShadow`,
+  `FillGradient`, `DrawImageNine`): `wy_gradient_stop`/`wy_gradient` ABI
+  size/offset checks (8/56 bytes), mirrored blend/fill/gradient constants,
+  exact native argument/call-path capture, gradient and nine-patch pixel
+  verification, transform/blend/blur/shadow render paths, and structured
+  invalid/non-finite/foreign/released/stale-handle validation with no native
+  call on rejected inputs;
 - per-App registry isolation, duplicate rejection, rollback on failed and
   panicking installs, mixed kit + base creation;
 - full `wenyi_app.h` ABI surface coverage: 123/123 public runtime symbols bound
