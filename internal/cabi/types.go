@@ -739,10 +739,91 @@ const (
 	A11yRoleMenuItem int32 = 19
 )
 
+// Easing values for wy_animation_key.easing (WY_EASING_*).
+const (
+	EasingLinear    uint32 = 0
+	EasingEaseIn    uint32 = 1
+	EasingEaseOut   uint32 = 2
+	EasingEaseInOut uint32 = 3
+	EasingStep      uint32 = 4
+)
+
+// Animation states for wy_animation_info.state (WY_ANIMATION_STATE_*).
+const (
+	AnimationStateIdle      uint32 = 0
+	AnimationStatePlaying   uint32 = 1
+	AnimationStatePaused    uint32 = 2
+	AnimationStateCompleted uint32 = 3
+	AnimationStateStopped   uint32 = 4
+)
+
+// Animation playback directions for wy_animation_desc.direction
+// (WY_ANIMATION_DIRECTION_*).
+const (
+	AnimationDirectionNormal           uint32 = 0
+	AnimationDirectionReverse          uint32 = 1
+	AnimationDirectionAlternate        uint32 = 2
+	AnimationDirectionAlternateReverse uint32 = 3
+)
+
+// Animation fill modes for wy_animation_desc.fill_mode (WY_ANIMATION_FILL_*).
+const (
+	AnimationFillNone      uint32 = 0
+	AnimationFillForwards  uint32 = 1
+	AnimationFillBackwards uint32 = 2
+	AnimationFillBoth      uint32 = 3
+)
+
 // Item flags carried by wy_data_item.flags (WY_DATA_ITEM_FLAG_*).
 const (
 	DataItemFlagDisabled  uint32 = 1 << 0
 	DataItemFlagSeparator uint32 = 1 << 1
+)
+
+// AnimationKey is wy_animation_key (168 bytes).
+type AnimationKey struct {
+	StructSize uint32
+	Flags      uint32
+	Prop       uint32
+	Easing     uint32
+	Time       float64
+	Value      Value
+	Reserved   [2]uint64
+}
+
+// AnimationDesc is wy_animation_desc (88 bytes).
+type AnimationDesc struct {
+	StructSize     uint32
+	Flags          uint32
+	Target         uint64
+	KeyCount       uint32
+	Reserved0      uint32
+	Keys           *AnimationKey
+	DurationMS     uint32
+	DelayMS        uint32
+	IterationCount uint32
+	Direction      uint32
+	FillMode       uint32
+	Reserved1      uint32
+	Reserved       [4]uint64
+}
+
+// AnimationInfo is wy_animation_info (40 bytes).
+type AnimationInfo struct {
+	StructSize    uint32
+	State         uint32
+	CurrentTimeMS uint32
+	DurationMS    uint32
+	Iteration     uint32
+	Flags         uint32
+	Reserved      [2]uint64
+}
+
+// Animation min sizes mirror WY_ANIMATION_*_MIN_SIZE.
+var (
+	AnimationKeyMinSize  = uint32(unsafe.Sizeof(AnimationKey{}))
+	AnimationDescMinSize = uint32(unsafe.Sizeof(AnimationDesc{}))
+	AnimationInfoMinSize = uint32(unsafe.Sizeof(AnimationInfo{}))
 )
 
 // DataItem is wy_data_item. Strings are borrowed for the duration of the
@@ -1636,6 +1717,9 @@ var (
 	SizeofScaleInfo           = uint32(unsafe.Sizeof(ScaleInfo{}))
 	SizeofDataItem            = uint32(unsafe.Sizeof(DataItem{}))
 	SizeofDataProvider        = uint32(unsafe.Sizeof(DataProvider{}))
+	SizeofAnimationKey        = uint32(unsafe.Sizeof(AnimationKey{}))
+	SizeofAnimationDesc       = uint32(unsafe.Sizeof(AnimationDesc{}))
+	SizeofAnimationInfo       = uint32(unsafe.Sizeof(AnimationInfo{}))
 )
 
 // TextMetricsMinSize mirrors WY_TEXT_METRICS_MIN_SIZE.

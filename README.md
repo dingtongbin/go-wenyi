@@ -151,6 +151,7 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_component_term_search_match` | 48 | terminal search match record |
 | `wy_component_term_link` | 48 | terminal hyperlink span record |
 | `wy_data_item` / `wy_data_provider` | 72 / 56 | List/ContextMenu data provider rows and descriptor |
+| `wy_animation_key` / `wy_animation_desc` / `wy_animation_info` | 168 / 88 / 40 | 2D property animation key, descriptor and info; all field offsets checked |
 
 Every descriptor created by the binding sets `struct_size` to the exact record
 size. String C arguments are NUL-terminated (or explicit-length) and kept alive
@@ -183,6 +184,7 @@ buffers are copied before returning to Go.
 │   ├── runtime_tasks.go               owner-thread tasks, delayed timers, injectable clock
 │   ├── runtime_props.go               public WY_PROP_* property constants
 │   ├── component_props.go             batch set_many/get_many/reset and state-style getter
+│   ├── animation.go                   2D property animation handles, enums, App.Frame() and completion helper
 │   ├── element.go                     Element, 25 base constructors + convenience methods
 │   ├── menu.go                        ContextMenu (type 28) and List/ContextMenu data providers
 │   ├── term.go                        Term (type 27) constructor, actions, props, queries and subscriptions
@@ -223,7 +225,11 @@ GOOS filename rule on non-Windows targets (including Android).
   thread during pump/commit/action calls.
 - `Element` wrappers are non-owning views. Closing a `Window` or `App` marks the
   associated scene dead; wrapper methods then return `WY_ERR_INVALID_HANDLE`
-  style errors instead of touching destroyed native memory.
+  style errors instead of touching destroyed native memory. `Animation`
+  wrappers own a native `wy_animation` handle; `Animation.Close` is idempotent,
+  safe on nil/stale/double-close and after `App.Close`, and off-owner-thread
+  calls return `WY_ERR_WRONG_THREAD`. Active animations are advanced by
+  `Window.Run` (including headless scenes) or explicit `App.Frame(dt)` steps.
 - Subscriptions allocate a small integer callback id and dispatch through one
   process-wide `purego.NewCallback` thunk per callback signature. This avoids
   the fixed Windows callback-slot limit and keeps Go closures alive until
@@ -834,6 +840,58 @@ notification returns `StatusReentrant`). During `App.Close` the native runtime
 is destroyed before framework windows with Go callback closures still
 registered for dispose/effect cleanup, and then all callback registrations are
 released.
+
+### 2D property animation (issue #33)
+
+- `App.NewAnimation(desc AnimationDesc) (*Animation, error)` wraps
+  `wy_animation_create`. `AnimationDesc` carries `Target *Element`, `Keys
+  []AnimationKey`, `DurationMS`, `DelayMS`, `IterationCount` (0 = infinite),
+  `Direction` and `FillMode`; each `AnimationKey` carries `Prop Property`,
+  `Easing`, normalized `Time` in `[0, 1]` and `Value`. The native core copies
+  and sorts keys at creation. Go-side validation rejects empty/oversized key
+  lists, zero durations, out-of-range/non-finite key times and unknown
+  easing/direction/fill values with structured `StatusInvalidArgument` errors
+  before native code is called; nil/stale/foreign-App targets return
+  `StatusInvalidHandle`, wrong-thread calls return `StatusWrongThread`, and
+  native property/value checks preserve `StatusNotFound` (property outside the
+  target type contract), `StatusReadOnly` (non-animatable property) and
+  `StatusInvalidArgument` (mismatched value kind).
+- `Animation` exposes `Play()`, `Pause()`, `Stop()`, `Seek(timeMS uint32)`,
+  `Info() (AnimationInfo, error)`, `Valid() bool`, `Handle() uint64` and
+  idempotent `Close() error` over `wy_animation_play`, `wy_animation_pause`,
+  `wy_animation_stop`, `wy_animation_seek`, `wy_animation_get_info` and
+  `wy_animation_destroy`. Native types/constants are mirrored exactly:
+  `EasingLinear`/`EaseIn`/`EaseOut`/`EaseInOut`/`Step`,
+  `AnimationStateIdle`/`Playing`/`Paused`/`Completed`/`Stopped`,
+  `AnimationDirectionNormal`/`Reverse`/`Alternate`/`AlternateReverse` and
+  `AnimationFillNone`/`Forwards`/`Backwards`/`Both`; `AnimationInfo` mirrors
+  `wy_animation_info` (`State`, `CurrentTimeMS`, `DurationMS`, `Iteration`,
+  `Flags`). `cabi` mirrors `wy_animation_key` (168 bytes), `wy_animation_desc`
+  (88 bytes) and `wy_animation_info` (40 bytes) with full size/offset checks in
+  `layout_test.go` and `WY_ANIMATION_*_MIN_SIZE` parity.
+- Animations are owner-thread confined and advanced only by native frame
+  updates: `Window.Run` advances them automatically (headless runs use
+  `wy_context_frame`), `App.Frame(dt)` wraps `wy_context_frame` for
+  deterministic explicit stepping (finite non-negative `dt`; structured
+  `StatusInvalidArgument`/`StatusInvalidHandle`/`StatusWrongThread` errors) and
+  `Animation.Seek` applies an exact timeline position and pauses non-playing
+  animations. `Play` from Idle/Stopped/Completed resets time and iteration;
+  `Pause` is idempotent; `Stop` resets to the start value. Destroying the target
+  component invalidates the native handle: `Play`/`Pause`/`Stop`/`Seek`/`Info`
+  return `StatusInvalidHandle` and `Close` safely clears the wrapper.
+- `Animation.Close` is idempotent and safe on nil receivers, repeated close,
+  stale invalidated animations and after `App.Close`. Off-owner-thread `Close`
+  returns `StatusWrongThread` and leaves the animation live; destroying an
+  animation from a component callback returns `StatusReentrant` per the native
+  reentrancy rule.
+- Completion is delivered to target-component subscriptions as
+  `WY_COMPONENT_EVENT_ANIMATION_COMPLETED` (lifecycle class) with the
+  `wy_animation` handle payload; `Element.OnAnimationCompleted(func(animation
+  uint64))` is the typed wrapper, and the raw event is also visible through
+  `EventAnimationCompleted`. The public C headers define no
+  `InitializeAnimation`/`PendingAnimation` hooks, so none are invented. All
+  state stays in the native animation runtime; no theme or package-global
+  animation state is added.
 
 ### Elements and events
 

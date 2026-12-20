@@ -63,6 +63,24 @@
 // Element.Destroy, Window.Close and App.Close. No theme or package-global
 // component state is added.
 //
+// # 2D property animation
+//
+// App.NewAnimation wraps wy_animation_create with AnimationDesc,
+// AnimationKey and typed Easing/AnimationState/AnimationDirection/AnimationFill
+// enums mirroring wenyi_components.h. The native core copies and sorts keys.
+// Animation exposes Play, Pause, Stop, Seek(timeMS), Info, Handle, Valid and
+// idempotent Close over wy_animation_play/pause/stop/seek/get_info/destroy;
+// handles are owner-thread confined and become invalid after Close, target
+// destruction or App.Close. Window.Run advances active animations each frame
+// (headless runs use wy_context_frame), App.Frame(dt) provides deterministic
+// explicit stepping and Animation.Seek applies an exact timeline position.
+// Completion is delivered to target-component subscriptions as
+// WY_COMPONENT_EVENT_ANIMATION_COMPLETED with the wy_animation handle payload;
+// Element.OnAnimationCompleted is the typed wrapper. Creating or destroying an
+// animation from inside a component callback returns StatusReentrant, and the
+// public headers define no InitializeAnimation/PendingAnimation hooks. No
+// theme or package-global animation state is involved.
+//
 // # Terminal component (type 27)
 //
 // NewTerm creates the built-in Term component. Element exposes typed terminal

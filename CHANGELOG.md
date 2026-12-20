@@ -6,6 +6,29 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- 2D property animation bindings (issue #33): bound `wy_animation_create`,
+  `wy_animation_destroy`, `wy_animation_get_info`, `wy_animation_play`,
+  `wy_animation_pause`, `wy_animation_stop` and `wy_animation_seek` through
+  purego; mirrored `wy_animation_key` (168 bytes), `wy_animation_desc` (88
+  bytes) and `wy_animation_info` (40 bytes) with all field offsets and
+  `WY_ANIMATION_*_MIN_SIZE` parity checked in `layout_test.go`; mirrored
+  `WY_EASING_*`, `WY_ANIMATION_STATE_*`, `WY_ANIMATION_DIRECTION_*` and
+  `WY_ANIMATION_FILL_*`. Added `Easing`, `AnimationState`,
+  `AnimationDirection`, `AnimationFill`, `AnimationKey`, `AnimationDesc`,
+  `AnimationInfo` and `Animation`, plus `App.NewAnimation(AnimationDesc)`,
+  `Animation.Play`/`Pause`/`Stop`/`Seek`/`Info`/`Valid`/`Handle`/idempotent
+  `Close`, explicit `App.Frame(dt)` frame stepping over `wy_context_frame`,
+  headless `Window.Run` frame advancement and typed
+  `Element.OnAnimationCompleted(func(animation uint64))` over
+  `WY_COMPONENT_EVENT_ANIMATION_COMPLETED`. Descriptor/target/thread validation
+  returns structured errors before native calls where possible; target
+  destruction invalidation, stale/closed/nil handles, callback reentrancy
+  (`StatusReentrant` on animation destroy) and post-`App.Close` safety are
+  covered by deterministic headless tests for opacity/color properties, delay,
+  iterations, alternate direction, easing, seek clamping, stop/reset and
+  completion payloads. The public headers define no
+  `InitializeAnimation`/`PendingAnimation` hooks, so none were invented. No
+  theme or package-global animation state was added.
 - Component batch properties, reset, state-style getter and List data-provider
   bindings (issue #32): bound `wy_component_set_many`, `wy_component_get_many`,
   `wy_component_reset`, `wy_component_get_state_style`,

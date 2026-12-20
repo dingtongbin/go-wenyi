@@ -847,7 +847,11 @@ func (w *Window) Run(opts RunOptions) error {
 
 		var frame uint64
 		if w.headless {
-			frame = api.ContextCommit(w.ctx, cabi.CommitNone)
+			// ContextFrame advances core time-based motion and active 2D
+			// animations before committing the frame snapshot.
+			if status := api.ContextFrame(w.ctx, dt); status != cabi.OK {
+				return contextError(w.ctx, "wy_context_frame", status)
+			}
 		} else if api.WindowNeedsFrame(w.native) != 0 {
 			// WindowFrame advances core time-based motion (touch fling,
 			// animations) before committing the frame snapshot.
