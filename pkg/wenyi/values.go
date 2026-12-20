@@ -167,6 +167,7 @@ type Rect struct {
 }
 
 func rectFromC(r cabi.Rect) Rect { return Rect{X: r.X, Y: r.Y, W: r.W, H: r.H} }
+func (r Rect) toC() cabi.Rect    { return cabi.Rect{X: r.X, Y: r.Y, W: r.W, H: r.H} }
 
 // Style is an immutable-style value builder matching the public wy_style
 // record. The zero Style is valid and means the native default style.

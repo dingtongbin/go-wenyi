@@ -92,6 +92,25 @@ const (
 	RendererNull     int32 = 3
 )
 
+// Texture formats (wy_texture_format).
+const (
+	TextureFormatRGBA8UNORM int32 = 0
+	TextureFormatRGBA8SRGB  int32 = 1
+)
+
+// Image fit modes (wy_image_fit).
+const (
+	ImageFitStretch int32 = 0
+	ImageFitContain int32 = 1
+	ImageFitCover   int32 = 2
+)
+
+// Image sampling filters (wy_image_filter).
+const (
+	ImageFilterNearest int32 = 0
+	ImageFilterLinear  int32 = 1
+)
+
 // Display values (wy_display).
 const (
 	DisplayBlock  int32 = 0
@@ -803,6 +822,16 @@ type CanvasDesc struct {
 	Antialias  uint8
 }
 
+// TextureDesc is wy_texture_desc.
+type TextureDesc struct {
+	StructSize uint32
+	Pixels     unsafe.Pointer
+	Width      uint32
+	Height     uint32
+	Stride     uint32
+	Format     int32
+}
+
 // Stroke is wy_stroke.
 type Stroke struct {
 	StructSize uint32
@@ -1025,6 +1054,7 @@ var (
 	SizeofInfo              = uint32(unsafe.Sizeof(Info{}))
 	SizeofWindowMetrics     = uint32(unsafe.Sizeof(WindowMetrics{}))
 	SizeofCanvasDesc        = uint32(unsafe.Sizeof(CanvasDesc{}))
+	SizeofTextureDesc       = uint32(unsafe.Sizeof(TextureDesc{}))
 	SizeofStroke            = uint32(unsafe.Sizeof(Stroke{}))
 	SizeofValue             = uint32(unsafe.Sizeof(Value{}))
 	SizeofProp              = uint32(unsafe.Sizeof(Prop{}))

@@ -6,6 +6,15 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Textures and images: `(*App).NewTexture(TextureDesc)` / `(*Texture).Release`
+  wrap `wy_texture_create`/`wy_texture_release` with RGBA8 UNORM/sRGB formats,
+  stride/pixel validation, idempotent release and owner-thread errors;
+  `NewImage(parent, texture, ImageOptions{Style, Source, Fit})` wraps
+  `wy_image_node_create`/`wy_node_set_style`/`wy_node_destroy` with
+  `ImageFitStretch`/`Contain`/`Cover` and `SetStyle`/`SetVisible`/`Destroy`;
+  and `(*CanvasDraw).DrawImage(texture, dst, src, tint, filter)` wraps
+  `wy_canvas_draw_image` with nearest/linear filtering and structured validation
+  errors.
 - Native folder selection: `(*Window).ChooseFolder(FolderDialogOptions)`
   uses Windows `IFileOpenDialog` with `FOS_PICKFOLDERS`, title/default-folder
   options, cancellation as `("", nil)`, structured errors, and a non-Windows
