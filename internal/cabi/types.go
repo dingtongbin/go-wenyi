@@ -576,6 +576,10 @@ const (
 	PropBorderRadius    uint32 = 0x040D
 	PropAlignItems      uint32 = 0x0410
 	PropJustifyContent  uint32 = 0x0411
+	PropDataProvider    uint32 = 0x0501
+	PropOverscan        uint32 = 0x0504
+	PropRecycle         uint32 = 0x0505
+	PropVariableHeight  uint32 = 0x0506
 	PropAnchor          uint32 = 0x0601
 	PropModal           uint32 = 0x0605
 	PropCloseOnEscape   uint32 = 0x0606
@@ -741,7 +745,8 @@ const (
 	DataItemFlagSeparator uint32 = 1 << 1
 )
 
-// DataItem is wy_data_item.
+// DataItem is wy_data_item. Strings are borrowed for the duration of the
+// provider callback and copied by the native component.
 type DataItem struct {
 	StructSize uint32
 	Flags      uint32
@@ -754,7 +759,8 @@ type DataItem struct {
 }
 
 // DataProvider is wy_data_provider. User and callback fields are uintptr
-// because the public C contract stores them as void* and function pointers.
+// because the public C contract stores them as void* and the wy_data_count_fn,
+// wy_data_item_fn and wy_data_text_fn function pointer types.
 type DataProvider struct {
 	StructSize uint32
 	Flags      uint32
@@ -764,6 +770,12 @@ type DataProvider struct {
 	Text       uintptr
 	Reserved   [2]uint64
 }
+
+// DataItemMinSize mirrors WY_DATA_ITEM_MIN_SIZE.
+var DataItemMinSize = uint32(unsafe.Sizeof(DataItem{}))
+
+// DataProviderMinSize mirrors WY_DATA_PROVIDER_MIN_SIZE.
+var DataProviderMinSize = uint32(unsafe.Sizeof(DataProvider{}))
 
 // Query IDs (WY_QUERY_*).
 const (
@@ -788,6 +800,7 @@ const (
 	QueryItemText       uint32 = 0x0204
 	QueryItemRect       uint32 = 0x0205
 	QueryScrollMetrics  uint32 = 0x0206
+	QueryDataProvider   uint32 = 0x0207
 )
 
 // Term component query IDs (WY_QUERY_TERM_*).

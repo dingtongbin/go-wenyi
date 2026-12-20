@@ -400,12 +400,16 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"TermLink.StartRow", unsafe.Offsetof(cabi.ComponentTermLink{}.StartRow), 8},
 		{"TermLink.EndCol", unsafe.Offsetof(cabi.ComponentTermLink{}.EndCol), 20},
 		{"TermLink.Reserved", unsafe.Offsetof(cabi.ComponentTermLink{}.Reserved), 32},
+		{"DataItem.StructSize", unsafe.Offsetof(cabi.DataItem{}.StructSize), 0},
 		{"DataItem.Flags", unsafe.Offsetof(cabi.DataItem{}.Flags), 4},
 		{"DataItem.Height", unsafe.Offsetof(cabi.DataItem{}.Height), 8},
 		{"DataItem.A11yRole", unsafe.Offsetof(cabi.DataItem{}.A11yRole), 12},
+		{"DataItem.Reserved0", unsafe.Offsetof(cabi.DataItem{}.Reserved0), 16},
 		{"DataItem.Text", unsafe.Offsetof(cabi.DataItem{}.Text), 24},
 		{"DataItem.A11yName", unsafe.Offsetof(cabi.DataItem{}.A11yName), 40},
 		{"DataItem.Reserved", unsafe.Offsetof(cabi.DataItem{}.Reserved), 56},
+		{"DataProvider.StructSize", unsafe.Offsetof(cabi.DataProvider{}.StructSize), 0},
+		{"DataProvider.Flags", unsafe.Offsetof(cabi.DataProvider{}.Flags), 4},
 		{"DataProvider.User", unsafe.Offsetof(cabi.DataProvider{}.User), 8},
 		{"DataProvider.Count", unsafe.Offsetof(cabi.DataProvider{}.Count), 16},
 		{"DataProvider.Item", unsafe.Offsetof(cabi.DataProvider{}.Item), 24},
@@ -455,5 +459,11 @@ func TestDefaultStructSizesPopulated(t *testing.T) {
 	}
 	if cabi.SizeofTreeDumpDesc != cabi.TreeDumpDescMinSize {
 		t.Fatalf("tree dump desc sizeof %d differs from min %d", cabi.SizeofTreeDumpDesc, cabi.TreeDumpDescMinSize)
+	}
+	if cabi.SizeofDataItem != 72 || cabi.DataItemMinSize != 72 || cabi.DataItemMinSize != cabi.SizeofDataItem {
+		t.Fatalf("data item sizes = sizeof %d min %d, want 72", cabi.SizeofDataItem, cabi.DataItemMinSize)
+	}
+	if cabi.SizeofDataProvider != 56 || cabi.DataProviderMinSize != 56 || cabi.DataProviderMinSize != cabi.SizeofDataProvider {
+		t.Fatalf("data provider sizes = sizeof %d min %d, want 56", cabi.SizeofDataProvider, cabi.DataProviderMinSize)
 	}
 }
