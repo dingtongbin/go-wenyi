@@ -69,6 +69,9 @@ func TestPublicStructSizes(t *testing.T) {
 		{"wy_component_term_link", unsafe.Sizeof(cabi.ComponentTermLink{}), 48},
 		{"wy_data_item", unsafe.Sizeof(cabi.DataItem{}), 72},
 		{"wy_data_provider", unsafe.Sizeof(cabi.DataProvider{}), 56},
+		{"wy_animation_key", unsafe.Sizeof(cabi.AnimationKey{}), 168},
+		{"wy_animation_desc", unsafe.Sizeof(cabi.AnimationDesc{}), 88},
+		{"wy_animation_info", unsafe.Sizeof(cabi.AnimationInfo{}), 40},
 	}
 	for _, tc := range cases {
 		if tc.got != tc.want {
@@ -415,6 +418,33 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"DataProvider.Item", unsafe.Offsetof(cabi.DataProvider{}.Item), 24},
 		{"DataProvider.Text", unsafe.Offsetof(cabi.DataProvider{}.Text), 32},
 		{"DataProvider.Reserved", unsafe.Offsetof(cabi.DataProvider{}.Reserved), 40},
+		{"AnimationKey.StructSize", unsafe.Offsetof(cabi.AnimationKey{}.StructSize), 0},
+		{"AnimationKey.Flags", unsafe.Offsetof(cabi.AnimationKey{}.Flags), 4},
+		{"AnimationKey.Prop", unsafe.Offsetof(cabi.AnimationKey{}.Prop), 8},
+		{"AnimationKey.Easing", unsafe.Offsetof(cabi.AnimationKey{}.Easing), 12},
+		{"AnimationKey.Time", unsafe.Offsetof(cabi.AnimationKey{}.Time), 16},
+		{"AnimationKey.Value", unsafe.Offsetof(cabi.AnimationKey{}.Value), 24},
+		{"AnimationKey.Reserved", unsafe.Offsetof(cabi.AnimationKey{}.Reserved), 152},
+		{"AnimationDesc.StructSize", unsafe.Offsetof(cabi.AnimationDesc{}.StructSize), 0},
+		{"AnimationDesc.Flags", unsafe.Offsetof(cabi.AnimationDesc{}.Flags), 4},
+		{"AnimationDesc.Target", unsafe.Offsetof(cabi.AnimationDesc{}.Target), 8},
+		{"AnimationDesc.KeyCount", unsafe.Offsetof(cabi.AnimationDesc{}.KeyCount), 16},
+		{"AnimationDesc.Reserved0", unsafe.Offsetof(cabi.AnimationDesc{}.Reserved0), 20},
+		{"AnimationDesc.Keys", unsafe.Offsetof(cabi.AnimationDesc{}.Keys), 24},
+		{"AnimationDesc.DurationMS", unsafe.Offsetof(cabi.AnimationDesc{}.DurationMS), 32},
+		{"AnimationDesc.DelayMS", unsafe.Offsetof(cabi.AnimationDesc{}.DelayMS), 36},
+		{"AnimationDesc.IterationCount", unsafe.Offsetof(cabi.AnimationDesc{}.IterationCount), 40},
+		{"AnimationDesc.Direction", unsafe.Offsetof(cabi.AnimationDesc{}.Direction), 44},
+		{"AnimationDesc.FillMode", unsafe.Offsetof(cabi.AnimationDesc{}.FillMode), 48},
+		{"AnimationDesc.Reserved1", unsafe.Offsetof(cabi.AnimationDesc{}.Reserved1), 52},
+		{"AnimationDesc.Reserved", unsafe.Offsetof(cabi.AnimationDesc{}.Reserved), 56},
+		{"AnimationInfo.StructSize", unsafe.Offsetof(cabi.AnimationInfo{}.StructSize), 0},
+		{"AnimationInfo.State", unsafe.Offsetof(cabi.AnimationInfo{}.State), 4},
+		{"AnimationInfo.CurrentTimeMS", unsafe.Offsetof(cabi.AnimationInfo{}.CurrentTimeMS), 8},
+		{"AnimationInfo.DurationMS", unsafe.Offsetof(cabi.AnimationInfo{}.DurationMS), 12},
+		{"AnimationInfo.Iteration", unsafe.Offsetof(cabi.AnimationInfo{}.Iteration), 16},
+		{"AnimationInfo.Flags", unsafe.Offsetof(cabi.AnimationInfo{}.Flags), 20},
+		{"AnimationInfo.Reserved", unsafe.Offsetof(cabi.AnimationInfo{}.Reserved), 24},
 	}
 	for _, check := range checks {
 		if check.got != check.want {
@@ -465,5 +495,14 @@ func TestDefaultStructSizesPopulated(t *testing.T) {
 	}
 	if cabi.SizeofDataProvider != 56 || cabi.DataProviderMinSize != 56 || cabi.DataProviderMinSize != cabi.SizeofDataProvider {
 		t.Fatalf("data provider sizes = sizeof %d min %d, want 56", cabi.SizeofDataProvider, cabi.DataProviderMinSize)
+	}
+	if cabi.SizeofAnimationKey != 168 || cabi.AnimationKeyMinSize != 168 || cabi.AnimationKeyMinSize != cabi.SizeofAnimationKey {
+		t.Fatalf("animation key sizes = sizeof %d min %d, want 168", cabi.SizeofAnimationKey, cabi.AnimationKeyMinSize)
+	}
+	if cabi.SizeofAnimationDesc != 88 || cabi.AnimationDescMinSize != 88 || cabi.AnimationDescMinSize != cabi.SizeofAnimationDesc {
+		t.Fatalf("animation desc sizes = sizeof %d min %d, want 88", cabi.SizeofAnimationDesc, cabi.AnimationDescMinSize)
+	}
+	if cabi.SizeofAnimationInfo != 40 || cabi.AnimationInfoMinSize != 40 || cabi.AnimationInfoMinSize != cabi.SizeofAnimationInfo {
+		t.Fatalf("animation info sizes = sizeof %d min %d, want 40", cabi.SizeofAnimationInfo, cabi.AnimationInfoMinSize)
 	}
 }

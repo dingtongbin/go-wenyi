@@ -163,6 +163,15 @@ type API struct {
 	ComponentGetDataProvider func(ctx unsafe.Pointer, component uint64, out *DataProvider) int32
 	ComponentNotifyData      func(ctx unsafe.Pointer, component uint64, start uint32, count uint32) int32
 
+	// 2D property animation.
+	AnimationCreate  func(ctx unsafe.Pointer, desc *AnimationDesc, out *uint64) int32
+	AnimationDestroy func(ctx unsafe.Pointer, animation uint64) int32
+	AnimationPlay    func(ctx unsafe.Pointer, animation uint64) int32
+	AnimationPause   func(ctx unsafe.Pointer, animation uint64) int32
+	AnimationStop    func(ctx unsafe.Pointer, animation uint64) int32
+	AnimationSeek    func(ctx unsafe.Pointer, animation uint64, timeMS uint32) int32
+	AnimationGetInfo func(ctx unsafe.Pointer, animation uint64, out *AnimationInfo) int32
+
 	// Textures and image nodes.
 	TextureCreate   func(ctx unsafe.Pointer, desc *TextureDesc) uint64
 	TextureRelease  func(ctx unsafe.Pointer, texture uint64)
@@ -358,6 +367,14 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_component_set_data_provider", &api.ComponentSetDataProvider)
 	bindFn("wy_component_get_data_provider", &api.ComponentGetDataProvider)
 	bindFn("wy_component_notify_data", &api.ComponentNotifyData)
+
+	bindFn("wy_animation_create", &api.AnimationCreate)
+	bindFn("wy_animation_destroy", &api.AnimationDestroy)
+	bindFn("wy_animation_play", &api.AnimationPlay)
+	bindFn("wy_animation_pause", &api.AnimationPause)
+	bindFn("wy_animation_stop", &api.AnimationStop)
+	bindFn("wy_animation_seek", &api.AnimationSeek)
+	bindFn("wy_animation_get_info", &api.AnimationGetInfo)
 
 	bindFn("wy_texture_create", &api.TextureCreate)
 	bindFn("wy_texture_release", &api.TextureRelease)
