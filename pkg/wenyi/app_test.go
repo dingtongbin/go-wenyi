@@ -287,6 +287,104 @@ func TestFonts(t *testing.T) {
 	t.Skip("no system font available for LoadFontFile check")
 }
 
+func loadTestFontBytes(t *testing.T) []byte {
+	t.Helper()
+	candidates := []string{
+		filepath.Join("..", "..", "..", "wenyi", "assets", "fonts", "Inter-Regular.ttf"),
+		filepath.Join("assets", "fonts", "Inter-Regular.ttf"),
+		`C:\Windows\Fonts\segoeui.ttf`,
+		`C:\Windows\Fonts\arial.ttf`,
+		"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+	}
+	if root := os.Getenv("WENYI_ROOT"); root != "" {
+		candidates = append([]string{filepath.Join(root, "assets", "fonts", "Inter-Regular.ttf")}, candidates...)
+	}
+	if library := os.Getenv("WENYI_LIBRARY"); library != "" {
+		root := filepath.Dir(filepath.Dir(filepath.Dir(library)))
+		candidates = append([]string{filepath.Join(root, "assets", "fonts", "Inter-Regular.ttf")}, candidates...)
+	}
+	for _, candidate := range candidates {
+		data, err := os.ReadFile(candidate)
+		if err == nil && len(data) != 0 {
+			return data
+		}
+	}
+	t.Skip("no TTF/OTF font available for LoadFontBytes check")
+	return nil
+}
+
+func TestLoadFontBytes(t *testing.T) {
+	data := loadTestFontBytes(t)
+	app := newHeadlessTestApp(t)
+
+	for _, tc := range []struct {
+		name string
+		data []byte
+	}{
+		{"nil", nil},
+		{"empty", []byte{}},
+	} {
+		if _, err := app.LoadFontBytes(tc.data); err == nil {
+			t.Fatalf("LoadFontBytes(%s) should fail", tc.name)
+		} else {
+			requireErrorStatusOp(t, err, StatusInvalidArgument, "App.LoadFontBytes")
+		}
+	}
+	if _, err := app.LoadFontBytes([]byte("not a font")); err == nil {
+		t.Fatal("LoadFontBytes(invalid) should fail")
+	} else {
+		structured := requireErrorStatusOp(t, err, StatusInvalidArgument, "App.LoadFontBytes")
+		if structured.Message == "" {
+			t.Fatal("invalid font error should include the native context message")
+		}
+	}
+
+	// The core copies font data during the call, so mutating the Go slice
+	// afterwards must not affect the loaded face.
+	buf := append([]byte(nil), data...)
+	font, err := app.LoadFontBytes(buf)
+	if err != nil {
+		t.Fatalf("LoadFontBytes(valid): %v", err)
+	}
+	if font == 0 {
+		t.Fatal("LoadFontBytes(valid) returned zero font")
+	}
+	for i := range buf {
+		buf[i] = 0
+	}
+
+	window := newHeadlessTestWindow(t, app)
+	text := NewText(window.Root(), "embedded font", NewStyle().Width(220).Height(40), NewTextStyle().Size(16))
+	if text.Err() != nil {
+		t.Fatalf("NewText: %v", text.Err())
+	}
+	if err := text.SetTextStyle(NewTextStyle().Font(font).Size(18)); err != nil {
+		t.Fatalf("SetTextStyle with loaded font: %v", err)
+	}
+	if err := window.Commit(true); err != nil {
+		t.Fatalf("commit with loaded font: %v", err)
+	}
+	tree, err := window.DumpTree()
+	if err != nil || !bytes.Contains([]byte(tree), []byte("embedded font")) {
+		t.Fatalf("tree with loaded font: err=%v", err)
+	}
+
+	// Off-owner-thread calls fail before touching native resources.
+	wrongThread := make(chan error, 1)
+	go func() {
+		_, err := app.LoadFontBytes(data)
+		wrongThread <- err
+	}()
+	requireErrorStatusOp(t, <-wrongThread, StatusWrongThread, "App.LoadFontBytes")
+
+	app.Close()
+	if _, err := app.LoadFontBytes(data); err == nil {
+		t.Fatal("LoadFontBytes after App.Close should fail")
+	} else {
+		requireErrorStatusOp(t, err, StatusInvalidHandle, "App.LoadFontBytes")
+	}
+}
+
 func TestStyleAndStateStyleErrors(t *testing.T) {
 	app := newHeadlessTestApp(t)
 	window := newHeadlessTestWindow(t, app)

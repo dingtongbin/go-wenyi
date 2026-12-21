@@ -40,6 +40,16 @@
 // App.Close calls runtime.UnlockOSThread. Use an App, its Runtime, windows,
 // elements, canvases and subscriptions from the goroutine that created the App.
 //
+// # Fonts
+//
+// App.LoadFontFile(path) and App.LoadFontBytes(data) wrap wy_font_load for
+// files and in-memory TTF/OTF assets. The native core copies the font bytes
+// during the call, so the Go slice may be modified or released immediately
+// after LoadFontBytes returns. Loaded fonts are owned by the App and released
+// by App.Close; text using a released font falls back to the embedded default
+// face. LoadFontBytes is owner-thread confined and returns structured errors
+// for empty/invalid data, closed/nil Apps and off-owner-thread calls.
+//
 // # Application runtime
 //
 // App.Runtime() exposes the full wenyi_app.h tier through coarse-grained API

@@ -573,9 +573,18 @@ Enums: `Display*`, `Position*`, `Align*`, `Justify*`, `Overflow*`, `Cursor*`,
 
 `NewApp(AppOptions)` creates the context and attached application runtime;
 `App.Close` is idempotent. `App` also exposes `NewWindow`, `RequestFrame`,
-`CaptureImage`, `DumpTreeEx`, `LoadFontFile`, `DefaultFont`, the per-App registry
-(`Use`, `RegisterComponent`, `ComponentDef`, `ComponentNames`,
-`CreateComponent`, plus `InstalledKits`).
+`CaptureImage`, `DumpTreeEx`, `LoadFontFile`, `LoadFontBytes`, `DefaultFont`,
+the per-App registry (`Use`, `RegisterComponent`, `ComponentDef`,
+`ComponentNames`, `CreateComponent`, plus `InstalledKits`).
+
+`App.LoadFontBytes(data []byte) (Font, error)` wraps `wy_font_load` for
+in-memory TTF/OTF faces: the core copies the font bytes during the call, so the
+Go slice may be modified or released immediately after it returns. Loaded fonts
+are owned by the App and released by `App.Close`; text using a released font
+falls back to the embedded default face. Empty or invalid data returns a
+structured `StatusInvalidArgument` error, closed/nil Apps return
+`StatusInvalidHandle`, and off-owner-thread calls return `StatusWrongThread`.
+`LoadFontFile` remains the path-based wrapper with unchanged behavior.
 
 `Window` exposes `Root`, `Commit(force)`, `Present`, `RequestFrame`,
 `RequestClose`, `CaptureBMP`, `CaptureImage`, `DumpTree`, `DumpTreeEx`,
@@ -1995,7 +2004,10 @@ Coverage includes:
   invalid/stale/closed/nil/off-thread error paths;
 - headless App/Window lifecycle, forced commit, layout passes, non-blank BMP
   capture (pixel-verified), valid JSON tree dump, `Run` frame bounds;
-- all 25 base constructors and convenience methods, state styles, fonts;
+- all 25 base constructors and convenience methods, state styles, fonts
+  (`LoadFontBytes` valid/invalid/empty input, copied-memory lifetime,
+  `TextStyle.Font`/`SetTextStyle` use, wrong-thread and closed-App errors);
+  `LoadFontFile` path behavior remains covered;
 - custom chrome bindings: `wy_window_chrome_metrics` size/offsets (20 bytes)
   and default metrics matching native `wy_window_chrome_metrics_init`, headless
   `StatusUnsupported` and invalid/closed-handle paths, and a deterministic fake
