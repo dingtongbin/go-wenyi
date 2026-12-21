@@ -88,6 +88,28 @@
 // Event.FocusVisible() decode the focus-visible flag carried by raw
 // WY_EVENT_FOCUS_CHANGED events.
 //
+// # Text style font metadata and component styling properties
+//
+// TextStyle mirrors the 112-byte wy_text_style record including the appended
+// FontFamily[64] (offset 40), FontWeight (104) and FontStyle (108) fields.
+// FontFamilyMax is 64; FontFamily truncates to 63 UTF-8 bytes and NUL
+// terminates. FontWeight and FontStyle select an OpenType face when Font is 0
+// (weight 0 means default 400; style is FontStyleNormal/Italic/Oblique); an
+// explicit Font handle is authoritative. wy_info defaults use weight 400.
+//
+// Component styling helpers wrap the additive properties: ScrollArea/ScrollBar
+// expose ScrollbarTrackColor, ScrollbarThumbColor (Term shares the name and
+// dispatches to its own property), ScrollbarThumbHoverColor,
+// ScrollbarThumbPressedColor and ScrollbarRadius; Checkbox/Radio/Toggle/Range
+// expose ControlSize presets, IndicatorSize/TrackSize/ThumbSize and
+// Indicator/Border/Background/Mark/Track/TrackActive/Thumb colors. All use the
+// generic component property path and return structured errors.
+//
+// WY_EVENT_LAYOUT_CHANGED (0x011B, lifecycle class) is exposed as
+// EventLayoutChanged and Element.OnLayoutChanged(func(Rect)); it reports the
+// new committed layout rect only when it changes. ComponentStateFocusVisible
+// (1u << 11) and Element.FocusVisible() report focus-visible state.
+//
 // # Batch properties, state styles and data providers
 //
 // Element.SetMany and GetMany wrap wy_component_set_many and

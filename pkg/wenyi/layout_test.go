@@ -23,7 +23,7 @@ func TestPublicStructSizes(t *testing.T) {
 		{"wy_insets", unsafe.Sizeof(cabi.Insets{}), 16},
 		{"wy_length", unsafe.Sizeof(cabi.Length{}), 8},
 		{"wy_style", unsafe.Sizeof(cabi.Style{}), 284},
-		{"wy_text_style", unsafe.Sizeof(cabi.TextStyle{}), 40},
+		{"wy_text_style", unsafe.Sizeof(cabi.TextStyle{}), 112},
 		{"wy_text_caret", unsafe.Sizeof(cabi.TextCaret{}), 24},
 		{"wy_text_metrics", unsafe.Sizeof(cabi.TextMetrics{}), 36},
 		{"wy_config", unsafe.Sizeof(cabi.Config{}), 80},
@@ -114,8 +114,14 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"Style.BorderColors", unsafe.Offsetof(cabi.Style{}.BorderColors), 268},
 		{"TextStyle.Font", unsafe.Offsetof(cabi.TextStyle{}.Font), 8},
 		{"TextStyle.Size", unsafe.Offsetof(cabi.TextStyle{}.Size), 16},
+		{"TextStyle.LineHeight", unsafe.Offsetof(cabi.TextStyle{}.LineHeight), 20},
 		{"TextStyle.Color", unsafe.Offsetof(cabi.TextStyle{}.Color), 24},
+		{"TextStyle.Align", unsafe.Offsetof(cabi.TextStyle{}.Align), 28},
+		{"TextStyle.Wrap", unsafe.Offsetof(cabi.TextStyle{}.Wrap), 32},
 		{"TextStyle.LetterSpacing", unsafe.Offsetof(cabi.TextStyle{}.LetterSpacing), 36},
+		{"TextStyle.FontFamily", unsafe.Offsetof(cabi.TextStyle{}.FontFamily), 40},
+		{"TextStyle.FontWeight", unsafe.Offsetof(cabi.TextStyle{}.FontWeight), 104},
+		{"TextStyle.FontStyle", unsafe.Offsetof(cabi.TextStyle{}.FontStyle), 108},
 		{"TextCaret.StructSize", unsafe.Offsetof(cabi.TextCaret{}.StructSize), 0},
 		{"TextCaret.X", unsafe.Offsetof(cabi.TextCaret{}.X), 4},
 		{"TextCaret.Y", unsafe.Offsetof(cabi.TextCaret{}.Y), 8},
@@ -573,7 +579,9 @@ func TestDefaultStructSizesPopulated(t *testing.T) {
 		t.Fatalf("unexpected style defaults: %+v", s)
 	}
 	ts := NewTextStyle().toC()
-	if ts.StructSize != cabi.SizeofTextStyle || ts.Size != 16 || ts.Color.A != 255 || ts.Wrap != 1 {
+	if ts.StructSize != cabi.SizeofTextStyle || ts.Size != 16 || ts.Color.A != 255 || ts.Wrap != 1 ||
+		ts.FontWeight != 400 || ts.FontStyle != cabi.FontStyleNormal ||
+		ts.FontFamily != [cabi.FontFamilyMax]byte{} {
 		t.Fatalf("unexpected text style defaults: %+v", ts)
 	}
 	// Zero style and text style normalize to the native defaults.
@@ -584,8 +592,13 @@ func TestDefaultStructSizesPopulated(t *testing.T) {
 		t.Fatalf("cabi default style struct_size = %d sizeof = %d, want 284",
 			cabi.DefaultStyle().StructSize, cabi.SizeofStyle)
 	}
-	if got := (TextStyle{}).toC(); got.Size != 16 || got.Wrap != 1 || got.Color.A != 255 {
+	if got := (TextStyle{}).toC(); got.Size != 16 || got.Wrap != 1 || got.Color.A != 255 ||
+		got.StructSize != 112 || got.FontWeight != 400 || got.FontStyle != cabi.FontStyleNormal {
 		t.Fatalf("zero text style did not normalize: %+v", got)
+	}
+	if cabi.SizeofTextStyle != 112 || cabi.FontFamilyMax != 64 {
+		t.Fatalf("text style ABI constants = sizeof %d family max %d, want 112/64",
+			cabi.SizeofTextStyle, cabi.FontFamilyMax)
 	}
 	if fd := cabi.DefaultFileDialogDesc(); fd.StructSize != cabi.SizeofFileDialogDesc || fd.StructSize != 40 {
 		t.Fatalf("file dialog desc struct_size = %d", fd.StructSize)

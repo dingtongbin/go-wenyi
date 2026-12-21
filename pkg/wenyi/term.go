@@ -781,14 +781,24 @@ func (e *Element) LinkHoverBackground() Color {
 	return e.getColorProp(cabi.PropTermLinkHoverBackground, "Element.LinkHoverBackground")
 }
 
-// SetScrollbarThumbColor sets WY_PROP_TERM_SCROLLBAR_THUMB_COLOR.
+// SetScrollbarThumbColor sets the scrollbar thumb color. On Term components it
+// sets WY_PROP_TERM_SCROLLBAR_THUMB_COLOR; on ScrollArea/ScrollBar components
+// it sets WY_PROP_SCROLLBAR_THUMB_COLOR.
 func (e *Element) SetScrollbarThumbColor(c Color) error {
-	return e.setColorProp(cabi.PropTermScrollbarThumbColor, c, "Element.SetScrollbarThumbColor")
+	if e != nil && e.typeID == cabi.TypeTerm {
+		return e.setColorProp(cabi.PropTermScrollbarThumbColor, c, "Element.SetScrollbarThumbColor")
+	}
+	return e.setColorProp(cabi.PropScrollbarThumbColor, c, "Element.SetScrollbarThumbColor")
 }
 
-// ScrollbarThumbColor returns WY_PROP_TERM_SCROLLBAR_THUMB_COLOR.
+// ScrollbarThumbColor returns the scrollbar thumb color. On Term components it
+// reads WY_PROP_TERM_SCROLLBAR_THUMB_COLOR; on ScrollArea/ScrollBar components
+// it reads WY_PROP_SCROLLBAR_THUMB_COLOR.
 func (e *Element) ScrollbarThumbColor() Color {
-	return e.getColorProp(cabi.PropTermScrollbarThumbColor, "Element.ScrollbarThumbColor")
+	if e != nil && e.typeID == cabi.TypeTerm {
+		return e.getColorProp(cabi.PropTermScrollbarThumbColor, "Element.ScrollbarThumbColor")
+	}
+	return e.getColorProp(cabi.PropScrollbarThumbColor, "Element.ScrollbarThumbColor")
 }
 
 // CompositionText returns WY_PROP_TERM_COMPOSITION_TEXT (active IME text).

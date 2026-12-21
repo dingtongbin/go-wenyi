@@ -512,6 +512,7 @@ const (
 	ComponentEventAnimationCompleted uint32 = 0x0118
 	EventExpandedChanged             uint32 = 0x0119
 	EventIndeterminateChanged        uint32 = 0x011A
+	EventLayoutChanged               uint32 = 0x011B
 )
 
 // Component event flags.
@@ -557,112 +558,128 @@ const (
 
 // Property IDs (WY_PROP_*).
 const (
-	PropVisible         uint32 = 0x0001
-	PropEnabled         uint32 = 0x0002
-	PropFocusable       uint32 = 0x0003
-	PropFocused         uint32 = 0x0004
-	PropDebugName       uint32 = 0x0005
-	PropStyleScope      uint32 = 0x0006
-	PropParent          uint32 = 0x0007
-	PropChildCount      uint32 = 0x0008
-	PropTypeID          uint32 = 0x0009
-	PropStableID        uint32 = 0x000A
-	PropTooltip         uint32 = 0x000B
-	PropCursor          uint32 = 0x000C
-	PropOpacity         uint32 = 0x000D
-	PropZIndex          uint32 = 0x000E
-	PropStyle           uint32 = 0x000F
-	PropLayoutRect      uint32 = 0x0010
-	PropBounds          uint32 = 0x0011
-	PropLifecycleState  uint32 = 0x0012
-	PropText            uint32 = 0x0101
-	PropTextStyle       uint32 = 0x0102
-	PropPlaceholder     uint32 = 0x0103
-	PropTextAlign       uint32 = 0x0104
-	PropTextWrap        uint32 = 0x0105
-	PropLineHeight      uint32 = 0x0106
-	PropLetterSpacing   uint32 = 0x0107
-	PropTextColor       uint32 = 0x0108
-	PropTextSize        uint32 = 0x0109
-	PropFont            uint32 = 0x010A
-	PropLabel           uint32 = 0x010B
-	PropTitle           uint32 = 0x010C
-	PropMessage         uint32 = 0x010D
-	PropDescription     uint32 = 0x010E
-	PropIcon            uint32 = 0x010F
-	PropValueText       uint32 = 0x0110
-	PropDisplayText     uint32 = 0x0111
-	PropMaxLength       uint32 = 0x0112
-	PropReadOnly        uint32 = 0x0113
-	PropSecure          uint32 = 0x0114
-	PropInputScope      uint32 = 0x0115
-	PropCaret           uint32 = 0x0116
-	PropSelectionStart  uint32 = 0x0117
-	PropSelectionEnd    uint32 = 0x0118
-	PropSelectable      uint32 = 0x011D
-	PropValue           uint32 = 0x0201
-	PropMin             uint32 = 0x0202
-	PropMax             uint32 = 0x0203
-	PropStep            uint32 = 0x0204
-	PropProgress        uint32 = 0x0205
-	PropCount           uint32 = 0x0206
-	PropMaxCount        uint32 = 0x0207
-	PropDurationMS      uint32 = 0x0208
-	PropDelayMS         uint32 = 0x0209
-	PropSize            uint32 = 0x020A
-	PropThickness       uint32 = 0x020B
-	PropVertical        uint32 = 0x020C
-	PropColor           uint32 = 0x020D
-	PropOffset          uint32 = 0x020E
-	PropMaxOffset       uint32 = 0x020F
-	PropViewportExtent  uint32 = 0x0210
-	PropContentExtent   uint32 = 0x0211
-	PropItemHeight      uint32 = 0x0212
-	PropSelectedIndex   uint32 = 0x0213
-	PropItemCount       uint32 = 0x0214
-	PropChecked         uint32 = 0x0301
-	PropSelected        uint32 = 0x0302
-	PropPressed         uint32 = 0x0303
-	PropHovered         uint32 = 0x0304
-	PropOpen            uint32 = 0x0305
-	PropExpanded        uint32 = 0x0306
-	PropIndeterminate   uint32 = 0x0307
-	PropGroupID         uint32 = 0x0308
-	PropRadioGroup      uint32 = 0x0309
-	PropLastAccepted    uint32 = 0x030A
-	PropActive          uint32 = 0x030B
-	PropFocusTrap       uint32 = 0x030C
-	PropReturnFocus     uint32 = 0x030D
-	PropDragging        uint32 = 0x0310
-	PropContextMenu     uint32 = 0x0312
-	PropGap             uint32 = 0x0407
-	PropPadding         uint32 = 0x0408
-	PropMargin          uint32 = 0x0409
-	PropBackground      uint32 = 0x040A
-	PropBorderColor     uint32 = 0x040B
-	PropBorderWidth     uint32 = 0x040C
-	PropBorderRadius    uint32 = 0x040D
-	PropAlignItems      uint32 = 0x0410
-	PropJustifyContent  uint32 = 0x0411
-	PropDataProvider    uint32 = 0x0501
-	PropOverscan        uint32 = 0x0504
-	PropRecycle         uint32 = 0x0505
-	PropVariableHeight  uint32 = 0x0506
-	PropAnchor          uint32 = 0x0601
-	PropModal           uint32 = 0x0605
-	PropCloseOnEscape   uint32 = 0x0606
-	PropCloseOnBackdrop uint32 = 0x0607
-	PropConfirmLabel    uint32 = 0x0608
-	PropCancelLabel     uint32 = 0x0609
-	PropQueueMax        uint32 = 0x060A
-	PropFocusScope      uint32 = 0x0901
-	PropFocusableCount  uint32 = 0x0902
-	PropFocusIndex      uint32 = 0x0903
-	PropA11yRole        uint32 = 0x0B01
-	PropA11yName        uint32 = 0x0B02
-	PropA11yDescription uint32 = 0x0B03
-	PropA11yFlags       uint32 = 0x0B04
-	PropA11yValueNow    uint32 = 0x0B05
+	PropVisible                    uint32 = 0x0001
+	PropEnabled                    uint32 = 0x0002
+	PropFocusable                  uint32 = 0x0003
+	PropFocused                    uint32 = 0x0004
+	PropDebugName                  uint32 = 0x0005
+	PropStyleScope                 uint32 = 0x0006
+	PropParent                     uint32 = 0x0007
+	PropChildCount                 uint32 = 0x0008
+	PropTypeID                     uint32 = 0x0009
+	PropStableID                   uint32 = 0x000A
+	PropTooltip                    uint32 = 0x000B
+	PropCursor                     uint32 = 0x000C
+	PropOpacity                    uint32 = 0x000D
+	PropZIndex                     uint32 = 0x000E
+	PropStyle                      uint32 = 0x000F
+	PropLayoutRect                 uint32 = 0x0010
+	PropBounds                     uint32 = 0x0011
+	PropLifecycleState             uint32 = 0x0012
+	PropText                       uint32 = 0x0101
+	PropTextStyle                  uint32 = 0x0102
+	PropPlaceholder                uint32 = 0x0103
+	PropTextAlign                  uint32 = 0x0104
+	PropTextWrap                   uint32 = 0x0105
+	PropLineHeight                 uint32 = 0x0106
+	PropLetterSpacing              uint32 = 0x0107
+	PropTextColor                  uint32 = 0x0108
+	PropTextSize                   uint32 = 0x0109
+	PropFont                       uint32 = 0x010A
+	PropLabel                      uint32 = 0x010B
+	PropTitle                      uint32 = 0x010C
+	PropMessage                    uint32 = 0x010D
+	PropDescription                uint32 = 0x010E
+	PropIcon                       uint32 = 0x010F
+	PropValueText                  uint32 = 0x0110
+	PropDisplayText                uint32 = 0x0111
+	PropMaxLength                  uint32 = 0x0112
+	PropReadOnly                   uint32 = 0x0113
+	PropSecure                     uint32 = 0x0114
+	PropInputScope                 uint32 = 0x0115
+	PropCaret                      uint32 = 0x0116
+	PropSelectionStart             uint32 = 0x0117
+	PropSelectionEnd               uint32 = 0x0118
+	PropSelectable                 uint32 = 0x011D
+	PropValue                      uint32 = 0x0201
+	PropMin                        uint32 = 0x0202
+	PropMax                        uint32 = 0x0203
+	PropStep                       uint32 = 0x0204
+	PropProgress                   uint32 = 0x0205
+	PropCount                      uint32 = 0x0206
+	PropMaxCount                   uint32 = 0x0207
+	PropDurationMS                 uint32 = 0x0208
+	PropDelayMS                    uint32 = 0x0209
+	PropSize                       uint32 = 0x020A
+	PropThickness                  uint32 = 0x020B
+	PropVertical                   uint32 = 0x020C
+	PropColor                      uint32 = 0x020D
+	PropOffset                     uint32 = 0x020E
+	PropMaxOffset                  uint32 = 0x020F
+	PropViewportExtent             uint32 = 0x0210
+	PropContentExtent              uint32 = 0x0211
+	PropItemHeight                 uint32 = 0x0212
+	PropSelectedIndex              uint32 = 0x0213
+	PropItemCount                  uint32 = 0x0214
+	PropScrollbarTrackColor        uint32 = 0x021B
+	PropScrollbarThumbColor        uint32 = 0x021C
+	PropScrollbarThumbHoverColor   uint32 = 0x021D
+	PropScrollbarThumbPressedColor uint32 = 0x021E
+	PropScrollbarRadius            uint32 = 0x021F
+	PropControlSize                uint32 = 0x0220
+	PropIndicatorSize              uint32 = 0x0221
+	PropIndicatorColor             uint32 = 0x0222
+	PropIndicatorBorderColor       uint32 = 0x0223
+	PropIndicatorBackgroundColor   uint32 = 0x0224
+	PropMarkColor                  uint32 = 0x0225
+	PropTrackColor                 uint32 = 0x0226
+	PropTrackActiveColor           uint32 = 0x0227
+	PropThumbColor                 uint32 = 0x0228
+	PropTrackSize                  uint32 = 0x0229
+	PropThumbSize                  uint32 = 0x022A
+	PropChecked                    uint32 = 0x0301
+	PropSelected                   uint32 = 0x0302
+	PropPressed                    uint32 = 0x0303
+	PropHovered                    uint32 = 0x0304
+	PropOpen                       uint32 = 0x0305
+	PropExpanded                   uint32 = 0x0306
+	PropIndeterminate              uint32 = 0x0307
+	PropGroupID                    uint32 = 0x0308
+	PropRadioGroup                 uint32 = 0x0309
+	PropLastAccepted               uint32 = 0x030A
+	PropActive                     uint32 = 0x030B
+	PropFocusTrap                  uint32 = 0x030C
+	PropReturnFocus                uint32 = 0x030D
+	PropDragging                   uint32 = 0x0310
+	PropContextMenu                uint32 = 0x0312
+	PropGap                        uint32 = 0x0407
+	PropPadding                    uint32 = 0x0408
+	PropMargin                     uint32 = 0x0409
+	PropBackground                 uint32 = 0x040A
+	PropBorderColor                uint32 = 0x040B
+	PropBorderWidth                uint32 = 0x040C
+	PropBorderRadius               uint32 = 0x040D
+	PropAlignItems                 uint32 = 0x0410
+	PropJustifyContent             uint32 = 0x0411
+	PropDataProvider               uint32 = 0x0501
+	PropOverscan                   uint32 = 0x0504
+	PropRecycle                    uint32 = 0x0505
+	PropVariableHeight             uint32 = 0x0506
+	PropAnchor                     uint32 = 0x0601
+	PropModal                      uint32 = 0x0605
+	PropCloseOnEscape              uint32 = 0x0606
+	PropCloseOnBackdrop            uint32 = 0x0607
+	PropConfirmLabel               uint32 = 0x0608
+	PropCancelLabel                uint32 = 0x0609
+	PropQueueMax                   uint32 = 0x060A
+	PropFocusScope                 uint32 = 0x0901
+	PropFocusableCount             uint32 = 0x0902
+	PropFocusIndex                 uint32 = 0x0903
+	PropA11yRole                   uint32 = 0x0B01
+	PropA11yName                   uint32 = 0x0B02
+	PropA11yDescription            uint32 = 0x0B03
+	PropA11yFlags                  uint32 = 0x0B04
+	PropA11yValueNow               uint32 = 0x0B05
 )
 
 // Term component property IDs (WY_PROP_TERM_*).
@@ -1079,6 +1096,14 @@ type Style struct {
 	BorderColors [4]Color
 }
 
+// Font family size and style constants mirrored from wy_text_style.
+const (
+	FontFamilyMax          = 64
+	FontStyleNormal  int32 = 0
+	FontStyleItalic  int32 = 1
+	FontStyleOblique int32 = 2
+)
+
 // TextStyle is wy_text_style.
 type TextStyle struct {
 	StructSize    uint32
@@ -1089,6 +1114,12 @@ type TextStyle struct {
 	Align         int32
 	Wrap          int32
 	LetterSpacing float32
+	// FontFamily is a NUL-terminated UTF-8 OpenType family name used when Font
+	// is 0. FontWeight is OS/2 usWeightClass 1..1000 (0 means default 400) and
+	// FontStyle is wy_font_style. An explicit Font handle is authoritative.
+	FontFamily [FontFamilyMax]byte
+	FontWeight int32
+	FontStyle  int32
 }
 
 // TextCaret is wy_text_caret.
@@ -1923,6 +1954,8 @@ func DefaultTextStyle() TextStyle {
 		Color:      Color{0, 0, 0, 255},
 		Align:      TextAlignLeft,
 		Wrap:       1,
+		FontWeight: 400,
+		FontStyle:  FontStyleNormal,
 	}
 }
 
