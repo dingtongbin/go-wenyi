@@ -1094,6 +1094,13 @@ type Style struct {
 	// BorderColors holds optional per-side border colors in top, right,
 	// bottom, left order. A side with alpha 0 falls back to BorderColor.
 	BorderColors [4]Color
+	// ShadowAmbientColor and its offset/blur fields describe an optional
+	// secondary ambient outer shadow rendered beneath the primary shadow.
+	// Alpha 0 disables it and preserves single-shadow rendering.
+	ShadowAmbientColor   Color
+	ShadowAmbientOffsetX float32
+	ShadowAmbientOffsetY float32
+	ShadowAmbientBlur    float32
 }
 
 // Font family size and style constants mirrored from wy_text_style.

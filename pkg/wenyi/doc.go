@@ -77,16 +77,23 @@
 // # Style ABI and component event sync
 //
 // Style mirrors the public wy_style record including the appended
-// BorderColors[4] top/right/bottom/left fields (284-byte struct; side colors at
-// offset 268). BorderColorTop/BorderColorRight/BorderColorBottom/BorderColorLeft
-// set per-side colors; a side with alpha 0 falls back to BorderColor so
-// single-color callers are unchanged. ComputedStyle exposes BorderColors.
-// CanvasDesc and View3DDesc embed Style and mirror the shifted 292/360-byte
-// layouts. EventIndeterminateChanged (0x011A, value class) is exposed through
-// Element.OnIndeterminateChange for Checkbox/ProgressBar boolean changes with
-// only actual changes emitted; EventFlagFocusVisible (1u << 3) and
-// Event.FocusVisible() decode the focus-visible flag carried by raw
-// WY_EVENT_FOCUS_CHANGED events.
+// BorderColors[4] top/right/bottom/left fields (at offset 268) and the
+// optional secondary ambient shadow fields ShadowAmbientColor (284),
+// ShadowAmbientOffsetX (288), ShadowAmbientOffsetY (292) and
+// ShadowAmbientBlur (296), for a 300-byte struct. BorderColorTop/Right/Bottom/
+// Left set per-side colors; a side with alpha 0 falls back to BorderColor so
+// single-color callers are unchanged. ShadowAmbient(color, offsetX, offsetY,
+// blur) sets the secondary ambient outer shadow rendered beneath Shadow; alpha
+// 0 disables it and preserves single-shadow rendering, while native validation
+// rejects non-finite offsets/blur and negative blur. ComputedStyle and
+// TreeSnapshot expose BorderColors and the ShadowAmbient* fields through
+// StyleSnapshot. CanvasDesc and View3DDesc embed Style and mirror the shifted
+// 308/376-byte layouts. EventIndeterminateChanged (0x011A, value class) is
+// exposed through Element.OnIndeterminateChange for Checkbox/ProgressBar
+// boolean changes with only actual changes emitted; EventFlagFocusVisible
+// (1u << 3) and Event.FocusVisible() decode the focus-visible flag carried by
+// raw WY_EVENT_FOCUS_CHANGED events. The wenyi_backend.h paint-state/layer
+// records also gained matching ambient fields but are not wrapped in Go.
 //
 // # Text style font metadata and component styling properties
 //

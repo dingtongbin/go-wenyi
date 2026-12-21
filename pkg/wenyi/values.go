@@ -569,6 +569,18 @@ func (s Style) Shadow(c Color, offsetX, offsetY, blur float32) Style {
 	return s
 }
 
+// ShadowAmbient sets the optional secondary ambient outer shadow rendered
+// beneath the primary Shadow. A color with alpha 0 disables it and preserves
+// single-shadow rendering.
+func (s Style) ShadowAmbient(c Color, offsetX, offsetY, blur float32) Style {
+	s = s.normalized()
+	s.raw.ShadowAmbientColor = c.toC()
+	s.raw.ShadowAmbientOffsetX = offsetX
+	s.raw.ShadowAmbientOffsetY = offsetY
+	s.raw.ShadowAmbientBlur = blur
+	return s
+}
+
 // Cursor sets the pointer cursor shape.
 func (s Style) Cursor(c Cursor) Style {
 	s = s.normalized()
