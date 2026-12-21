@@ -6,6 +6,20 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- ABI drift guard (issue #63): added tests that locate the wenyi checkout from
+  `WENYI_ROOT`, `WENYI_LIBRARY` or a sibling `../wenyi` path and compare the Go
+  binding against public sources: `TestWenyiLockedLayoutDrift` checks 55
+  mirrored `internal/cabi` records against `abi/wenyi.api.lock.json` x64
+  sizes, alignment, member offsets and extra fields; `TestWenyiHeaderConstantsDrift`
+  parses `wenyi_components.h`/`wenyi.h` to verify all component event IDs
+  (`WY_EVENT_LAYOUT_CHANGED` and lifecycle class), synced scrollbar/indicator
+  properties `0x021B..0x022A` against both `internal/cabi` and exported
+  `Property` constants, focus-visible state/event flag bits and font
+  family/style constants. Added `TestScrollbarPropertyReset` covering
+  `SetScrollbar*`/`Scrollbar*` and `ResetProperty` defaults on ScrollArea and
+  ScrollBar (transparent track, neutral `#9E9E9E` thumb/hover/pressed, radius
+  `-1`). Drift tests skip only when no wenyi checkout with public headers and
+  lock metadata is available.
 - ABI sync with wenyi main `3ebece5` (issue #62): mirrored the appended
   `wy_style` ambient shadow fields (`shadow_ambient_color` at offset 284,
   `shadow_ambient_offset_x` 288, `shadow_ambient_offset_y` 292,
