@@ -380,6 +380,35 @@ func (a *App) LoadFontFile(path string) (Font, error) {
 	return Font(font), nil
 }
 
+// LoadFontBytes loads a TTF/OTF face from memory into the app context and
+// returns its font handle (wy_font_load). The native core copies the bytes
+// during the call, so data may be modified or released after LoadFontBytes
+// returns. Loaded fonts are owned by the App and released by App.Close; text
+// using a released font falls back to the embedded default face. Empty or
+// invalid font data returns a structured *Error with StatusInvalidArgument.
+//
+// LoadFontBytes is owner-thread confined: closed or nil Apps return
+// StatusInvalidHandle and off-owner-thread calls return StatusWrongThread.
+func (a *App) LoadFontBytes(data []byte) (Font, error) {
+	const op = "App.LoadFontBytes"
+	if !a.alive() {
+		return 0, invalidHandleError(op)
+	}
+	if err := requireOwnerThread(a, a.ctx, op); err != nil {
+		return 0, err
+	}
+	if len(data) == 0 {
+		return 0, &Error{Op: op, Status: StatusInvalidArgument, Message: "font data is empty"}
+	}
+	font := a.api.FontLoad(a.ctx, unsafe.Pointer(&data[0]), uint64(len(data)))
+	runtime.KeepAlive(data)
+	if font == 0 {
+		return 0, contextError(a.ctx, op, cabi.ErrInvalidArgument)
+	}
+	a.fonts = append(a.fonts, Font(font))
+	return Font(font), nil
+}
+
 // DefaultFont returns the handle for the embedded default font.
 func (a *App) DefaultFont() Font {
 	if !a.alive() {

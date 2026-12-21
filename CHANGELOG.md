@@ -6,6 +6,18 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Memory-backed font loading (issue #52): added `(*App).LoadFontBytes(data
+  []byte) (Font, error)` wrapping the existing public `wy_font_load` call for
+  TTF/OTF assets embedded in Go binaries. The native core copies the borrowed
+  bytes during the call, so slices may be reused immediately; loaded fonts stay
+  App-owned and are released by `App.Close`, and `LoadFontFile` behavior is
+  unchanged. Empty or invalid input returns structured `StatusInvalidArgument`
+  errors with native context text, closed/nil Apps return `StatusInvalidHandle`,
+  and off-owner-thread calls return `StatusWrongThread`. Tests cover valid
+  font bytes, invalid/empty/nil input, slice-mutation isolation,
+  `TextStyle.Font`/`Element.SetTextStyle` rendering commits, wrong-thread calls
+  and post-close behavior. Documentation distinguishes the memory-backed
+  wrapper from `LoadFontFile`.
 - View3D type 26 and MediaView type 29 bindings (issue #50): bound all 18
   public `wy3d_*` resource-tier symbols (`wy3d_version`, `wy3d_capabilities`,
   camera/mesh/material/instance/view3d descriptor initializers, mesh/material/
