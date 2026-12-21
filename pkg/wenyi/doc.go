@@ -74,6 +74,20 @@
 // built from those queries with FindByID, FindByDebugName, FindByPath and
 // PrettyJSON helpers. Queries are read-only and owner-thread confined.
 //
+// # Style ABI and component event sync
+//
+// Style mirrors the public wy_style record including the appended
+// BorderColors[4] top/right/bottom/left fields (284-byte struct; side colors at
+// offset 268). BorderColorTop/BorderColorRight/BorderColorBottom/BorderColorLeft
+// set per-side colors; a side with alpha 0 falls back to BorderColor so
+// single-color callers are unchanged. ComputedStyle exposes BorderColors.
+// CanvasDesc and View3DDesc embed Style and mirror the shifted 292/360-byte
+// layouts. EventIndeterminateChanged (0x011A, value class) is exposed through
+// Element.OnIndeterminateChange for Checkbox/ProgressBar boolean changes with
+// only actual changes emitted; EventFlagFocusVisible (1u << 3) and
+// Event.FocusVisible() decode the focus-visible flag carried by raw
+// WY_EVENT_FOCUS_CHANGED events.
+//
 // # Batch properties, state styles and data providers
 //
 // Element.SetMany and GetMany wrap wy_component_set_many and

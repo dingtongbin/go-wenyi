@@ -206,6 +206,14 @@ func (g GestureKind) String() string {
 // IsTouch reports whether the event came from a touch pointer.
 func (e Event) IsTouch() bool { return e.PointerType == PointerTypeTouch }
 
+// FocusVisible reports whether a focus-changed event targets a focus-visible
+// element (WY_COMPONENT_EVENT_FLAG_FOCUS_VISIBLE): keyboard/Tab traversal,
+// programmatic focus or text-input focus. Pointer focus on non-text controls
+// leaves the flag clear.
+func (e Event) FocusVisible() bool {
+	return e.Flags&EventFlagFocusVisible != 0
+}
+
 // IsPen reports whether the event came from a pen/stylus pointer.
 func (e Event) IsPen() bool { return e.PointerType == PointerTypePen }
 

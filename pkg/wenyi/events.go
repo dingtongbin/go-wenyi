@@ -108,13 +108,15 @@ const (
 	EventHidden                  uint32 = cabi.EventHidden
 	EventAnimationCompleted      uint32 = cabi.ComponentEventAnimationCompleted
 	EventExpandedChanged         uint32 = cabi.EventExpandedChanged
+	EventIndeterminateChanged    uint32 = cabi.EventIndeterminateChanged
 )
 
 // Component event flags (WY_COMPONENT_EVENT_FLAG_*).
 const (
-	EventFlagRepeat   uint32 = cabi.ComponentEventFlagRepeat
-	EventFlagSecure   uint32 = cabi.ComponentEventFlagSecure
-	EventFlagRawInput uint32 = cabi.ComponentEventFlagRawInput
+	EventFlagRepeat       uint32 = cabi.ComponentEventFlagRepeat
+	EventFlagSecure       uint32 = cabi.ComponentEventFlagSecure
+	EventFlagRawInput     uint32 = cabi.ComponentEventFlagRawInput
+	EventFlagFocusVisible uint32 = cabi.ComponentEventFlagFocusVisible
 )
 
 // EventClassMask returns the bit mask for an event class index (0..63).
@@ -339,6 +341,15 @@ func (e *Element) OnToggle(fn func(bool)) (*Subscription, error) {
 // OnValueChange subscribes to WY_EVENT_VALUE_CHANGED.
 func (e *Element) OnValueChange(fn func(float64)) (*Subscription, error) {
 	return e.subscribeFloat(cabi.EventClassValue, cabi.EventValueChanged, fn)
+}
+
+// OnIndeterminateChange subscribes to WY_EVENT_INDETERMINATE_CHANGED (value
+// event class) on Checkbox and ProgressBar components. The callback receives
+// the new WY_PROP_INDETERMINATE boolean and fires only when the value actually
+// changes. Checkbox also reports the mixed accessibility value (0.5) while
+// unchecked and indeterminate.
+func (e *Element) OnIndeterminateChange(fn func(bool)) (*Subscription, error) {
+	return e.subscribeBool(cabi.EventClassValue, cabi.EventIndeterminateChanged, fn)
 }
 
 // OnSelect subscribes to the selection-changed value: WY_EVENT_SELECTION_CHANGED

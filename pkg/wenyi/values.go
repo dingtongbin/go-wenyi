@@ -53,6 +53,14 @@ func (c Color) toC() cabi.Color { return cabi.Color{R: c.R, G: c.G, B: c.B, A: c
 
 func colorFromC(c cabi.Color) Color { return Color{R: c.R, G: c.G, B: c.B, A: c.A} }
 
+func borderColorsFromC(raw [4]cabi.Color) [4]Color {
+	var out [4]Color
+	for i := range raw {
+		out[i] = colorFromC(raw[i])
+	}
+	return out
+}
+
 // WithAlpha returns a copy with a replaced alpha channel.
 func (c Color) WithAlpha(a uint8) Color {
 	c.A = a
@@ -408,10 +416,43 @@ func (s Style) BorderWidthTRBL(top, right, bottom, left float32) Style {
 	return s
 }
 
-// BorderColor sets the border color.
+// BorderColor sets the fallback border color for sides without an explicit
+// per-side color (a side color with alpha 0 also falls back to this value).
 func (s Style) BorderColor(c Color) Style {
 	s = s.normalized()
 	s.raw.BorderColor = c.toC()
+	return s
+}
+
+// BorderColorTop sets the top border color (wy_style.border_colors[0]). Alpha
+// 0 falls back to BorderColor.
+func (s Style) BorderColorTop(c Color) Style {
+	s = s.normalized()
+	s.raw.BorderColors[0] = c.toC()
+	return s
+}
+
+// BorderColorRight sets the right border color (wy_style.border_colors[1]).
+// Alpha 0 falls back to BorderColor.
+func (s Style) BorderColorRight(c Color) Style {
+	s = s.normalized()
+	s.raw.BorderColors[1] = c.toC()
+	return s
+}
+
+// BorderColorBottom sets the bottom border color
+// (wy_style.border_colors[2]). Alpha 0 falls back to BorderColor.
+func (s Style) BorderColorBottom(c Color) Style {
+	s = s.normalized()
+	s.raw.BorderColors[2] = c.toC()
+	return s
+}
+
+// BorderColorLeft sets the left border color (wy_style.border_colors[3]).
+// Alpha 0 falls back to BorderColor.
+func (s Style) BorderColorLeft(c Color) Style {
+	s = s.normalized()
+	s.raw.BorderColors[3] = c.toC()
 	return s
 }
 

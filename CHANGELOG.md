@@ -6,6 +6,26 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- ABI sync with wenyi main `e840cd2` (issue #58): mirrored the appended
+  `wy_style.border_colors[4]` field in `internal/cabi.Style` (`SizeofStyle` now
+  284; `border_colors` at offset 268) and updated all dependent public record
+  layouts: `wy_canvas_desc` is 292 bytes (`antialias` at 288) and
+  `wy_view3d_desc` is 360 bytes (camera/clear/msaa/depth/continuous/render_scale
+  shifted to 288/348/352/353/354/356). Added `Style.BorderColorTop`,
+  `BorderColorRight`, `BorderColorBottom` and `BorderColorLeft` matching
+  `wy_style.border_colors` top/right/bottom/left order, preserving `BorderColor`
+  fallback when a side color has alpha 0, and exposed `BorderColors` on
+  `StyleSnapshot`. Mirrored `WY_EVENT_INDETERMINATE_CHANGED = 0x011A` as
+  `EventIndeterminateChanged`, added `Element.OnIndeterminateChange`, and
+  mirrored `WY_COMPONENT_EVENT_FLAG_FOCUS_VISIBLE = 1u << 3` as
+  `EventFlagFocusVisible` plus `Event.FocusVisible()`. The only other public
+  header delta from `ec7bd37..e840cd2` was the `WY_PROP_ICON` comment (`PropIcon`
+  was already exposed) and the `wy_a11y_action`/focus traversal tier from issue
+  #54. Deterministic tests cover style sizes/offsets/defaults, `SetStyle`,
+  `ComputedStyle` and rendered mixed/fallback border pixels, FocusVisible event
+  flag decoding for programmatic/pointer/modality/Tab focus, and Checkbox /
+  ProgressBar indeterminate events including dedup and Checkbox mixed a11y
+  value. Full gates run against the latest `libwenyi.dll`.
 - Context focus traversal and accessibility actions (issue #54): bound
   `wy_context_focus_next` and `wy_context_a11y_action` through purego and added
   `(*App).FocusNext(direction int32) error` plus `(*App).A11yAction(node

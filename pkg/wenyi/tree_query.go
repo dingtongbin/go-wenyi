@@ -78,6 +78,7 @@ type StyleSnapshot struct {
 	BorderWidth    [4]float32  `json:"border_width"`
 	Background     Color       `json:"background"`
 	BorderColor    Color       `json:"border_color"`
+	BorderColors   [4]Color    `json:"border_colors"`
 	BorderRadius   [4]float32  `json:"border_radius"`
 	Gap            float32     `json:"gap"`
 	FlexGrow       float32     `json:"flex_grow"`
@@ -120,6 +121,7 @@ func styleSnapshotFromC(raw cabi.Style) StyleSnapshot {
 		BorderWidth:    raw.BorderWidth,
 		Background:     colorFromC(raw.Background),
 		BorderColor:    colorFromC(raw.BorderColor),
+		BorderColors:   borderColorsFromC(raw.BorderColors),
 		BorderRadius:   raw.BorderRadius,
 		Gap:            raw.Gap,
 		FlexGrow:       raw.FlexGrow,
