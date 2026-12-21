@@ -6,6 +6,23 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- ABI sync with wenyi main `3ebece5` (issue #62): mirrored the appended
+  `wy_style` ambient shadow fields (`shadow_ambient_color` at offset 284,
+  `shadow_ambient_offset_x` 288, `shadow_ambient_offset_y` 292,
+  `shadow_ambient_blur` 296) for a 300-byte `Style` record; default ambient
+  fields remain zero and disable the secondary shadow. Added
+  `Style.ShadowAmbient(color, offsetX, offsetY, blur)` and exposed
+  `ShadowAmbientColor`/`ShadowAmbientOffsetX`/`ShadowAmbientOffsetY`/
+  `ShadowAmbientBlur` on `StyleSnapshot` from `ComputedStyle`/tree snapshots.
+  Updated dependent layouts: `wy_canvas_desc` is 308 bytes (`antialias` at
+  304) and `wy_view3d_desc` is 376 bytes (camera/clear/msaa/depth/continuous/
+  render_scale at 304/364/368/369/370/372). Added layout, builder, computed
+  snapshot, deterministic rendered primary/ambient/two-layer pixel, byte-equal
+  alpha-0 disabled shadow and invalid negative/non-finite metadata tests. Full
+  gates run against the latest `libwenyi.dll` built from `3ebece5`. Audited
+  `4761320..3ebece5`: `wenyi_backend.h` also appends matching fields to
+  `wy_backend_paint_state`/`wy_backend_layer`, but those backend records are
+  not bound by go-wenyi; no other public header symbols changed.
 - ABI sync with wenyi main `4761320` (issue #60): mirrored the expanded
   `wy_text_style` layout (112 bytes; `font_family[64]` at offset 40,
   `font_weight` at 104, `font_style` at 108) and `wy_text_style_init` default

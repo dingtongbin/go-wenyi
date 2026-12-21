@@ -43,6 +43,7 @@ func TestStyleBuilderCoversPublicFields(t *testing.T) {
 		Opacity(0.75).
 		ZIndex(9).
 		Shadow(RGBA(0, 0, 0, 80), 1, 2, 3).
+		ShadowAmbient(RGBA(5, 6, 7, 90), -1, 2, 4).
 		Cursor(CursorHand).
 		Blur(2.5).
 		Transform(1, 0.1, 0.2, 1, 4, 5)
@@ -98,6 +99,11 @@ func TestStyleBuilderCoversPublicFields(t *testing.T) {
 	}
 	if c.ShadowColor != (cabi.Color{A: 80}) || c.ShadowOffsetX != 1 || c.ShadowOffsetY != 2 || c.ShadowBlur != 3 {
 		t.Fatalf("shadow mismatch: %+v", c)
+	}
+	if c.ShadowAmbientColor != (cabi.Color{R: 5, G: 6, B: 7, A: 90}) || c.ShadowAmbientOffsetX != -1 ||
+		c.ShadowAmbientOffsetY != 2 || c.ShadowAmbientBlur != 4 {
+		t.Fatalf("ambient shadow mismatch: color=%+v offsets=%v/%v blur=%v",
+			c.ShadowAmbientColor, c.ShadowAmbientOffsetX, c.ShadowAmbientOffsetY, c.ShadowAmbientBlur)
 	}
 	if c.Transform != [6]float32{1, 0.1, 0.2, 1, 4, 5} {
 		t.Fatalf("transform = %v", c.Transform)
