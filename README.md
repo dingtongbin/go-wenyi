@@ -137,7 +137,7 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_color` / `wy_point` / `wy_rect` / `wy_insets` | 4 / 8 / 16 / 16 | fixed value types |
 | `wy_length` | 8 | `kind` + `value` |
 | `wy_style` | 284 | matches `Style`; `border_colors[4]` at offset 268 |
-| `wy_text_style` | 40 | `font` at offset 8 |
+| `wy_text_style` | 112 | `font` at 8, `font_family[64]` at 40, `font_weight` at 104, `font_style` at 108 |
 | `wy_text_caret` / `wy_text_metrics` | 24 / 36 | caret geometry and text layout/font metrics; all field offsets checked |
 | `wy_config` | 80 | |
 | `wy_window_desc` | 72 | |
@@ -207,6 +207,7 @@ buffers are copied before returning to Go.
 │   ├── runtime_tasks.go               owner-thread tasks, delayed timers, injectable clock
 │   ├── runtime_props.go               public WY_PROP_* property constants
 │   ├── component_props.go             batch set_many/get_many/reset and state-style getter
+  ├── component_styling.go           scrollbar and choice/range indicator property helpers
 │   ├── animation.go                   2D property animation handles, enums, App.Frame() and completion helper
 │   ├── element.go                     Element, 25 base constructors + convenience methods
   ├── interaction.go                 context focus traversal and accessibility action wrappers
@@ -579,8 +580,17 @@ unset method) falls back to `border_color`, so single-color `BorderColor` /
 `Border` builders keep their existing behavior. `StyleSnapshot.BorderColors`
 returns the computed per-side values from `Element.ComputedStyle()`.
 
+`TextStyle` additionally exposes `FontFamily`, `FontWeight` and `FontStyle`
+builders matching the appended `wy_text_style` face-selection metadata used
+when `Font` is 0. `FontFamilyMax` is 64; family names are truncated to 63 UTF-8
+bytes and NUL-terminated. `FontWeight` takes OS/2 usWeightClass 1..1000 (0
+means native default 400) and `FontStyle` selects `FontStyleNormal`,
+`FontStyleItalic` or `FontStyleOblique`. An explicit `Font` handle always takes
+precedence and ignores family/weight/slant metadata.
+
 Enums: `Display*`, `Position*`, `Align*`, `Justify*`, `Overflow*`, `Cursor*`,
-`TextAlign*`, `WrapMode` (`WrapNone`/`WrapWord`/`WrapCharacter`),
+`TextAlign*`, `FontStyle*` (`FontStyleNormal`/`Italic`/`Oblique`),
+`WrapMode` (`WrapNone`/`WrapWord`/`WrapCharacter`),
 `State*` (`StateNormal`=1 .. `StateError`=7), `Renderer*`,
 `A11yRole*`, `A11yAction*` (`A11yActionFocus`/`Activate`/`Increment`/
 `Decrement`/`SetValue`), `BlendMode*` (`BlendSrcOver`=0 .. `BlendOverlay`=4),
@@ -1104,17 +1114,19 @@ state-style aliases `SetHoverStyle`, `SetPressedStyle`, `SetFocusStyle`,
   added.
 
 Events: `Subscribe(classMask, eventID, fn)`, `OnActivate`, `OnToggle`,
-`OnValueChange`, `OnIndeterminateChange`, `OnSelect`, `OnTextInput`,
-`OnHoverChange`, `OnPressedChange`, `OnFocusChange`, `OnEnabledChange`,
-`OnScroll`, `OnItemSelected`, `OnItemActivated`, `OnDismissed`.
-`EventClassMask` and event class/event ID constants are exported, including
-`EventIndeterminateChanged` (`0x011A`, value class, boolean payload for
-Checkbox/ProgressBar indeterminate changes) and the component event flag
-`EventFlagFocusVisible` (`1u << 3`). Raw `EventFocusChanged` subscriptions
-decode `Event.Flags`; `Event.FocusVisible()` reports whether the focus change
-targets a focus-visible element (keyboard/Tab/programmatic/text-input focus
-rather than pointer focus on non-text controls). `Event` carries pointer/touch
-fields (`PointerID`,
+`OnValueChange`, `OnIndeterminateChange`, `OnLayoutChanged`, `OnSelect`,
+`OnTextInput`, `OnHoverChange`, `OnPressedChange`, `OnFocusChange`,
+`OnEnabledChange`, `OnScroll`, `OnItemSelected`, `OnItemActivated`,
+`OnDismissed`. `EventClassMask` and event class/event ID constants are
+exported, including `EventIndeterminateChanged` (`0x011A`, value class,
+boolean payload for Checkbox/ProgressBar indeterminate changes),
+`EventLayoutChanged` (`0x011B`, lifecycle class, `Rect` payload with the new
+committed layout rect, emitted only when the subscribed node's rect changes)
+and the component event flag `EventFlagFocusVisible` (`1u << 3`). Raw
+`EventFocusChanged` subscriptions decode `Event.Flags`; `Event.FocusVisible()`
+reports whether the focus change targets a focus-visible element
+(keyboard/Tab/programmatic/text-input focus rather than pointer focus on
+non-text controls). `Event` carries pointer/touch fields (`PointerID`,
 `PointerType` with `PointerType*` constants, `Pressure`, `IsTouch()`,
 `IsPen()`), gesture fields (`Gesture`/`GestureKind` constants, `GestureScale`),
 key fields (`Key`, `Repeat`, `Button`, `Modifiers`), IME fields
@@ -1131,6 +1143,35 @@ Convenience methods: see `element.go` for the full contract list (labels,
 values, placeholders, checked/group/select, range bounds/step/increment,
 progress/spinner/badge, list items/selection/offset, scroll area/scrollbar,
 overlay open/title/message/show/hide, focus-scope actions).
+
+Component styling properties (mirrored constants `PropScrollbar*`,
+`PropControlSize`, `PropIndicator*`, `PropMarkColor`, `PropTrack*`,
+`PropThumb*` and typed `Element` getters/setters):
+
+- `ScrollArea`/`ScrollBar`: `SetScrollbarTrackColor`/`ScrollbarTrackColor`,
+  `SetScrollbarThumbColor`/`ScrollbarThumbColor` (also used by Term for
+  `WY_PROP_TERM_SCROLLBAR_THUMB_COLOR`), `SetScrollbarThumbHoverColor`/
+  `ScrollbarThumbHoverColor`, `SetScrollbarThumbPressedColor`/
+  `ScrollbarThumbPressedColor` and `SetScrollbarRadius`/`ScrollbarRadius`
+  (`PropScrollbarTrackColor` .. `PropScrollbarRadius` = `0x021B..0x021F`).
+  Defaults are transparent track, neutral `#9E9E9E` thumb/hover/pressed colors
+  and radius `-1` (automatic pill); radius below `-1` or non-finite is rejected.
+- `Checkbox`/`Radio`/`Toggle`/`Range`: `SetControlSize`/`ControlSize`
+  (`ControlSizeDefault`=0, `Small`=1, `Medium`=2, `Large`=3; values outside
+  0..3 rejected), `SetIndicatorSize`/`IndicatorSize` (Checkbox/Radio),
+  `SetTrackSize`/`TrackSize` and `SetThumbSize`/`ThumbSize` (Toggle/Range; zero
+  keeps legacy geometry, negative/non-finite rejected), plus color helpers
+  `SetIndicatorColor`/`IndicatorColor`, `SetIndicatorBorderColor`/
+  `IndicatorBorderColor`, `SetIndicatorBackgroundColor`/
+  `IndicatorBackgroundColor`, `SetMarkColor`/`MarkColor`, `SetTrackColor`/
+  `TrackColor`, `SetTrackActiveColor`/`TrackActiveColor` and `SetThumbColor`/
+  `ThumbColor` (`PropControlSize` .. `PropThumbSize` = `0x0220..0x022A`).
+  All mutate through the native component property path and return structured
+  errors; existing defaults/geometry remain unchanged when unset.
+- Focus-visible state: `ComponentStateFocusVisible` (`1u << 11`) mirrors
+  `WY_COMPONENT_STATE_FOCUS_VISIBLE`; `Element.FocusVisible()` reports it from
+  the component state snapshot (keyboard/programmatic/text-input focus, not
+  pointer focus on non-text controls).
 
 ### Text selection and ContextMenu (type 28)
 
@@ -2019,6 +2060,17 @@ Coverage includes:
 - purego dynamic loading, resolution order (`AppOptions.LibraryPath`,
   `WENYI_LIBRARY`, `WENYI_ROOT`, local `bin/`, dev fallback), version `0.1.0`,
   ABI identity;
+- ABI sync with wenyi `4761320`: `wy_text_style` 112 bytes with `font_family`
+  at 40, `font_weight` at 104, `font_style` at 108 and all field offsets
+  checked; `FontFamily`/`FontWeight`/`FontStyle` builder, `FontFamilyMax=64`
+  truncation/NUL and native validation, explicit `Font` precedence, native
+  family selection/fallback metrics and rendered ink; new scrollbar/indicator
+  property constants (`0x021B..0x022A`), helpers, defaults, round-trips and
+  invalid-size/radius errors on ScrollArea/ScrollBar/Checkbox/Radio/Toggle/Range;
+  `EventLayoutChanged` (`0x011B`) lifecycle subscription, rect payload, change
+  deduplication, sibling isolation and percent resize reflow;
+  `ComponentStateFocusVisible`/`Element.FocusVisible()` programmatic vs pointer
+  checkbox focus;
 - ABI sync with wenyi `e840cd2`: `wy_style` 284 bytes and
   `border_colors[4]` at offset 268, `wy_canvas_desc` 292 bytes (antialias 288),
   `wy_view3d_desc` 360 bytes with all shifted offsets checked; per-side

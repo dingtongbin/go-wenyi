@@ -6,6 +6,26 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- ABI sync with wenyi main `4761320` (issue #60): mirrored the expanded
+  `wy_text_style` layout (112 bytes; `font_family[64]` at offset 40,
+  `font_weight` at 104, `font_style` at 108) and `wy_text_style_init` default
+  weight 400. Added `FontFamily`, `FontWeight`, `FontStyle`,
+  `FontFamilyMax = 64` and `FontStyleNormal`/`Italic`/`Oblique` builder helpers
+  with 63-byte truncation/NUL termination and native explicit-`Font` precedence.
+  Mirrored `WY_EVENT_LAYOUT_CHANGED = 0x011B` as `EventLayoutChanged` and added
+  `Element.OnLayoutChanged(func(Rect))` over the lifecycle class.
+  `ComponentStateFocusVisible`/`Element.FocusVisible()` were already mirrored
+  and are now covered with checkbox programmatic/pointer focus checks. Mirrored
+  all new component properties (`0x021B..0x022A`) as `PropScrollbarTrackColor`
+  .. `PropThumbSize` and added typed `Element` getters/setters: scrollbar
+  track/thumb/hover/pressed colors and radius (shared `SetScrollbarThumbColor`
+  dispatches between Term and ScrollArea/ScrollBar), `ControlSize` presets,
+  indicator/track/thumb sizes and indicator/track/mark/thumb colors. Audited
+  the public header diff `e840cd2..4761320`; no other public header fields or
+  symbols changed. Deterministic tests cover text style size/offsets/defaults,
+  font metadata builders/native validation/selection/render, all new property
+  values/errors/round-trips, LayoutChanged emission/dedup/resize and focus
+  visible state. Full gates run against the latest `libwenyi.dll`.
 - ABI sync with wenyi main `e840cd2` (issue #58): mirrored the appended
   `wy_style.border_colors[4]` field in `internal/cabi.Style` (`SizeofStyle` now
   284; `border_colors` at offset 268) and updated all dependent public record

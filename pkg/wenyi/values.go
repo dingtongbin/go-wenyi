@@ -153,6 +153,19 @@ const (
 	TextAlignRight  TextAlign = TextAlign(cabi.TextAlignRight)
 )
 
+// FontFamilyMax is the maximum UTF-8 byte length of TextStyle.FontFamily
+// including the terminating NUL byte (WY_FONT_FAMILY_MAX).
+const FontFamilyMax = cabi.FontFamilyMax
+
+// FontStyle selects the optional text face slant metadata (wy_font_style).
+type FontStyle int32
+
+const (
+	FontStyleNormal  FontStyle = FontStyle(cabi.FontStyleNormal)
+	FontStyleItalic  FontStyle = FontStyle(cabi.FontStyleItalic)
+	FontStyleOblique FontStyle = FontStyle(cabi.FontStyleOblique)
+)
+
 // BlendMode mirrors wy_blend_mode for Canvas compositing and styles.
 type BlendMode int32
 
@@ -611,10 +624,40 @@ func (t TextStyle) normalized() TextStyle {
 
 func (t TextStyle) toC() cabi.TextStyle { return t.normalized().raw }
 
-// Font selects a loaded font handle.
+// Font selects a loaded font handle. An explicit handle is authoritative and
+// takes precedence over FontFamily, FontWeight and FontStyle metadata.
 func (t TextStyle) Font(f Font) TextStyle {
 	t = t.normalized()
 	t.raw.Font = uint64(f)
+	return t
+}
+
+// FontFamily sets the optional OpenType family name used for face selection
+// when Font is 0. The UTF-8 name is truncated to FontFamilyMax-1 bytes and
+// NUL-terminated; an empty name uses the default face's family.
+func (t TextStyle) FontFamily(family string) TextStyle {
+	t = t.normalized()
+	var buf [cabi.FontFamilyMax]byte
+	copy(buf[:cabi.FontFamilyMax-1], family)
+	t.raw.FontFamily = buf
+	return t
+}
+
+// FontWeight sets the optional OS/2 usWeightClass (1..1000; 0 means the native
+// default 400) used for face selection when Font is 0. Out-of-range values are
+// rejected by the native core when the style is applied.
+func (t TextStyle) FontWeight(weight int32) TextStyle {
+	t = t.normalized()
+	t.raw.FontWeight = weight
+	return t
+}
+
+// FontStyle sets the optional face slant (FontStyleNormal/Italic/Oblique) used
+// for face selection when Font is 0. Invalid values are rejected by the native
+// core when the style is applied.
+func (t TextStyle) FontStyle(style FontStyle) TextStyle {
+	t = t.normalized()
+	t.raw.FontStyle = int32(style)
 	return t
 }
 

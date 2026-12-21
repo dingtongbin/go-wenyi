@@ -109,6 +109,7 @@ const (
 	EventAnimationCompleted      uint32 = cabi.ComponentEventAnimationCompleted
 	EventExpandedChanged         uint32 = cabi.EventExpandedChanged
 	EventIndeterminateChanged    uint32 = cabi.EventIndeterminateChanged
+	EventLayoutChanged           uint32 = cabi.EventLayoutChanged
 )
 
 // Component event flags (WY_COMPONENT_EVENT_FLAG_*).
@@ -350,6 +351,19 @@ func (e *Element) OnValueChange(fn func(float64)) (*Subscription, error) {
 // unchecked and indeterminate.
 func (e *Element) OnIndeterminateChange(fn func(bool)) (*Subscription, error) {
 	return e.subscribeBool(cabi.EventClassValue, cabi.EventIndeterminateChanged, fn)
+}
+
+// OnLayoutChanged subscribes to WY_EVENT_LAYOUT_CHANGED (lifecycle event class)
+// and reports the node's new committed layout rect. The event fires after
+// layout when the rect differs from the last reported rect; forced commits or
+// sibling-only changes with an unchanged rect emit nothing.
+func (e *Element) OnLayoutChanged(fn func(Rect)) (*Subscription, error) {
+	if fn == nil {
+		return nil, &Error{Op: "Element.OnLayoutChanged", Status: StatusInvalidArgument, Message: "callback must not be nil"}
+	}
+	return e.Subscribe(EventClassMask(cabi.EventClassLifecycle), cabi.EventLayoutChanged, func(ev Event) {
+		fn(ev.Rect)
+	})
 }
 
 // OnSelect subscribes to the selection-changed value: WY_EVENT_SELECTION_CHANGED

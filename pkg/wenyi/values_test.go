@@ -144,6 +144,9 @@ func TestStyleBuilderCoversPublicFields(t *testing.T) {
 func TestTextStyleBuilder(t *testing.T) {
 	ts := NewTextStyle().
 		Font(Font(42)).
+		FontFamily("Segoe UI").
+		FontWeight(600).
+		FontStyle(FontStyleItalic).
 		Size(18.5).
 		LineHeight(24).
 		Color(RGBA(1, 2, 3, 200)).
@@ -157,6 +160,13 @@ func TestTextStyleBuilder(t *testing.T) {
 	if c.Font != 42 || c.Size != 18.5 || c.LineHeight != 24 {
 		t.Fatalf("font/size/line-height mismatch: %+v", c)
 	}
+	if got := cStringN(&c.FontFamily[0], uint32(len("Segoe UI"))); got != "Segoe UI" ||
+		c.FontFamily[len("Segoe UI")] != 0 {
+		t.Fatalf("font family = %q, want NUL-terminated Segoe UI", got)
+	}
+	if c.FontWeight != 600 || c.FontStyle != int32(FontStyleItalic) {
+		t.Fatalf("font metadata = weight %d style %d", c.FontWeight, c.FontStyle)
+	}
 	if c.Color != (cabi.Color{R: 1, G: 2, B: 3, A: 200}) || c.Align != int32(TextAlignCenter) || c.Wrap != 0 || c.LetterSpacing != 0.5 {
 		t.Fatalf("text style mismatch: %+v", c)
 	}
@@ -166,5 +176,24 @@ func TestTextStyleBuilder(t *testing.T) {
 	}
 	if math.Abs(float64(ts.toC().LetterSpacing-0.5)) > 1e-6 {
 		t.Fatal("letter spacing mismatch")
+	}
+
+	// Long family names are truncated to FontFamilyMax-1 bytes and always
+	// NUL-terminated; empty family clears back to the default family.
+	longFamily := "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-extra"
+	lc := NewTextStyle().FontFamily(longFamily).FontWeight(0).FontStyle(FontStyleOblique).toC()
+	if lc.FontFamily[FontFamilyMax-1] != 0 ||
+		string(lc.FontFamily[:FontFamilyMax-1]) != longFamily[:FontFamilyMax-1] {
+		t.Fatalf("long font family = %q", string(lc.FontFamily[:]))
+	}
+	if lc.FontWeight != 0 || lc.FontStyle != int32(FontStyleOblique) {
+		t.Fatalf("long family metadata = weight %d style %d", lc.FontWeight, lc.FontStyle)
+	}
+	ec := NewTextStyle().FontFamily("X").FontFamily("").toC()
+	if ec.FontFamily != [cabi.FontFamilyMax]byte{} {
+		t.Fatalf("cleared font family = %v", ec.FontFamily)
+	}
+	if FontFamilyMax != 64 || FontStyleNormal != 0 || FontStyleItalic != 1 || FontStyleOblique != 2 {
+		t.Fatal("font style constants do not mirror wy_text_style/wy_font_style")
 	}
 }
