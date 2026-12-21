@@ -15,15 +15,17 @@ headers and no second UI runtime.
   Go-side application configuration/localization services over the public
   runtime Store, outside the wenyi core C ABI
 - Native dependency: `libwenyi.dll` (+ `SDL3.dll`, `libfreetype-6.dll`,
-  `libharfbuzz-0.dll`) built from wenyi commit `4177576+`, unified public ABI
-  `0.1.0`. Android uses `libwenyi.so` + `libSDL3.so` from the wenyi
+  `libharfbuzz-0.dll`) built from wenyi commit `9d43b96+`, unified public ABI
+  `0.1.0` (including View3D type 26 with the separately versioned `wy3d_`
+  resource tier and MediaView type 29 with the optional external media-core
+  plugin ABI). Android uses `libwenyi.so` + `libSDL3.so` from the wenyi
   `android-x86_64` / `android` CMake presets.
 
 ## What this is
 
 `go-wenyi` is a thin host over the public wenyi application C ABI
-(`include/wenyi/wenyi.h`, `wenyi_components.h`, `wenyi_app.h` and the public
-diagnostics tier `wenyi_diagnostics.h`):
+(`include/wenyi/wenyi.h`, `wenyi_components.h`, `wenyi_3d.h`, `wenyi_app.h` and
+the public diagnostics tier `wenyi_diagnostics.h`):
 
 - Every component, style, layout pass, event, Canvas command, frame commit,
   capture, tree dump and application-runtime operation (state store,
@@ -58,13 +60,15 @@ Only these public headers define the boundary used by the binding:
 | Header | Used for |
 | --- | --- |
 | `wenyi/wenyi.h` | context, window, style, layout, Canvas, fonts, buffers |
-| `wenyi/wenyi_components.h` | generic component runtime, values, props, actions, queries, subscriptions, `wy_value_release` |
+| `wenyi/wenyi_components.h` | generic component runtime, values, props, actions, queries, subscriptions, `wy_value_release` (including View3D type 26 and MediaView type 29 props/events/actions/queries and pick/backend records) |
+| `wenyi/wenyi_3d.h` | separately versioned 3D resource tier: `wy3d_version`, `wy3d_capabilities`, descriptor initializers and mesh/material/instance create/destroy/validate/transform exports |
+| `wenyi/wenyi_media_core.h` | optional external media-core plugin ABI (not an app export and not resolved/bound by go-wenyi; libwenyi loads the external core for MediaView) |
 | `wenyi/wenyi_app.h` | full 123-function application runtime tier: Store/transactions/selectors/bindings, application components, pages/router/loaders/view state, window registry, message bus/request-reply, tasks/timers |
 | `wenyi/wenyi_diagnostics.h` | tree/display/a11y/event dumps, BMP capture, snapshots, automation, debug control, replay, diff/bundle, deterministic input injection (tests/demo) |
 
 `internal/cabi` declares the matching Go structs and purego function tables for
-all 123 `wenyi_app.h` exports plus the diagnostics/core symbols used above,
-including `wy_window_open_file_dialog`, `wy_window_save_file_dialog`,
+all 123 `wenyi_app.h` exports, all 18 `wy3d_*` resource-tier symbols and the
+diagnostics/core symbols used above, including `wy_window_open_file_dialog`, `wy_window_save_file_dialog`,
 `wy_window_show_message_dialog`, the custom-chrome window route
 (`wy_window_set_custom_chrome`, `wy_window_get_custom_chrome`,
 `wy_window_chrome_metrics_init`, `wy_window_set_chrome_metrics`,
@@ -163,6 +167,11 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_component_term_link` | 48 | terminal hyperlink span record |
 | `wy_data_item` / `wy_data_provider` | 72 / 56 | List/ContextMenu data provider rows and descriptor |
 | `wy_animation_key` / `wy_animation_desc` / `wy_animation_info` | 168 / 88 / 40 | 2D property animation key, descriptor and info; all field offsets checked |
+| `wy_camera` / `wy_vertex` | 60 / 32 | View3D camera and mesh vertex records; all field offsets checked |
+| `wy_mesh_desc` / `wy_material_desc` / `wy_instance_desc` | 40 / 32 / 88 | 3D resource descriptors; all field offsets checked |
+| `wy_view3d_desc` | 344 | View3D component descriptor; all field offsets checked |
+| `wy_component_view3d_pick` | 72 | ray-pick query record; all field offsets checked |
+| `wy_component_media_backend` | 136 | MediaView backend/state query record; all field offsets checked |
 
 Every descriptor created by the binding sets `struct_size` to the exact record
 size. String C arguments are NUL-terminated (or explicit-length) and kept alive
@@ -202,6 +211,8 @@ buffers are copied before returning to Go.
 │   ├── element.go                     Element, 25 base constructors + convenience methods
 │   ├── menu.go                        ContextMenu (type 28) and List/ContextMenu data providers
 │   ├── term.go                        Term (type 27) constructor, actions, props, queries and subscriptions
+│   ├── view3d.go                      View3D (type 26), 3D resource tier wrappers, props/actions/queries/events
+│   ├── media.go                       MediaView (type 29), props/actions/queries and media event subscriptions
 │   ├── tree_query.go                  Element component queries, safe Wrap, raw Window.HitTest, typed TreeSnapshot and lookups
 │   ├── actions.go                     public Action constants (WY_ACTION_*)
 │   ├── diagnostics.go                 diagnostics tier wrappers: dumps, snapshots, automation, replay, diff, bundle, crash
@@ -244,6 +255,20 @@ GOOS filename rule on non-Windows targets (including Android).
   safe on nil/stale/double-close and after `App.Close`, and off-owner-thread
   calls return `WY_ERR_WRONG_THREAD`. Active animations are advanced by
   `Window.Run` (including headless scenes) or explicit `App.Frame(dt)` steps.
+- `Mesh`, `Material` and `Instance` wrap app-shared 3D resource handles from
+  `wy3d_*`. Their `Destroy` methods are idempotent, nil-safe and a no-op after
+  `App.Close`; `Validate`, `Instance.SetTransform`/`Transform` and attachments
+  are owner-thread confined and return structured `StatusWrongThread`/
+  `StatusInvalidHandle` errors for off-thread, stale, destroyed or foreign-App
+  handles. Resource wrappers are not callbacks and hold no package-global
+  state.
+- MediaView delegates playback to the optional external media core loaded by
+  libwenyi (`WENYI_MEDIA_CORE` or platform default discovery); go-wenyi binds
+  no codec, audio backend, `wy_media_core_get_api` export or media worker
+  threads. A missing/ABI-mismatched core leaves the component in
+  `MediaStateError` with copied error/backend diagnostics and structured
+  `StatusUnsupported` action errors; process-cached loader success in libwenyi
+  means fixture playback tests run in isolated test subprocesses.
 - Subscriptions allocate a small integer callback id and dispatch through one
   process-wide `purego.NewCallback` thunk per callback signature. This avoids
   the fixed Windows callback-slot limit and keeps Go closures alive until
@@ -963,14 +988,15 @@ released.
 
 ### Elements and events
 
-All 25 original public base component types plus the built-in Term terminal
-component (type 27) are constructible and valid:
+All 25 original public base component types plus the built-in View3D (type 26),
+Term (type 27) and MediaView (type 29) components are constructible and valid:
 
 `NewContainer`, `NewComponent`, `NewRow`, `NewColumn`, `NewText`, `NewButton`,
 `NewIconButton`, `NewInput`, `NewTextArea`, `NewCheckbox`, `NewRadio`,
 `NewToggle`, `NewRange`, `NewProgressBar`, `NewSpinner`, `NewBadge`,
 `NewDivider`, `NewSpacer`, `NewList`, `NewScrollArea`, `NewScrollBar`,
-`NewTooltip`, `NewModal`, `NewNotification`, `NewFocusScope`, plus `NewTerm` —
+`NewTooltip`, `NewModal`, `NewNotification`, `NewFocusScope`, plus `NewView3D`/
+`NewView3DE`/`NewView3DWithDesc`, `NewTerm` and `NewMediaView`/`NewMediaViewE` —
 each returns a non-nil `*Element`; construction/property errors are available
 through `Element.Err()`, and `NewTextE` / `NewButtonE` / `NewInputE` /
 `NewTermE` return explicit errors.
@@ -1124,6 +1150,87 @@ record bytes into Go values.
 - Tree snapshots report kind `"term"` for type 27. Terminal colors/palette and
   all other state are explicit per-element values; no theme or package-global
   state is added.
+
+### View3D (type 26) and 3D resource tier
+
+- `TypeView3D` mirrors `WY_TYPE_VIEW3D = 26`; `NewView3D(parent, style)` /
+  `NewView3DE(parent, style)` create the component and `NewView3DWithDesc`
+  applies a `View3DDesc` (rolling back the component on any property error).
+  `View3DDesc`, `Camera`, `Vertex`, `MeshDesc`, `MaterialDesc`, `InstanceDesc`,
+  `View3DPick`, `Projection` (`ProjectionPerspective`/`Orthographic`),
+  `MaterialModel` (`MaterialUnlit`/`Lambert`), `DefaultCamera`,
+  `DefaultMaterialDesc`, `DefaultInstanceDesc`, `DefaultView3DDesc`,
+  `View3DVersion()`, `View3DCapabilities()`, `View3DCapability*` (tier bits),
+  `View3DCap*` (component query bits), `View3DValueTypeCamera`/
+  `View3DValueTypeTransform` and `View3DPickHit` mirror the public headers and
+  `wy3d_*` constants.
+- All 18 `wy3d_*` public symbols are bound through purego
+  (`wy3d_version`, `wy3d_capabilities`, descriptor initializers, mesh/material/
+  instance create/destroy/validate and instance set/get transform).
+  `App.NewMesh(MeshDesc)`, `App.NewMaterial(MaterialDesc)` and
+  `App.NewInstance(InstanceDesc)` return owning `*Mesh`, `*Material` and
+  `*Instance` wrappers with `Valid`, `Handle`, `Validate`, `Destroy`;
+  `Instance` also exposes `SetTransform([16]float32)` and
+  `Transform() ([16]float32, error)`. Descriptor/limit/finite/index/material/
+  texture/stale-handle validation is performed by the native core and preserved
+  as structured errors. `Destroy` is idempotent/nil-safe/post-`App.Close` safe;
+  off-owner-thread or stale calls return structured `StatusWrongThread`/
+  `StatusInvalidHandle` and do not invalidate live resources.
+- `Element` View3D helpers: `SetCamera`/`Camera`, `SetProjection`/`Projection`,
+  `SetClearColor`/`ClearColor`, `SetMSAA`/`MSAA`, `SetDepth`/`Depth`,
+  `SetPicking`/`Picking`, `SetRenderScale`/`RenderScale`, `SetContinuous`/
+  `Continuous`, `InstanceCount`, `LastInstance`, `AddInstance`/`AddInstanceHandle`,
+  `RemoveInstance`/`RemoveInstanceHandle`, `ClearInstances`, `SetInstance`/
+  `SetInstanceHandle`, `SetInstanceTransform` and `Repaint`.
+- Queries/events: `PickAt(x, y) (View3DPick, error)` wraps
+  `WY_QUERY_RAY_PICK` (read-only, no event); `PickInstanceAt(x, y)` wraps
+  `WY_ACTION_PICK_AT` (returns the hit handle or 0 and emits picked);
+  `QueryCamera`, `ViewBounds` (`WY_QUERY_VIEW_BOUNDS`) and `View3DCaps`
+  (`WY_QUERY_3D_CAPS`); `OnView3DCameraChanged`, `OnView3DTransformChanged`
+  (instance handle) and `OnView3DPicked` (handle, zero-based instance slot,
+  `-1` on a miss) subscribe on `EventClass3D`. `Event.PayloadHandle` and
+  `Event.Index` carry the decoded picked handle/slot; the raw event/action/
+  property IDs and aliases (`Event*`, `Action*`, `Prop*`) are exported. Tree
+  snapshots report kind `"view3d"`. No theme or package-global state is added.
+
+### MediaView (type 29)
+
+- `TypeMediaView` mirrors `WY_TYPE_MEDIA_VIEW = 29`; `NewMediaView` /
+  `NewMediaViewE` create the component. `MediaState` mirrors
+  `WY_MEDIA_STATE_*` (`Idle`, `Loading`, `Playing`, `Paused`, `Stopped`,
+  `Ended`, `Error`), `MediaBackendInfo` decodes
+  `wy_component_media_backend`, and public property/action/event/query IDs
+  (`PropMedia*`, `ActionMedia*`, `EventMedia*`, `QueryMedia*`,
+  `EventClassMedia`) are exported.
+- Typed property helpers (error-returning, preserving structured native
+  validation/read-only errors): `MediaSource`/`SetMediaSource`,
+  `MediaState`, `MediaPositionMS`, `MediaDurationMS`, `MediaVolume`/
+  `SetMediaVolume`, `MediaMuted`/`SetMediaMuted`, `MediaLoop`/`SetMediaLoop`,
+  `MediaAutoplay`/`SetMediaAutoplay`, `MediaPlaybackRate`/
+  `SetMediaPlaybackRate`, `MediaControlsVisible`/`SetMediaControlsVisible`,
+  `MediaHasAudio`, `MediaHasVideo`, `MediaVideoWidth`, `MediaVideoHeight`,
+  `MediaTitle`, `MediaError`, `MediaBuffering`, `MediaAudioOnly`/
+  `SetMediaAudioOnly`, `MediaBackendAvailable`, `MediaBackendName`, explicit
+  local color/geometry helpers `MediaBackgroundColor`/`SetMediaBackgroundColor`,
+  `MediaControlColor`/`SetMediaControlColor`, `MediaTrackColor`/
+  `SetMediaTrackColor`, `MediaAccentColor`/`SetMediaAccentColor`,
+  `MediaControlHeight`/`SetMediaControlHeight`.
+- Actions: `MediaPlay`, `MediaPause`, `MediaStop`, `MediaToggle`,
+  `MediaSeek`, `MediaSeekRelative`, `MediaSetVolume`, `MediaMute`,
+  `MediaToggleMute` and `MediaReload`. Queries: `MediaQueryState`,
+  `MediaQueryPosition`, `MediaQueryDuration` and `MediaBackend`.
+- Events: `OnMediaStateChanged`, `OnMediaMetadataChanged`,
+  `OnMediaPositionChanged`, `OnMediaEnded`, `OnMediaError`,
+  `OnMediaBuffering` and `OnMediaBackendUnavailable` subscribe on
+  `EventClassMedia` with copied titles/error/backend text and decoded payload
+  status. Tree snapshots report kind `"media_view"` (media title as text).
+- No codec, demuxer, audio backend or media-core export is bound or shipped by
+  go-wenyi: libwenyi loads the optional external `wy_media_core_get_api` plugin
+  itself (`WENYI_MEDIA_CORE` or default discovery). Missing/mismatched cores
+  keep the component in explicit `MediaStateError` with structured
+  `StatusUnsupported` action errors and backend-unavailable events. Tests use
+  wenyi's test-only deterministic fixture core compiled into a temporary DLL
+  (no product dependency); see Tests below.
 
 ### Component tree queries and typed snapshots
 
@@ -1860,6 +1967,24 @@ Coverage includes:
   `WENYI_LIBRARY`, `WENYI_ROOT`, local `bin/`, dev fallback), version `0.1.0`,
   ABI identity;
 - exact Go/C struct sizes and offsets for all used public records;
+- View3D/MediaView ABI and behavior: mirrored `wy_camera`/`wy_vertex`/
+  `wy_mesh_desc`/`wy_material_desc`/`wy_instance_desc`/`wy_view3d_desc`/
+  `wy_component_view3d_pick`/`wy_component_media_backend` sizes and offsets,
+  all 18 `wy3d_*` bindings, native initializer defaults, resource lifecycle/
+  validation/stale-handle/foreign-App/off-thread rules, headless software
+  View3D render pixels/pick/events/actions/queries/props, tree kind
+  `"view3d"`; MediaView unavailable-core fallback with structured
+  `StatusUnsupported`/read-only/off-thread/stale errors, local colors/flags/
+  resets, tree kind `"media_view"`, and deterministic fixture-core playback/
+  frame/state/seek/loop/rate/volume/mute/audio-only/controls/events/queries/
+  cleanup tests. `TestMediaViewPlayback` runs the fixture in an isolated
+  subprocess because libwenyi caches loader success per process. It locates
+  wenyi's test-only `media/tests/media_core_fixture.cpp` via `WENYI_ROOT`/
+  `WENYI_LIBRARY`/sibling checkout and compiles it with `g++`/`CXX` into a
+  temporary DLL (static runtime, no product dependency), or accepts a prebuilt
+  `WENYI_MEDIA_CORE_FIXTURE` path; if neither a compiler nor the fixture is
+  available the test skips with an explicit message (no silent skip in the
+  local environment, where it runs);
 - in-memory capture/image diff and extended tree dumps:
   `wy_tree_dump_desc` ABI size/offsets (48 bytes), mirrored `TreeDumpPretty`/
   `TreeDumpSummary` and `NodeKind*` constants, headless and fake-native

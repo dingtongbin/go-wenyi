@@ -76,6 +76,14 @@ func TestPublicStructSizes(t *testing.T) {
 		{"wy_animation_key", unsafe.Sizeof(cabi.AnimationKey{}), 168},
 		{"wy_animation_desc", unsafe.Sizeof(cabi.AnimationDesc{}), 88},
 		{"wy_animation_info", unsafe.Sizeof(cabi.AnimationInfo{}), 40},
+		{"wy_camera", unsafe.Sizeof(cabi.Camera{}), 60},
+		{"wy_vertex", unsafe.Sizeof(cabi.Vertex{}), 32},
+		{"wy_mesh_desc", unsafe.Sizeof(cabi.MeshDesc{}), 40},
+		{"wy_material_desc", unsafe.Sizeof(cabi.MaterialDesc{}), 32},
+		{"wy_instance_desc", unsafe.Sizeof(cabi.InstanceDesc{}), 88},
+		{"wy_view3d_desc", unsafe.Sizeof(cabi.View3DDesc{}), 344},
+		{"wy_component_view3d_pick", unsafe.Sizeof(cabi.ComponentView3DPick{}), 72},
+		{"wy_component_media_backend", unsafe.Sizeof(cabi.ComponentMediaBackend{}), 136},
 	}
 	for _, tc := range cases {
 		if tc.got != tc.want {
@@ -482,6 +490,65 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"AnimationInfo.Iteration", unsafe.Offsetof(cabi.AnimationInfo{}.Iteration), 16},
 		{"AnimationInfo.Flags", unsafe.Offsetof(cabi.AnimationInfo{}.Flags), 20},
 		{"AnimationInfo.Reserved", unsafe.Offsetof(cabi.AnimationInfo{}.Reserved), 24},
+		{"Camera.StructSize", unsafe.Offsetof(cabi.Camera{}.StructSize), 0},
+		{"Camera.Projection", unsafe.Offsetof(cabi.Camera{}.Projection), 4},
+		{"Camera.Position", unsafe.Offsetof(cabi.Camera{}.Position), 8},
+		{"Camera.Target", unsafe.Offsetof(cabi.Camera{}.Target), 20},
+		{"Camera.Up", unsafe.Offsetof(cabi.Camera{}.Up), 32},
+		{"Camera.FovYDegrees", unsafe.Offsetof(cabi.Camera{}.FovYDegrees), 44},
+		{"Camera.OrthoHeight", unsafe.Offsetof(cabi.Camera{}.OrthoHeight), 48},
+		{"Camera.NearZ", unsafe.Offsetof(cabi.Camera{}.NearZ), 52},
+		{"Camera.FarZ", unsafe.Offsetof(cabi.Camera{}.FarZ), 56},
+		{"Vertex.Position", unsafe.Offsetof(cabi.Vertex{}.Position), 0},
+		{"Vertex.Normal", unsafe.Offsetof(cabi.Vertex{}.Normal), 12},
+		{"Vertex.UV", unsafe.Offsetof(cabi.Vertex{}.UV), 24},
+		{"MeshDesc.Vertices", unsafe.Offsetof(cabi.MeshDesc{}.Vertices), 8},
+		{"MeshDesc.VertexCount", unsafe.Offsetof(cabi.MeshDesc{}.VertexCount), 16},
+		{"MeshDesc.Indices", unsafe.Offsetof(cabi.MeshDesc{}.Indices), 24},
+		{"MeshDesc.IndexCount", unsafe.Offsetof(cabi.MeshDesc{}.IndexCount), 32},
+		{"MaterialDesc.StructSize", unsafe.Offsetof(cabi.MaterialDesc{}.StructSize), 0},
+		{"MaterialDesc.Model", unsafe.Offsetof(cabi.MaterialDesc{}.Model), 4},
+		{"MaterialDesc.BaseColor", unsafe.Offsetof(cabi.MaterialDesc{}.BaseColor), 8},
+		{"MaterialDesc.BaseTexture", unsafe.Offsetof(cabi.MaterialDesc{}.BaseTexture), 16},
+		{"MaterialDesc.CullBackfaces", unsafe.Offsetof(cabi.MaterialDesc{}.CullBackfaces), 24},
+		{"InstanceDesc.StructSize", unsafe.Offsetof(cabi.InstanceDesc{}.StructSize), 0},
+		{"InstanceDesc.Mesh", unsafe.Offsetof(cabi.InstanceDesc{}.Mesh), 8},
+		{"InstanceDesc.Material", unsafe.Offsetof(cabi.InstanceDesc{}.Material), 16},
+		{"InstanceDesc.Transform", unsafe.Offsetof(cabi.InstanceDesc{}.Transform), 24},
+		{"View3DDesc.StructSize", unsafe.Offsetof(cabi.View3DDesc{}.StructSize), 0},
+		{"View3DDesc.Style", unsafe.Offsetof(cabi.View3DDesc{}.Style), 4},
+		{"View3DDesc.Camera", unsafe.Offsetof(cabi.View3DDesc{}.Camera), 272},
+		{"View3DDesc.ClearColor", unsafe.Offsetof(cabi.View3DDesc{}.ClearColor), 332},
+		{"View3DDesc.MSAA", unsafe.Offsetof(cabi.View3DDesc{}.MSAA), 336},
+		{"View3DDesc.Depth", unsafe.Offsetof(cabi.View3DDesc{}.Depth), 337},
+		{"View3DDesc.Continuous", unsafe.Offsetof(cabi.View3DDesc{}.Continuous), 338},
+		{"View3DDesc.RenderScale", unsafe.Offsetof(cabi.View3DDesc{}.RenderScale), 340},
+		{"ComponentView3DPick.StructSize", unsafe.Offsetof(cabi.ComponentView3DPick{}.StructSize), 0},
+		{"ComponentView3DPick.Flags", unsafe.Offsetof(cabi.ComponentView3DPick{}.Flags), 4},
+		{"ComponentView3DPick.Instance", unsafe.Offsetof(cabi.ComponentView3DPick{}.Instance), 8},
+		{"ComponentView3DPick.InstanceIndex", unsafe.Offsetof(cabi.ComponentView3DPick{}.InstanceIndex), 16},
+		{"ComponentView3DPick.InstanceID", unsafe.Offsetof(cabi.ComponentView3DPick{}.InstanceID), 24},
+		{"ComponentView3DPick.Depth", unsafe.Offsetof(cabi.ComponentView3DPick{}.Depth), 32},
+		{"ComponentView3DPick.Distance", unsafe.Offsetof(cabi.ComponentView3DPick{}.Distance), 36},
+		{"ComponentView3DPick.Hit", unsafe.Offsetof(cabi.ComponentView3DPick{}.Hit), 40},
+		{"ComponentView3DPick.Reserved", unsafe.Offsetof(cabi.ComponentView3DPick{}.Reserved), 56},
+		{"ComponentMediaBackend.StructSize", unsafe.Offsetof(cabi.ComponentMediaBackend{}.StructSize), 0},
+		{"ComponentMediaBackend.Available", unsafe.Offsetof(cabi.ComponentMediaBackend{}.Available), 4},
+		{"ComponentMediaBackend.State", unsafe.Offsetof(cabi.ComponentMediaBackend{}.State), 8},
+		{"ComponentMediaBackend.Buffering", unsafe.Offsetof(cabi.ComponentMediaBackend{}.Buffering), 12},
+		{"ComponentMediaBackend.PositionMS", unsafe.Offsetof(cabi.ComponentMediaBackend{}.PositionMS), 16},
+		{"ComponentMediaBackend.DurationMS", unsafe.Offsetof(cabi.ComponentMediaBackend{}.DurationMS), 24},
+		{"ComponentMediaBackend.VideoWidth", unsafe.Offsetof(cabi.ComponentMediaBackend{}.VideoWidth), 32},
+		{"ComponentMediaBackend.VideoHeight", unsafe.Offsetof(cabi.ComponentMediaBackend{}.VideoHeight), 36},
+		{"ComponentMediaBackend.HasAudio", unsafe.Offsetof(cabi.ComponentMediaBackend{}.HasAudio), 40},
+		{"ComponentMediaBackend.HasVideo", unsafe.Offsetof(cabi.ComponentMediaBackend{}.HasVideo), 44},
+		{"ComponentMediaBackend.Muted", unsafe.Offsetof(cabi.ComponentMediaBackend{}.Muted), 48},
+		{"ComponentMediaBackend.Loop", unsafe.Offsetof(cabi.ComponentMediaBackend{}.Loop), 52},
+		{"ComponentMediaBackend.Volume", unsafe.Offsetof(cabi.ComponentMediaBackend{}.Volume), 56},
+		{"ComponentMediaBackend.PlaybackRate", unsafe.Offsetof(cabi.ComponentMediaBackend{}.PlaybackRate), 64},
+		{"ComponentMediaBackend.BackendName", unsafe.Offsetof(cabi.ComponentMediaBackend{}.BackendName), 72},
+		{"ComponentMediaBackend.Error", unsafe.Offsetof(cabi.ComponentMediaBackend{}.Error), 88},
+		{"ComponentMediaBackend.Reserved", unsafe.Offsetof(cabi.ComponentMediaBackend{}.Reserved), 104},
 	}
 	for _, check := range checks {
 		if check.got != check.want {
@@ -551,6 +618,17 @@ func TestDefaultStructSizesPopulated(t *testing.T) {
 	}
 	if cabi.ABIFeatureLevel != 1 {
 		t.Fatalf("ABI feature level = %d, want 1", cabi.ABIFeatureLevel)
+	}
+	if cabi.SizeofCamera != 60 || cabi.SizeofVertex != 32 || cabi.SizeofMeshDesc != 40 ||
+		cabi.SizeofMaterialDesc != 32 || cabi.SizeofInstanceDesc != 88 || cabi.SizeofView3DDesc != 344 ||
+		cabi.SizeofComponentView3DPick != 72 || cabi.SizeofComponentMediaBackend != 136 ||
+		cabi.ComponentView3DPickMinSize != 72 || cabi.ComponentMediaBackendMinSize != 136 {
+		t.Fatalf("3D/media struct sizes do not match the public C ABI")
+	}
+	if cabi.View3DVersionPacked != (1<<16) || cabi.View3DVersionMajor != 1 ||
+		cabi.View3DVersionMinor != 0 || cabi.View3DVersionPatch != 0 {
+		t.Fatalf("3D version constants = packed %#x %d.%d.%d", cabi.View3DVersionPacked,
+			cabi.View3DVersionMajor, cabi.View3DVersionMinor, cabi.View3DVersionPatch)
 	}
 	if sd := cabi.DefaultSurfaceDesc(); sd.StructSize != 40 || sd.PresentMode != cabi.PresentModeDefault {
 		t.Fatalf("DefaultSurfaceDesc() = %+v, want 40-byte default present mode", sd)

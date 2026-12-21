@@ -205,8 +205,12 @@ func TestRegistryMetadataKinds(t *testing.T) {
 		t.Fatalf("RegistryCount(RegistryResource3D) = %d, %v", resources3D, err)
 	}
 	mesh, err := RegistryGet(RegistryResource3D, 0, 1)
-	if err != nil || mesh.Name != "mesh" || mesh.Flags&MetaFlagReserved == 0 {
+	if err != nil || mesh.Name != "mesh" || mesh.Flags&MetaFlagReserved != 0 {
 		t.Fatalf("RegistryGet(RegistryResource3D, 1) = %+v, %v", mesh, err)
+	}
+	reserved3D, err := RegistryGet(RegistryResource3D, 0, 6)
+	if err != nil || reserved3D.Name != "light" || reserved3D.Flags&MetaFlagReserved == 0 {
+		t.Fatalf("RegistryGet(RegistryResource3D, 6) = %+v, %v", reserved3D, err)
 	}
 
 	// Feature/capability metadata mirrors the supported vs reserved flags.
@@ -222,7 +226,7 @@ func TestRegistryMetadataKinds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RegistryGet(RegistryFeature, 3d): %v", err)
 	}
-	if feature3D.Name != "3d" || feature3D.Flags != MetaFlagReserved {
+	if feature3D.Name != "3d" || feature3D.Flags != 0 {
 		t.Fatalf("3d feature metadata = %+v", feature3D)
 	}
 	capability, err := RegistryGet(RegistryCapability, 0, uint32(cabi.FeatureContentRegistry))
@@ -254,10 +258,12 @@ func TestRegistryInvalidArguments(t *testing.T) {
 
 	_, err = RegistryCount(RegistryType, 1)
 	requireErrorStatusOp(t, err, StatusNotFound, "wy_registry_count")
-	_, err = RegistryCount(RegistryProperty, 26)
-	requireErrorStatusOp(t, err, StatusNotFound, "wy_registry_count")
 	_, err = RegistryCount(RegistryProperty, 999)
 	requireErrorStatusOp(t, err, StatusNotFound, "wy_registry_count")
+	_, err = RegistryCount(RegistryProperty, 26)
+	if err != nil {
+		t.Fatalf("RegistryCount(RegistryProperty, View3D): %v", err)
+	}
 	_, err = RegistryCount(RegistryDomain, 1)
 	requireErrorStatusOp(t, err, StatusNotFound, "wy_registry_count")
 
@@ -278,7 +284,7 @@ func TestRegistryInvalidArguments(t *testing.T) {
 	requireErrorStatusOp(t, err, StatusNotFound, "wy_registry_get")
 	_, err = RegistryAt(RegistryProperty, cabi.TypeButton, 0xffff)
 	requireErrorStatusOp(t, err, StatusNotFound, "wy_registry_at")
-	_, err = RegistryGet(RegistryStyleProperty, 26, 1)
+	_, err = RegistryGet(RegistryStyleProperty, 999, 1)
 	requireErrorStatusOp(t, err, StatusNotFound, "wy_registry_get")
 	_, err = RegistryGet(RegistryDomain, 0, 18)
 	requireErrorStatusOp(t, err, StatusNotFound, "wy_registry_get")

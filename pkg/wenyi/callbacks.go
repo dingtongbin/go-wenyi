@@ -62,6 +62,12 @@ type Event struct {
 	Target        uint64
 	CurrentTarget uint64
 	PayloadKind   uint32
+	// PayloadHandle carries wy_value.handle for WY_VALUE_HANDLE payloads
+	// (for example a picked View3D instance handle). Index carries
+	// wy_component_event.index (the zero-based picked instance slot, -1 on a
+	// miss, or the active terminal search match).
+	PayloadHandle uint64
+	Index         int32
 	Color         Color
 	Rect          Rect
 }
@@ -94,6 +100,7 @@ func decodeEvent(raw *cabi.ComponentEvent) Event {
 		Target:            raw.Target,
 		CurrentTarget:     raw.CurrentTarget,
 		PayloadKind:       raw.Payload.Kind,
+		Index:             raw.Index,
 	}
 	switch raw.Payload.Kind {
 	case cabi.ValueBool:
@@ -110,6 +117,7 @@ func decodeEvent(raw *cabi.ComponentEvent) Event {
 		ev.Float64 = raw.Payload.F64
 	case cabi.ValueHandle:
 		ev.Int64 = int64(raw.Payload.Handle)
+		ev.PayloadHandle = raw.Payload.Handle
 	case cabi.ValueStr:
 		if raw.Payload.Str.Data != nil && raw.Payload.Str.Len != 0 {
 			ev.Text = cStringN(raw.Payload.Str.Data, raw.Payload.Str.Len)

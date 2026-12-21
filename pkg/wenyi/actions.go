@@ -62,6 +62,32 @@ const (
 	ActionSetTextProvider Action = Action(cabi.ActionSetTextProvider)
 	ActionAdvance         Action = Action(cabi.ActionAdvance)
 	ActionOpenAt          Action = Action(cabi.ActionOpenAt)
+
+	ActionCameraSet      Action = Action(cabi.ActionCameraSet)
+	ActionTransformSet   Action = Action(cabi.ActionTransformSet)
+	ActionPickAt         Action = Action(cabi.ActionPickAt)
+	ActionInstanceAdd    Action = Action(cabi.ActionInstanceAdd)
+	ActionInstanceRemove Action = Action(cabi.ActionInstanceRemove)
+	ActionInstanceClear  Action = Action(cabi.ActionInstanceClear)
+	ActionRepaint        Action = Action(cabi.ActionRepaint)
+
+	ActionView3DCameraSet      Action = Action(cabi.ActionCameraSet)
+	ActionView3DTransformSet   Action = Action(cabi.ActionTransformSet)
+	ActionView3DPickAt         Action = Action(cabi.ActionPickAt)
+	ActionView3DInstanceAdd    Action = Action(cabi.ActionInstanceAdd)
+	ActionView3DInstanceRemove Action = Action(cabi.ActionInstanceRemove)
+	ActionView3DInstanceClear  Action = Action(cabi.ActionInstanceClear)
+	ActionView3DRepaint        Action = Action(cabi.ActionRepaint)
+
+	ActionMediaPlay         Action = Action(cabi.ActionMediaPlay)
+	ActionMediaPause        Action = Action(cabi.ActionMediaPause)
+	ActionMediaStop         Action = Action(cabi.ActionMediaStop)
+	ActionMediaToggle       Action = Action(cabi.ActionMediaToggle)
+	ActionMediaSeek         Action = Action(cabi.ActionMediaSeek)
+	ActionMediaSeekRelative Action = Action(cabi.ActionMediaSeekRelative)
+	ActionMediaSetVolume    Action = Action(cabi.ActionMediaSetVolume)
+	ActionMediaMute         Action = Action(cabi.ActionMediaMute)
+	ActionMediaReload       Action = Action(cabi.ActionMediaReload)
 )
 
 // Term component action IDs mirrored from include/wenyi/wenyi_components.h.

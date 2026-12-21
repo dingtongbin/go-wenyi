@@ -190,6 +190,26 @@ type API struct {
 	AnimationSeek    func(ctx unsafe.Pointer, animation uint64, timeMS uint32) int32
 	AnimationGetInfo func(ctx unsafe.Pointer, animation uint64, out *AnimationInfo) int32
 
+	// 3D resource tier (public wenyi_3d.h).
+	View3DVersion              func() uint32
+	View3DCapabilities         func() uint64
+	View3DCameraInit           func(camera *Camera)
+	View3DMeshDescInit         func(desc *MeshDesc)
+	View3DMaterialDescInit     func(desc *MaterialDesc)
+	View3DInstanceDescInit     func(desc *InstanceDesc)
+	View3DView3DDescInit       func(desc *View3DDesc)
+	View3DMeshCreate           func(ctx unsafe.Pointer, desc *MeshDesc, out *uint64) int32
+	View3DMeshDestroy          func(ctx unsafe.Pointer, mesh uint64) int32
+	View3DMeshValidate         func(ctx unsafe.Pointer, mesh uint64) int32
+	View3DMaterialCreate       func(ctx unsafe.Pointer, desc *MaterialDesc, out *uint64) int32
+	View3DMaterialDestroy      func(ctx unsafe.Pointer, material uint64) int32
+	View3DMaterialValidate     func(ctx unsafe.Pointer, material uint64) int32
+	View3DInstanceCreate       func(ctx unsafe.Pointer, desc *InstanceDesc, out *uint64) int32
+	View3DInstanceDestroy      func(ctx unsafe.Pointer, instance uint64) int32
+	View3DInstanceValidate     func(ctx unsafe.Pointer, instance uint64) int32
+	View3DInstanceSetTransform func(ctx unsafe.Pointer, instance uint64, transform *float32) int32
+	View3DInstanceGetTransform func(ctx unsafe.Pointer, instance uint64, outTransform *float32) int32
+
 	// Textures and image nodes.
 	TextureCreate   func(ctx unsafe.Pointer, desc *TextureDesc) uint64
 	TextureRelease  func(ctx unsafe.Pointer, texture uint64)
@@ -410,6 +430,25 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_animation_stop", &api.AnimationStop)
 	bindFn("wy_animation_seek", &api.AnimationSeek)
 	bindFn("wy_animation_get_info", &api.AnimationGetInfo)
+
+	bindFn("wy3d_version", &api.View3DVersion)
+	bindFn("wy3d_capabilities", &api.View3DCapabilities)
+	bindFn("wy3d_camera_init", &api.View3DCameraInit)
+	bindFn("wy3d_mesh_desc_init", &api.View3DMeshDescInit)
+	bindFn("wy3d_material_desc_init", &api.View3DMaterialDescInit)
+	bindFn("wy3d_instance_desc_init", &api.View3DInstanceDescInit)
+	bindFn("wy3d_view3d_desc_init", &api.View3DView3DDescInit)
+	bindFn("wy3d_mesh_create", &api.View3DMeshCreate)
+	bindFn("wy3d_mesh_destroy", &api.View3DMeshDestroy)
+	bindFn("wy3d_mesh_validate", &api.View3DMeshValidate)
+	bindFn("wy3d_material_create", &api.View3DMaterialCreate)
+	bindFn("wy3d_material_destroy", &api.View3DMaterialDestroy)
+	bindFn("wy3d_material_validate", &api.View3DMaterialValidate)
+	bindFn("wy3d_instance_create", &api.View3DInstanceCreate)
+	bindFn("wy3d_instance_destroy", &api.View3DInstanceDestroy)
+	bindFn("wy3d_instance_validate", &api.View3DInstanceValidate)
+	bindFn("wy3d_instance_set_transform", &api.View3DInstanceSetTransform)
+	bindFn("wy3d_instance_get_transform", &api.View3DInstanceGetTransform)
 
 	bindFn("wy_texture_create", &api.TextureCreate)
 	bindFn("wy_texture_release", &api.TextureRelease)

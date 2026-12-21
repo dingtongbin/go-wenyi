@@ -131,8 +131,8 @@ func TestABICheckSupportsAndIdentityStrings(t *testing.T) {
 	if !SupportsABI(ABIFeatureComponentRuntime) || !SupportsABI(ABIFeatureContentRegistry) {
 		t.Fatal("SupportsABI reports core component/registry features unavailable")
 	}
-	if SupportsABI(ABIFeature3D) {
-		t.Fatal("SupportsABI(ABIFeature3D) = true, want false")
+	if !SupportsABI(ABIFeature3D) {
+		t.Fatal("SupportsABI(ABIFeature3D) = false, want true for the live 3D tier")
 	}
 	if SupportsABI(ABIFeature(256)) || SupportsABI(^ABIFeature(0)) {
 		t.Fatal("SupportsABI accepted an out-of-range feature bit")
