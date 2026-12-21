@@ -28,6 +28,10 @@ func TestStyleBuilderCoversPublicFields(t *testing.T) {
 		Gap(7).
 		Background(RGB(10, 20, 30)).
 		Border(2, RGB(40, 50, 60)).
+		BorderColorTop(RGB(250, 1, 2)).
+		BorderColorRight(RGB(3, 251, 4)).
+		BorderColorBottom(RGB(5, 6, 252)).
+		BorderColorLeft(RGB(7, 8, 9)).
 		RadiusCorners(1, 2, 3, 4).
 		FlexGrow(1.5).
 		FlexShrink(0.5).
@@ -68,6 +72,15 @@ func TestStyleBuilderCoversPublicFields(t *testing.T) {
 	if c.BorderWidth != [4]float32{2, 2, 2, 2} || c.BorderColor != (cabi.Color{R: 40, G: 50, B: 60, A: 255}) {
 		t.Fatalf("border mismatch: %+v", c)
 	}
+	wantBorderColors := [4]cabi.Color{
+		{R: 250, G: 1, B: 2, A: 255},
+		{R: 3, G: 251, B: 4, A: 255},
+		{R: 5, G: 6, B: 252, A: 255},
+		{R: 7, G: 8, B: 9, A: 255},
+	}
+	if c.BorderColors != wantBorderColors {
+		t.Fatalf("border colors = %v, want %v", c.BorderColors, wantBorderColors)
+	}
 	if c.BorderRadius != [4]float32{1, 2, 3, 4} {
 		t.Fatalf("radius mismatch: %v", c.BorderRadius)
 	}
@@ -88,6 +101,14 @@ func TestStyleBuilderCoversPublicFields(t *testing.T) {
 	}
 	if c.Transform != [6]float32{1, 0.1, 0.2, 1, 4, 5} {
 		t.Fatalf("transform = %v", c.Transform)
+	}
+
+	// Per-side colors are optional: unset sides stay zero so the core falls
+	// back to BorderColor.
+	fb := NewStyle().BorderColor(RGB(1, 2, 3)).BorderColorBottom(RGB(4, 5, 6)).toC()
+	if fb.BorderColor != (cabi.Color{R: 1, G: 2, B: 3, A: 255}) ||
+		fb.BorderColors != [4]cabi.Color{{}, {}, {R: 4, G: 5, B: 6, A: 255}, {}} {
+		t.Fatalf("border color fallback style = %+v", fb)
 	}
 
 	// Other convenience builders.

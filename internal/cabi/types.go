@@ -511,14 +511,16 @@ const (
 	EventHidden                      uint32 = 0x0117
 	ComponentEventAnimationCompleted uint32 = 0x0118
 	EventExpandedChanged             uint32 = 0x0119
+	EventIndeterminateChanged        uint32 = 0x011A
 )
 
 // Component event flags.
 const (
-	ComponentEventFlagNone     uint32 = 0
-	ComponentEventFlagRepeat   uint32 = 1 << 0
-	ComponentEventFlagSecure   uint32 = 1 << 1
-	ComponentEventFlagRawInput uint32 = 1 << 2
+	ComponentEventFlagNone         uint32 = 0
+	ComponentEventFlagRepeat       uint32 = 1 << 0
+	ComponentEventFlagSecure       uint32 = 1 << 1
+	ComponentEventFlagRawInput     uint32 = 1 << 2
+	ComponentEventFlagFocusVisible uint32 = 1 << 3
 )
 
 // Component type IDs (WY_TYPE_*).
@@ -1072,6 +1074,9 @@ type Style struct {
 	ShadowOffsetX  float32
 	ShadowOffsetY  float32
 	ShadowBlur     float32
+	// BorderColors holds optional per-side border colors in top, right,
+	// bottom, left order. A side with alpha 0 falls back to BorderColor.
+	BorderColors [4]Color
 }
 
 // TextStyle is wy_text_style.

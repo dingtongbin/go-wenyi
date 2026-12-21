@@ -136,7 +136,7 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | --- | ---: | --- |
 | `wy_color` / `wy_point` / `wy_rect` / `wy_insets` | 4 / 8 / 16 / 16 | fixed value types |
 | `wy_length` | 8 | `kind` + `value` |
-| `wy_style` | 268 | matches `Style` |
+| `wy_style` | 284 | matches `Style`; `border_colors[4]` at offset 268 |
 | `wy_text_style` | 40 | `font` at offset 8 |
 | `wy_text_caret` / `wy_text_metrics` | 24 / 36 | caret geometry and text layout/font metrics; all field offsets checked |
 | `wy_config` | 80 | |
@@ -144,7 +144,7 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_surface_desc` | 40 | opaque native window/display handles, size and present mode; all field offsets checked |
 | `wy_window_event` | 32 | |
 | `wy_dialog_filter` / `wy_file_dialog_desc` / `wy_message_dialog_desc` | 24 / 40 / 48 | native dialog descriptors |
-| `wy_canvas_desc` / `wy_stroke` | 276 / 40 | |
+| `wy_canvas_desc` / `wy_stroke` | 292 / 40 | |
 | `wy_gradient_stop` / `wy_gradient` | 8 / 56 | gradient stop and fill descriptor; all field offsets checked |
 | `wy_str` / `wy_value` / `wy_prop` | 16 / 128 / 136 | |
 | `wy_component_desc` / `wy_component_info` | 144 / 72 | |
@@ -169,7 +169,7 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_animation_key` / `wy_animation_desc` / `wy_animation_info` | 168 / 88 / 40 | 2D property animation key, descriptor and info; all field offsets checked |
 | `wy_camera` / `wy_vertex` | 60 / 32 | View3D camera and mesh vertex records; all field offsets checked |
 | `wy_mesh_desc` / `wy_material_desc` / `wy_instance_desc` | 40 / 32 / 88 | 3D resource descriptors; all field offsets checked |
-| `wy_view3d_desc` | 344 | View3D component descriptor; all field offsets checked |
+| `wy_view3d_desc` | 360 | View3D component descriptor; all field offsets checked |
 | `wy_component_view3d_pick` | 72 | ray-pick query record; all field offsets checked |
 | `wy_component_media_backend` | 136 | MediaView backend/state query record; all field offsets checked |
 
@@ -566,11 +566,18 @@ are implemented: `Display`, `Position`, `Absolute`, `Relative`, `Width`,
 `Height`, `WidthPercent`, `HeightPercent`, `MinWidth`, `MaxWidth`, `MinHeight`,
 `MaxHeight`, `Left`, `Top`, `Right`, `Bottom`, `Margin`, `MarginHV`,
 `MarginTRBL`, `Padding`, `PaddingHV`, `PaddingTRBL`, `Gap`, `Background`,
-`Border`, `BorderWidth`, `BorderWidthTRBL`, `BorderColor`, `Radius`,
+`Border`, `BorderWidth`, `BorderWidthTRBL`, `BorderColor`, `BorderColorTop`,
+`BorderColorRight`, `BorderColorBottom`, `BorderColorLeft`, `Radius`,
 `RadiusCorners`, `FlexGrow`, `FlexShrink`, `FlexBasis`, `AlignItems`,
 `AlignSelf`, `JustifyContent`, `Overflow`, `Opacity`, `ZIndex`, `Shadow`,
 `Cursor`, plus additive `Blur`, `Transform`, `Translate`, `FillWidth`,
 `FillHeight`, `Clip`, `OverflowXY`.
+
+`wy_style.border_colors[4]` mirrors per-side top/right/bottom/left border
+colors appended after `shadow_blur`; a side whose alpha is 0 (including an
+unset method) falls back to `border_color`, so single-color `BorderColor` /
+`Border` builders keep their existing behavior. `StyleSnapshot.BorderColors`
+returns the computed per-side values from `Element.ComputedStyle()`.
 
 Enums: `Display*`, `Position*`, `Align*`, `Justify*`, `Overflow*`, `Cursor*`,
 `TextAlign*`, `WrapMode` (`WrapNone`/`WrapWord`/`WrapCharacter`),
@@ -1097,10 +1104,17 @@ state-style aliases `SetHoverStyle`, `SetPressedStyle`, `SetFocusStyle`,
   added.
 
 Events: `Subscribe(classMask, eventID, fn)`, `OnActivate`, `OnToggle`,
-`OnValueChange`, `OnSelect`, `OnTextInput`, `OnHoverChange`, `OnPressedChange`,
-`OnFocusChange`, `OnEnabledChange`, `OnScroll`, `OnItemSelected`,
-`OnItemActivated`, `OnDismissed`. `EventClassMask` and event class/event ID
-constants are exported. `Event` carries pointer/touch fields (`PointerID`,
+`OnValueChange`, `OnIndeterminateChange`, `OnSelect`, `OnTextInput`,
+`OnHoverChange`, `OnPressedChange`, `OnFocusChange`, `OnEnabledChange`,
+`OnScroll`, `OnItemSelected`, `OnItemActivated`, `OnDismissed`.
+`EventClassMask` and event class/event ID constants are exported, including
+`EventIndeterminateChanged` (`0x011A`, value class, boolean payload for
+Checkbox/ProgressBar indeterminate changes) and the component event flag
+`EventFlagFocusVisible` (`1u << 3`). Raw `EventFocusChanged` subscriptions
+decode `Event.Flags`; `Event.FocusVisible()` reports whether the focus change
+targets a focus-visible element (keyboard/Tab/programmatic/text-input focus
+rather than pointer focus on non-text controls). `Event` carries pointer/touch
+fields (`PointerID`,
 `PointerType` with `PointerType*` constants, `Pressure`, `IsTouch()`,
 `IsPen()`), gesture fields (`Gesture`/`GestureKind` constants, `GestureScale`),
 key fields (`Key`, `Repeat`, `Button`, `Modifiers`), IME fields
@@ -1289,8 +1303,9 @@ context message):
   `WY_QUERY_COMPUTED_STYLE` with exported `StyleSnapshot` fields (display,
   position, box sizing, typed `StyleLength` values with `LengthKind`
   `LengthAuto`/`LengthPx`/`LengthPercent`, margin/padding/border/radius,
-  colors, flex/align/overflow, opacity, transform, cursor, blend, blur and
-  shadow); `(*Element).State() (uint32, error)` wraps `WY_QUERY_STATE`
+  background/border colors including per-side `BorderColors`, flex/align/
+  overflow, opacity, transform, cursor, blend, blur and shadow);
+  `(*Element).State() (uint32, error)` wraps `WY_QUERY_STATE`
   (`ComponentState*` bits); `(*Element).A11y() (A11yInfo, error)` wraps
   `WY_QUERY_A11Y` (`Role`, `Flags` with `A11yFlag*` bits, `Name`,
   `Description`, `ValueMin`/`ValueMax`/`ValueNow`, `InputScope`);
@@ -2004,6 +2019,15 @@ Coverage includes:
 - purego dynamic loading, resolution order (`AppOptions.LibraryPath`,
   `WENYI_LIBRARY`, `WENYI_ROOT`, local `bin/`, dev fallback), version `0.1.0`,
   ABI identity;
+- ABI sync with wenyi `e840cd2`: `wy_style` 284 bytes and
+  `border_colors[4]` at offset 268, `wy_canvas_desc` 292 bytes (antialias 288),
+  `wy_view3d_desc` 360 bytes with all shifted offsets checked; per-side
+  `BorderColorTop/Right/Bottom/Left` builder tests, `SetStyle`/`ComputedStyle`
+  and rendered top/right/bottom/left/fallback pixels; `wy_style` defaults leave
+  side colors zero for fallback; `EventIndeterminateChanged` (0x011A) and
+  `EventFlagFocusVisible` (1<<3) constants, raw FocusVisible flag decode across
+  programmatic/pointer/modality-change/Tab focus events, and Checkbox/ProgressBar
+  indeterminate event emission, payload, mixed a11y value and deduplication;
 - exact Go/C struct sizes and offsets for all used public records;
 - View3D/MediaView ABI and behavior: mirrored `wy_camera`/`wy_vertex`/
   `wy_mesh_desc`/`wy_material_desc`/`wy_instance_desc`/`wy_view3d_desc`/
