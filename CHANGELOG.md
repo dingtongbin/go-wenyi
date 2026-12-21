@@ -6,6 +6,42 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- View3D type 26 and MediaView type 29 bindings (issue #50): bound all 18
+  public `wy3d_*` resource-tier symbols (`wy3d_version`, `wy3d_capabilities`,
+  camera/mesh/material/instance/view3d descriptor initializers, mesh/material/
+  instance create/destroy/validate and instance set/get transform) through
+  purego; mirrored `wy_camera` (60 bytes), `wy_vertex` (32),
+  `wy_mesh_desc` (40), `wy_material_desc` (32), `wy_instance_desc` (88),
+  `wy_view3d_desc` (344), `wy_component_view3d_pick` (72) and
+  `wy_component_media_backend` (136) with all sizes/offsets checked in
+  `layout_test.go`; mirrored View3D/MediaView type, property, event, action,
+  query, capability, pick-hit, projection, material-model and media-state
+  constants. Added `Camera`, `Vertex`, `MeshDesc`, `MaterialDesc`,
+  `InstanceDesc`, `View3DDesc`, `View3DPick`, `Projection`, `MaterialModel`,
+  `DefaultCamera`, `DefaultMaterialDesc`, `DefaultInstanceDesc`,
+  `DefaultView3DDesc`, `View3DVersion`, `View3DCapabilities`,
+  `App.NewMesh`/`NewMaterial`/`NewInstance` and owning `Mesh`/`Material`/
+  `Instance` wrappers (`Valid`, `Handle`, `Validate`, idempotent/nil-safe
+  `Destroy`, `Instance.SetTransform`/`Transform`) with owner-thread, stale,
+  foreign-App and post-`App.Close` rules; added `NewView3D`/`NewView3DE`/
+  `NewView3DWithDesc` and typed `Element` camera/projection/clear-color/MSAA/
+  depth/picking/render-scale/continuous/instance/repaint/pick/query/event
+  helpers (`OnView3DCameraChanged`, `OnView3DTransformChanged`,
+  `OnView3DPicked`) and tree kind `"view3d"`. Added `MediaState`,
+  `MediaBackendInfo`, `NewMediaView`/`NewMediaViewE`, typed MediaView property,
+  action, query and event helpers (`MediaSource`, state/position/duration/
+  volume/muted/loop/autoplay/rate/controls, stream flags/size/title/error/
+  buffering/backend availability, explicit local colors/control height,
+  play/pause/stop/toggle/seek/seek-relative/volume/mute actions, query and
+  backend snapshots, all seven media event subscriptions) and tree kind
+  `"media_view"`. No codec/audio backend or media-core plugin export is bound;
+  libwenyi loads the optional external core, and missing cores preserve
+  structured `StatusUnsupported` errors and backend-unavailable events.
+  Deterministic headless tests cover View3D resources/props/events/software
+  render pixels/pick, MediaView unavailable-core fallback/validation/resets and
+  fixture-core playback/frames/state/controls/events/queries, plus updated ABI
+  feature/registry expectations for the now-live 3D tier. No theme or
+  package-global media/3D state was added.
 - ABI check, content registry and error-domain helpers (issue #35): bound
   `wy_abi_check`, `wy_abi_supports`, `wy_abi_build_id`, `wy_abi_lock_hash`,
   `wy_error_domain_name`, `wy_registry_count`, `wy_registry_at` and

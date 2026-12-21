@@ -548,7 +548,7 @@ const (
 	TypeRow          uint32 = 23
 	TypeColumn       uint32 = 24
 	TypeContainer    uint32 = 25
-	// Type 26 is reserved for the deferred future View3D extension.
+	// Type 26 is View3D (TypeView3D in view3d_media.go).
 	TypeTerm        uint32 = 27
 	TypeContextMenu uint32 = 28
 )

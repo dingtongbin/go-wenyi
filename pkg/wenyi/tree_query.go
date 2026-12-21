@@ -601,10 +601,14 @@ func componentKindName(typeID uint32) string {
 		return "column"
 	case cabi.TypeContainer:
 		return "container"
+	case cabi.TypeView3D:
+		return "view3d"
 	case cabi.TypeTerm:
 		return "term"
 	case cabi.TypeContextMenu:
 		return "context_menu"
+	case cabi.TypeMediaView:
+		return "media_view"
 	default:
 		return ""
 	}
@@ -638,6 +642,8 @@ func treeNodeText(e *Element) string {
 		props = []uint32{cabi.PropTitle, cabi.PropMessage}
 	case cabi.TypeNotification:
 		props = []uint32{cabi.PropMessage}
+	case cabi.TypeMediaView:
+		props = []uint32{cabi.PropMediaTitle}
 	case cabi.TypeIconButton:
 		if info, err := e.A11y(); err == nil && info.Name != "" {
 			return info.Name

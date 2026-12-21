@@ -111,6 +111,33 @@
 // All query and event data is copied out of borrowed callback-scoped memory.
 // Terminal state is per-element; no theme or package-global state exists.
 //
+// # View3D component (type 26) and 3D resource tier
+//
+// NewView3D/NewView3DE and NewView3DWithDesc create the built-in View3D
+// component. The separately versioned wenyi_3d.h tier is bound through purego
+// (wy3d_version, wy3d_capabilities, descriptor initializers and mesh/material/
+// instance create/destroy/validate/transform). App.NewMesh, App.NewMaterial and
+// App.NewInstance return owning Mesh, Material and Instance wrappers with
+// Valid/Handle/Validate/Destroy; Instance adds SetTransform/Transform. Camera,
+// Color, MSAA, depth, picking, render scale, continuous mode, instance
+// add/remove/clear/count, repaint, pick/query helpers and camera/transform/
+// picked event subscriptions are exposed as typed Element methods. Resource
+// validation and stale/foreign/off-thread errors remain structured. Borrowed
+// query records are copied before returning. No theme or package-global state
+// exists.
+//
+// # MediaView component (type 29)
+//
+// NewMediaView/NewMediaViewE create the built-in MediaView; typed property,
+// action, query and event helpers mirror WY_PROP_MEDIA_*, WY_ACTION_MEDIA_*,
+// WY_QUERY_MEDIA_* and WY_COMPONENT_EVENT_MEDIA_* with copied backend/title/
+// error strings and MediaState/MediaBackendInfo values. No codec, audio backend
+// or media-core plugin export is bound or shipped: libwenyi loads an optional
+// external core (WENYI_MEDIA_CORE or default discovery) itself, and missing/
+// mismatched cores leave the component in MediaStateError with structured
+// StatusUnsupported action errors and backend-unavailable events. Explicit
+// local color/geometry helpers involve no theme; all state is per-element.
+//
 // # Text selection and ContextMenu (type 28)
 //
 // SetSelectable opts a Text element into the native read-only selection mode
