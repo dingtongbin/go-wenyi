@@ -49,6 +49,7 @@ type API struct {
 	ContextDumpTree           func(ctx unsafe.Pointer, out *unsafe.Pointer) int32
 	ContextGetScaleInfo       func(ctx unsafe.Pointer, out *ScaleInfo) int32
 	ContextGetInfo            func(ctx unsafe.Pointer, out *Info) int32
+	ContextGetSystemTheme     func(ctx unsafe.Pointer, out *SystemTheme) int32
 	ContextSetIMEArea         func(ctx unsafe.Pointer, rect Rect, caretX float32) int32
 	ContextResize             func(ctx unsafe.Pointer, logicalWidth, logicalHeight, pixelWidth, pixelHeight int32, contentScale float32) int32
 	ContextGetPageZoom        func(ctx unsafe.Pointer) float32
@@ -299,6 +300,7 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_context_dump_tree", &api.ContextDumpTree)
 	bindFn("wy_context_get_scale_info", &api.ContextGetScaleInfo)
 	bindFn("wy_context_get_info", &api.ContextGetInfo)
+	bindFn("wy_context_get_system_theme", &api.ContextGetSystemTheme)
 	bindFn("wy_context_set_ime_area", &api.ContextSetIMEArea)
 	bindFn("wy_context_resize", &api.ContextResize)
 	bindFn("wy_context_get_page_zoom", &api.ContextGetPageZoom)

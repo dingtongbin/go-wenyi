@@ -307,6 +307,19 @@
 // or nil handles return StatusInvalidHandle; native validation and
 // WY_ERR_UNSUPPORTED statuses are preserved as structured errors.
 //
+// # System theme query
+//
+// App.SystemTheme wraps wy_context_get_system_theme to refresh and return the
+// selected platform adapter's current OS appearance snapshot: ColorScheme
+// (ColorSchemeUnknown/Light/Dark), Flags (SystemThemeHighContrast,
+// SystemThemeReducedMotion, SystemThemeSystemColors) and Accent/Background/
+// Surface/Text colors. PlatformInfo().SystemTheme is only the last observed
+// snapshot stored in wy_info; a fresh query updates that snapshot too. Headless
+// or unsupported adapters return structured StatusUnsupported errors, closed or
+// nil Apps return StatusInvalidHandle, and off-owner-thread calls return
+// StatusWrongThread. The values are platform appearance information, not a
+// design theme.
+//
 // # Component registry
 //
 // Each App owns an independent namespaced component registry (Use,

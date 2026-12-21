@@ -6,6 +6,19 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Fresh system theme queries (issue #53): bound `wy_context_get_system_theme`
+  and added `(*App).SystemTheme() (SystemTheme, error)` returning the existing
+  `SystemTheme` value type used by `PlatformInfo()`. Mirrored `wy_color_scheme`
+  as `ColorSchemeUnknown`/`Light`/`Dark` and `WY_SYSTEM_THEME_*` as
+  `SystemThemeHighContrast`/`ReducedMotion`/`SystemColors`; documented that
+  `PlatformInfo().SystemTheme` is the last observed `wy_info` snapshot while
+  `App.SystemTheme` refreshes the adapter route on demand. Headless or
+  unsupported adapters return structured `StatusUnsupported`, closed/nil Apps
+  return `StatusInvalidHandle`, and off-owner-thread calls return
+  `StatusWrongThread`. Layout tests now check every `wy_system_theme` field
+  offset, and tests cover the headless/error paths plus a deterministic fake
+  platform adapter (repeated refreshes, colors/flags, service capability,
+  snapshot updates and callback-failure mapping).
 - Memory-backed font loading (issue #52): added `(*App).LoadFontBytes(data
   []byte) (Font, error)` wrapping the existing public `wy_font_load` call for
   TTF/OTF assets embedded in Go binaries. The native core copies the borrowed

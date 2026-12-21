@@ -187,7 +187,7 @@ buffers are copied before returning to Go.
 │   ├── loader_android.go, loader_notandroid.go  /proc/self/maps Android native library dir discovery
 │   ├── abi.go                         ABI check/supports/build-id/lock-hash helpers
 │   ├── content_registry.go            native content-registry count/at/get metadata queries
-│   ├── platform.go                    PlatformInfo, WindowMetrics, SetIMEArea, SetFullscreen, cap bits
+│   ├── platform.go                    PlatformInfo/SystemTheme, WindowMetrics, SetIMEArea, SetFullscreen, cap bits
 │   ├── window_controls.go             native window state/focus/cursor/capture/a11y/parent/modal controls
 │   ├── presentation.go                zoom, displays, scale info, present modes, context resize
 │   ├── surface.go                     standalone presentation surfaces (SurfaceDesc/Surface, wy_surface_*/wy_present)
@@ -370,7 +370,17 @@ Use NDK 35-target clang wrappers (`x86_64-linux-android35-clang.cmd`,
   `"headless"` for headless contexts), `BackendID`, renderer, driver/adapter,
   pixel size/scale, and input/service/font capability masks. `AppOptions`
   already exposes `PlatformID`/`BackendID`; an explicit missing adapter returns
-  `WY_ERR_UNSUPPORTED`.
+  `WY_ERR_UNSUPPORTED`. Its `SystemTheme` field is the last observed
+  `wy_system_theme` snapshot stored in `wy_info` (`ColorSchemeUnknown` until a
+  query or theme event refreshes it).
+- `App.SystemTheme()` wraps `wy_context_get_system_theme` to refresh and return
+  the selected adapter's current OS appearance on demand: color scheme
+  (`ColorSchemeUnknown`/`Light`/`Dark`), high-contrast/reduced-motion/system-
+  color flags (`SystemThemeHighContrast`/`ReducedMotion`/`SystemColors`) and
+  OS accent/background/surface/text colors. This is platform appearance
+  information, not a design theme. Headless or unsupported adapters return
+  structured `StatusUnsupported` errors, closed/nil Apps return
+  `StatusInvalidHandle`, and off-owner-thread calls return `StatusWrongThread`.
 - `Window.Metrics()` wraps `wy_window_get_metrics`: logical/pixel client size,
   combined and display scale, focused/visible/minimized/fullscreen/maximized.
 - `WindowOptions.Fullscreen` and `Window.SetFullscreen(bool)` wrap the public
@@ -608,11 +618,13 @@ active. Headless windows return `StatusUnsupported` from `RequestClose`; closed
 or nil handles return structured `StatusInvalidHandle` errors.
 
 Platform/mobile additions: `App.PlatformInfo() (PlatformInfo, error)` (from
-`wy_context_get_info`), `Window.Metrics() (WindowMetrics, error)` (from
+`wy_context_get_info`), `App.SystemTheme() (SystemTheme, error)` (fresh
+`wy_context_get_system_theme` query distinct from the `PlatformInfo` snapshot),
+`Window.Metrics() (WindowMetrics, error)` (from
 `wy_window_get_metrics`), `Window.SetFullscreen(bool) error`,
 `Window.SetIMEArea(rect, caretX) error` (from `wy_context_set_ime_area`), and
 input/service/font capability bit constants (`InputCap*`, `ServiceCap*`,
-`FontCap*`). `WindowOptions` booleans are literal: `Show`, `Resizable`,
+`FontCap*`) plus `ColorScheme*` and `SystemTheme*` appearance constants. `WindowOptions` booleans are literal: `Show`, `Resizable`,
 `HighDPI`, `Fullscreen` and `CustomChrome` default to `false` in a zero struct;
 set them explicitly (the showcase does). `AppOptions.PresentMode` and
 `WindowOptions.PresentMode` select the context default / window presentation
@@ -2090,6 +2102,13 @@ Coverage includes:
   touch/gesture/IME `Event` decoding; Android cross-compile was verified
   separately with NDK clang (`CGO_ENABLED=1`) because purego v0.11.3's Android
   loader requires cgo.
+- fresh system theme queries: `App.SystemTheme()` headless
+  `StatusUnsupported`, nil/closed `StatusInvalidHandle` and off-thread
+  `StatusWrongThread` errors, mirrored `ColorScheme*`/`SystemTheme*` constants,
+  `wy_system_theme` full field offsets, and a deterministic fake platform
+  adapter covering known/unknown snapshots, repeated on-demand refreshes,
+  colors/flags, `PlatformInfo` snapshot updates, service capability exposure
+  and adapter-failure `StatusUnsupported` mapping;
 - integrated headless composition test combining page builder, base components,
   application component instance, store selector binding, action-triggered
   transactions, effects and page tasks through one commit/tree dump;

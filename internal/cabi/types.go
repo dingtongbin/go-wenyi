@@ -1154,6 +1154,21 @@ type SurfaceDesc struct {
 	PresentMode   int32
 }
 
+// Color scheme values (wy_color_scheme). Unknown means the selected adapter
+// has no system-theme route.
+const (
+	ColorSchemeUnknown int32 = 0
+	ColorSchemeLight   int32 = 1
+	ColorSchemeDark    int32 = 2
+)
+
+// System theme flag bits (WY_SYSTEM_THEME_*).
+const (
+	SystemThemeHighContrast  uint32 = 1 << 0
+	SystemThemeReducedMotion uint32 = 1 << 1
+	SystemThemeSystemColors  uint32 = 1 << 2
+)
+
 // SystemTheme is wy_system_theme (OS appearance snapshot, not a design theme).
 type SystemTheme struct {
 	StructSize  uint32
