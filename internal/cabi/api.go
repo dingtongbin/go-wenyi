@@ -66,6 +66,8 @@ type API struct {
 	ContextClipboardReadText  func(ctx unsafe.Pointer, out *unsafe.Pointer) int32
 	ContextClipboardWriteText func(ctx unsafe.Pointer, utf8 *byte, length uint32) int32
 	ContextHitTest            func(ctx unsafe.Pointer, x, y float32) uint64
+	ContextFocusNext          func(ctx unsafe.Pointer, direction int32) int32
+	ContextA11yAction         func(ctx unsafe.Pointer, node uint64, action int32, value float32) int32
 
 	// Standalone presentation surfaces (public wenyi.h tier).
 	SurfaceDescInit         func(desc *SurfaceDesc)
@@ -317,6 +319,8 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_context_clipboard_read_text", &api.ContextClipboardReadText)
 	bindFn("wy_context_clipboard_write_text", &api.ContextClipboardWriteText)
 	bindFn("wy_context_hit_test", &api.ContextHitTest)
+	bindFn("wy_context_focus_next", &api.ContextFocusNext)
+	bindFn("wy_context_a11y_action", &api.ContextA11yAction)
 
 	bindFn("wy_surface_desc_init", &api.SurfaceDescInit)
 	bindFn("wy_surface_create", &api.SurfaceCreate)

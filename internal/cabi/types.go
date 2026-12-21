@@ -799,6 +799,15 @@ const (
 	ActionTermTakeOutput       uint32 = 0x041A
 )
 
+// Accessibility action values (wy_a11y_action).
+const (
+	A11yActionFocus     int32 = 0
+	A11yActionActivate  int32 = 1
+	A11yActionIncrement int32 = 2
+	A11yActionDecrement int32 = 3
+	A11yActionSetValue  int32 = 4
+)
+
 // Accessibility roles added with contextual menus (WY_A11Y_ROLE_*).
 const (
 	A11yRoleMenu     int32 = 18

@@ -209,6 +209,7 @@ buffers are copied before returning to Go.
 │   ├── component_props.go             batch set_many/get_many/reset and state-style getter
 │   ├── animation.go                   2D property animation handles, enums, App.Frame() and completion helper
 │   ├── element.go                     Element, 25 base constructors + convenience methods
+  ├── interaction.go                 context focus traversal and accessibility action wrappers
 │   ├── menu.go                        ContextMenu (type 28) and List/ContextMenu data providers
 │   ├── term.go                        Term (type 27) constructor, actions, props, queries and subscriptions
 │   ├── view3d.go                      View3D (type 26), 3D resource tier wrappers, props/actions/queries/events
@@ -574,7 +575,8 @@ are implemented: `Display`, `Position`, `Absolute`, `Relative`, `Width`,
 Enums: `Display*`, `Position*`, `Align*`, `Justify*`, `Overflow*`, `Cursor*`,
 `TextAlign*`, `WrapMode` (`WrapNone`/`WrapWord`/`WrapCharacter`),
 `State*` (`StateNormal`=1 .. `StateError`=7), `Renderer*`,
-`A11yRole*`, `BlendMode*` (`BlendSrcOver`=0 .. `BlendOverlay`=4),
+`A11yRole*`, `A11yAction*` (`A11yActionFocus`/`Activate`/`Increment`/
+`Decrement`/`SetValue`), `BlendMode*` (`BlendSrcOver`=0 .. `BlendOverlay`=4),
 `FillRule*` (`FillNonZero`/`FillEvenOdd`), `GradientType*`
 (`GradientLinear`/`GradientRadial`/`GradientConic`) and `GradientSpread*`
 (`GradientPad`/`GradientRepeat`/`GradientReflect`).
@@ -595,6 +597,21 @@ falls back to the embedded default face. Empty or invalid data returns a
 structured `StatusInvalidArgument` error, closed/nil Apps return
 `StatusInvalidHandle`, and off-owner-thread calls return `StatusWrongThread`.
 `LoadFontFile` remains the path-based wrapper with unchanged behavior.
+
+`App.FocusNext(direction int32) error` wraps `wy_context_focus_next` for
+context-wide focus traversal: positive direction moves to the next focusable
+accessibility node, negative to the previous one, and zero returns a structured
+`StatusInvalidArgument` error before native dispatch. `App.A11yAction(node
+*Element, action A11yAction, value any) error` wraps `wy_context_a11y_action`
+with `A11yActionFocus`/`Activate`/`Increment`/`Decrement`/`SetValue`; `value`
+accepts nil (0) or a finite numeric Go value converted to the C float payload.
+Actions run in the node's own scene context (headless or native window),
+dispatch synchronously and record `WY_EVENT_A11Y_ACTION`; invalid
+direction/action/value inputs return structured `StatusInvalidArgument` errors,
+nil/foreign/stale node handles and closed/nil Apps return `StatusInvalidHandle`,
+and off-owner-thread calls return `StatusWrongThread`. Existing element-level
+`FocusNext`/`FocusPrev`/`FocusFirst`/`FocusLast` action helpers remain
+compatible.
 
 `Window` exposes `Root`, `Commit(force)`, `Present`, `RequestFrame`,
 `RequestClose`, `CaptureBMP`, `CaptureImage`, `DumpTree`, `DumpTreeEx`,
@@ -2048,6 +2065,14 @@ Coverage includes:
   blocking real dialog is opened);
 - programmatic activate/toggle/value/selection/text callbacks, pointer
   injection for hover/pressed/focus/enabled, unsubscribe and close cleanup;
+- context-wide focus traversal and accessibility actions: `wy_context_focus_next`
+  and `wy_context_a11y_action` purego binding, `A11yAction*` constants, forward/
+  backward focus traversal with zero-direction rejection, A11y focus and
+  activation callbacks with `WY_ACTIVATION_A11Y` payload, increment/decrement/
+  set-value range updates with nil/int/float payload conversion, invalid action/
+  value/stale/foreign/nil/off-thread/closed-App structured errors leaving state
+  unchanged, while existing element-level FocusNext/FocusPrev helpers remain
+  covered;
 - text measurement and caret geometry: `wy_text_metrics`/`wy_text_caret` ABI
   size/offset checks (36/24 bytes), `WrapMode` constants, native
   `wy_text_measure`/`wy_text_offset_at`/`wy_text_caret_at` headless metrics,

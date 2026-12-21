@@ -36,6 +36,17 @@ const (
 	A11yRoleMenuItem  A11yRole = A11yRole(cabi.A11yRoleMenuItem)
 )
 
+// A11yAction mirrors wy_a11y_action for App.A11yAction.
+type A11yAction int32
+
+const (
+	A11yActionFocus     A11yAction = A11yAction(cabi.A11yActionFocus)
+	A11yActionActivate  A11yAction = A11yAction(cabi.A11yActionActivate)
+	A11yActionIncrement A11yAction = A11yAction(cabi.A11yActionIncrement)
+	A11yActionDecrement A11yAction = A11yAction(cabi.A11yActionDecrement)
+	A11yActionSetValue  A11yAction = A11yAction(cabi.A11yActionSetValue)
+)
+
 // Component state flags (WY_COMPONENT_STATE_*) carried by ComponentInfo.State.
 const (
 	ComponentStateEnabled      uint32 = 1 << 0

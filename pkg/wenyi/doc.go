@@ -320,6 +320,20 @@
 // StatusWrongThread. The values are platform appearance information, not a
 // design theme.
 //
+// # Context focus traversal and accessibility actions
+//
+// App.FocusNext(direction) wraps wy_context_focus_next: positive direction
+// moves focus to the next focusable accessibility node and negative direction
+// to the previous one; zero is rejected with StatusInvalidArgument before
+// native dispatch. App.A11yAction(node, action, value) wraps
+// wy_context_a11y_action in the node's own scene context with A11yAction values
+// (Focus, Activate, Increment, Decrement, SetValue) and an optional nil or
+// finite numeric value converted to the C float payload. Actions dispatch
+// synchronously and record WY_EVENT_A11Y_ACTION; invalid arguments return
+// structured errors, nil/foreign/stale handles and closed/nil Apps return
+// StatusInvalidHandle, and off-owner-thread calls return StatusWrongThread.
+// Existing element-level FocusNext/FocusPrev action helpers remain unchanged.
+//
 // # Component registry
 //
 // Each App owns an independent namespaced component registry (Use,

@@ -6,6 +6,22 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Context focus traversal and accessibility actions (issue #54): bound
+  `wy_context_focus_next` and `wy_context_a11y_action` through purego and added
+  `(*App).FocusNext(direction int32) error` plus `(*App).A11yAction(node
+  *Element, action A11yAction, value any) error`. Mirror `wy_a11y_action` as
+  `A11yActionFocus`/`Activate`/`Increment`/`Decrement`/`SetValue`; zero
+  direction, unknown actions, unsupported value types and non-finite values
+  return structured `StatusInvalidArgument` errors before native dispatch;
+  nil/foreign/stale node handles and closed/nil Apps return
+  `StatusInvalidHandle`, and off-owner-thread calls return `StatusWrongThread`.
+  `A11yAction` runs in the node's scene context, accepts nil or numeric payloads
+  converted to finite float32 values, dispatches synchronously and records
+  `WY_EVENT_A11Y_ACTION`. Tests cover forward/backward traversal, focus and
+  activation callbacks with the accessibility source payload, range increment/
+  decrement/set-value updates, and all invalid/stale/foreign/off-thread/closed
+  paths; existing element-level `FocusNext`/`FocusPrev` action helpers remain
+  compatible. Documentation and changelog updated.
 - Fresh system theme queries (issue #53): bound `wy_context_get_system_theme`
   and added `(*App).SystemTheme() (SystemTheme, error)` returning the existing
   `SystemTheme` value type used by `PlatformInfo()`. Mirrored `wy_color_scheme`
