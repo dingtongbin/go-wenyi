@@ -53,10 +53,37 @@ type SystemTheme struct {
 	Text        Color
 }
 
+// System color scheme values mirrored from wy_color_scheme.
+const (
+	ColorSchemeUnknown int32 = cabi.ColorSchemeUnknown
+	ColorSchemeLight   int32 = cabi.ColorSchemeLight
+	ColorSchemeDark    int32 = cabi.ColorSchemeDark
+)
+
+// System theme flag bits mirrored from WY_SYSTEM_THEME_*.
+const (
+	SystemThemeHighContrast  uint32 = cabi.SystemThemeHighContrast
+	SystemThemeReducedMotion uint32 = cabi.SystemThemeReducedMotion
+	SystemThemeSystemColors  uint32 = cabi.SystemThemeSystemColors
+)
+
+func systemThemeFromC(raw cabi.SystemTheme) SystemTheme {
+	return SystemTheme{
+		ColorScheme: raw.ColorScheme,
+		Flags:       raw.Flags,
+		Accent:      colorFromC(raw.Accent),
+		Background:  colorFromC(raw.Background),
+		Surface:     colorFromC(raw.Surface),
+		Text:        colorFromC(raw.Text),
+	}
+}
+
 // PlatformInfo mirrors the public wy_info snapshot returned by
 // wy_context_get_info. On Android a framework window reports PlatformID
 // "android", the backend "gpu" or "software", and the Android input/service
 // capability mask; a headless context reports PlatformID "headless".
+// SystemTheme is the last observed OS appearance snapshot stored in wy_info;
+// call App.SystemTheme for a fresh platform query.
 type PlatformInfo struct {
 	Renderer            Renderer
 	Driver              string
@@ -77,7 +104,9 @@ type PlatformInfo struct {
 }
 
 // PlatformInfo returns the selected platform adapter, backend, size/scale and
-// capability snapshot for this App. It is a single coarse C ABI call.
+// capability snapshot for this App. It is a single coarse C ABI call. The
+// SystemTheme field is the last observed snapshot stored in wy_info; use
+// App.SystemTheme to query the selected adapter on demand.
 func (a *App) PlatformInfo() (PlatformInfo, error) {
 	if !a.alive() {
 		return PlatformInfo{}, invalidHandleError("App.PlatformInfo")
@@ -103,16 +132,39 @@ func (a *App) PlatformInfo() (PlatformInfo, error) {
 		OutputColorSpace:    raw.OutputColorSpace,
 		InputCapabilities:   raw.InputCapabilities,
 		ServiceCapabilities: raw.ServiceCapabilities,
-		SystemTheme: SystemTheme{
-			ColorScheme: raw.SystemTheme.ColorScheme,
-			Flags:       raw.SystemTheme.Flags,
-			Accent:      colorFromC(raw.SystemTheme.Accent),
-			Background:  colorFromC(raw.SystemTheme.Background),
-			Surface:     colorFromC(raw.SystemTheme.Surface),
-			Text:        colorFromC(raw.SystemTheme.Text),
-		},
-		FontCapabilities: raw.FontCapabilities,
+		SystemTheme:         systemThemeFromC(raw.SystemTheme),
+		FontCapabilities:    raw.FontCapabilities,
 	}, nil
+}
+
+// SystemTheme queries the selected platform adapter for the current OS
+// appearance through wy_context_get_system_theme and returns the refreshed
+// snapshot (color scheme, high-contrast/reduced-motion/system-color flags and
+// OS colors). Unlike PlatformInfo().SystemTheme, which only reports the last
+// snapshot stored in wy_info, this call refreshes the platform route on demand
+// and also updates the snapshot returned by later PlatformInfo calls. Headless
+// or unsupported adapters return structured StatusUnsupported errors; closed or
+// nil Apps return StatusInvalidHandle and off-owner-thread calls return
+// StatusWrongThread. The values are platform appearance information, not a
+// design theme.
+func (a *App) SystemTheme() (SystemTheme, error) {
+	const op = "App.SystemTheme"
+	if !a.alive() {
+		return SystemTheme{}, invalidHandleError(op)
+	}
+	if err := requireOwnerThread(a, a.ctx, op); err != nil {
+		return SystemTheme{}, err
+	}
+	raw := cabi.SystemTheme{
+		StructSize:  cabi.SizeofSystemTheme,
+		ColorScheme: cabi.ColorSchemeUnknown,
+	}
+	status := a.api.ContextGetSystemTheme(a.ctx, &raw)
+	runtime.KeepAlive(&raw)
+	if status != cabi.OK {
+		return SystemTheme{}, contextError(a.ctx, op, status)
+	}
+	return systemThemeFromC(raw), nil
 }
 
 // WindowMetrics mirrors the public wy_window_metrics snapshot.
