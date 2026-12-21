@@ -2074,6 +2074,19 @@ Coverage includes:
 - purego dynamic loading, resolution order (`AppOptions.LibraryPath`,
   `WENYI_LIBRARY`, `WENYI_ROOT`, local `bin/`, dev fallback), version `0.1.0`,
   ABI identity;
+- automatic ABI drift guard against the sibling/env wenyi checkout:
+  `TestWenyiLockedLayoutDrift` compares 55 mirrored `internal/cabi` public
+  records against `abi/wenyi.api.lock.json` x64 size, alignment, every member
+  offset and extra/missing fields (including `wy_style`, `wy_text_style`,
+  `wy_canvas_desc`, `wy_view3d_desc` and 3D/media records);
+  `TestWenyiHeaderConstantsDrift` parses `wenyi_components.h`/`wenyi.h` and
+  checks all component event IDs (`EventLayoutChanged` in lifecycle class),
+  synced properties `0x021B..0x022A` including public `Property` constants,
+  focus-visible state/event flag bits and font family/style constants;
+  `TestScrollbarPropertyReset` verifies ScrollArea/ScrollBar setters and
+  `ResetProperty` defaults (transparent track, neutral `#9E9E9E`
+  thumb/hover/pressed, radius `-1`); drift tests skip only when no wenyi
+  checkout with headers/lock is available;
 - ABI sync with wenyi `3ebece5`: `wy_style` 300 bytes with ambient shadow fields
   at offsets 284/288/292/296, defaults zero (disabled), zero `Style`
   normalization; `wy_canvas_desc` 308 bytes (antialias 304), `wy_view3d_desc`
