@@ -141,6 +141,10 @@ func TestWenyiLockedLayoutDrift(t *testing.T) {
 		"wy_component_media_backend":     reflect.TypeOf(cabi.ComponentMediaBackend{}),
 		"wy_data_item":                   reflect.TypeOf(cabi.DataItem{}),
 		"wy_data_provider":               reflect.TypeOf(cabi.DataProvider{}),
+		"wy_scroll_metrics":              reflect.TypeOf(cabi.ScrollMetrics{}),
+		"wy_visible_range":               reflect.TypeOf(cabi.VisibleRange{}),
+		"wy_text_input_state":            reflect.TypeOf(cabi.TextInputState{}),
+		"wy_line_metrics":                reflect.TypeOf(cabi.LineMetrics{}),
 		"wy_animation_key":               reflect.TypeOf(cabi.AnimationKey{}),
 		"wy_animation_desc":              reflect.TypeOf(cabi.AnimationDesc{}),
 		"wy_animation_info":              reflect.TypeOf(cabi.AnimationInfo{}),
@@ -478,6 +482,24 @@ func TestWenyiHeaderConstantsDrift(t *testing.T) {
 		goProps[normalizeABIName(match[1])] = uint32(value)
 	}
 	publicProps := map[string]Property{
+		"WY_PROP_COMPOSITION_START":             PropCompositionStart,
+		"WY_PROP_COMPOSITION_END":               PropCompositionEnd,
+		"WY_PROP_MULTILINE":                     PropMultiline,
+		"WY_PROP_ACCEPT_TAB":                    PropAcceptTab,
+		"WY_PROP_MATERIALIZED_COUNT":            PropMaterializedCount,
+		"WY_PROP_FIRST_MATERIALIZED":            PropFirstMaterialized,
+		"WY_PROP_LAST_MATERIALIZED":             PropLastMaterialized,
+		"WY_PROP_ORIENTATION":                   PropOrientation,
+		"WY_PROP_REMAINING_MS":                  PropRemainingMS,
+		"WY_PROP_QUEUE_COUNT":                   PropQueueCount,
+		"WY_PROP_CAN_UNDO":                      PropCanUndo,
+		"WY_PROP_CAN_REDO":                      PropCanRedo,
+		"WY_PROP_EDITABLE":                      PropEditable,
+		"WY_PROP_CARET_RECT":                    PropCaretRect,
+		"WY_PROP_IME_AREA":                      PropIMEArea,
+		"WY_PROP_COMPOSITION_TEXT":              PropCompositionText,
+		"WY_PROP_CANDIDATE_COUNT":               PropCandidateCount,
+		"WY_PROP_IME_ACTIVE":                    PropIMEActive,
 		"WY_PROP_SCROLLBAR_TRACK_COLOR":         PropScrollbarTrackColor,
 		"WY_PROP_SCROLLBAR_THUMB_COLOR":         PropScrollbarThumbColor,
 		"WY_PROP_SCROLLBAR_THUMB_HOVER_COLOR":   PropScrollbarThumbHoverColor,
@@ -522,6 +544,34 @@ func TestWenyiHeaderConstantsDrift(t *testing.T) {
 		}
 		if _, ok := publicProps[name]; !ok {
 			t.Errorf("header property %s (0x%04X) in synced range has no public Property mirror", name, want)
+		}
+	}
+
+	// Focused checks for the text/IME query IDs mirrored by T2.1a. Do not
+	// require every future header query to exist yet: these are additive
+	// mirrors of the public header revision synced into this binding.
+	queryChecks := map[string]uint32{
+		"WY_QUERY_TEXT_CARET_AT":   cabi.QueryTextCaretAt,
+		"WY_QUERY_TEXT_OFFSET_AT":  cabi.QueryTextOffsetAt,
+		"WY_QUERY_CARET_RECT":      cabi.QueryCaretRect,
+		"WY_QUERY_SELECTION_RECTS": cabi.QuerySelectionRects,
+		"WY_QUERY_LINE_COUNT":      cabi.QueryLineCount,
+		"WY_QUERY_LINE_METRICS":    cabi.QueryLineMetrics,
+		"WY_QUERY_TEXT_METRICS":    cabi.QueryTextMetrics,
+	}
+	for name, public := range queryChecks {
+		expression, ok := cHeaderValue(components, name)
+		if !ok {
+			t.Errorf("%s not found in wenyi_components.h", name)
+			continue
+		}
+		parsed, ok := parseCInteger(expression)
+		if !ok {
+			t.Errorf("cannot parse %s = %q", name, expression)
+			continue
+		}
+		if uint32(parsed) != public {
+			t.Errorf("%s = 0x%04X, internal/cabi mirror = 0x%04X", name, parsed, public)
 		}
 	}
 

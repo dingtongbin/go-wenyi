@@ -28,10 +28,10 @@ const (
 	A11yRoleListItem  A11yRole = 11
 	A11yRoleDialog    A11yRole = 12
 	A11yRoleProgress  A11yRole = 13
-	A11yRoleGroup     A11yRole = 14
-	A11yRoleTooltip   A11yRole = 15
-	A11yRoleStatus    A11yRole = 16
-	A11yRoleAlert     A11yRole = 17
+	A11yRoleGroup     A11yRole = A11yRole(cabi.A11yRoleGroup)
+	A11yRoleTooltip   A11yRole = A11yRole(cabi.A11yRoleTooltip)
+	A11yRoleStatus    A11yRole = A11yRole(cabi.A11yRoleStatus)
+	A11yRoleAlert     A11yRole = A11yRole(cabi.A11yRoleAlert)
 	A11yRoleMenu      A11yRole = A11yRole(cabi.A11yRoleMenu)
 	A11yRoleMenuItem  A11yRole = A11yRole(cabi.A11yRoleMenuItem)
 )

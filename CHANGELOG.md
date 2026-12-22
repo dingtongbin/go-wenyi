@@ -6,6 +6,25 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Additive component-header mirror sync (T2.1a, verified against wenyi main
+  `f00a66c`): mirrored the 18 public `WY_PROP_*` constants missing from
+  `internal/cabi`/`pkg/wenyi` — `PropCompositionStart`/`CompositionEnd`
+  (`0x0119`/`0x011A`), `PropMultiline` (`0x011B`), `PropAcceptTab` (`0x011C`),
+  `PropMaterializedCount`/`FirstMaterialized`/`LastMaterialized`
+  (`0x0215`..`0x0217`), `PropOrientation` (`0x0218`), `PropRemainingMS`/
+  `QueueCount` (`0x0219`/`0x021A`), `PropCanUndo`/`CanRedo` (`0x030E`/`0x030F`),
+  `PropEditable` (`0x0311`) and `PropCaretRect`/`IMEArea`/`CompositionText`/
+  `CandidateCount`/`IMEActive` (`0x0701`..`0x0704`, `0x0706`). Mirrored the 7
+  public text query IDs (`0x0101`..`0x0107`) in `internal/cabi` and the
+  header's 4 query records (`ScrollMetrics` 80, `VisibleRange` 40,
+  `TextInputState` 64, `LineMetrics` 48) with layout/lock offset checks and
+  size/min-size constants. Mirrored a11y roles 14..19 in `internal/cabi` and
+  routed the existing public role constants through them. Extended the header
+  drift guard to cover the newly mirrored properties and text/IME query IDs;
+  added focused constant, record-layout, native property round-trip and text
+  query tests. No core ABI, runtime behavior or existing wrapper semantics
+  changed.
+
 - ABI legacy/current compatibility sync with wenyi main `747b135` (issue #68):
   audited `393ebdd..747b135` public headers/lock (no layout size changes;
   size-aware init/query semantics and high-contrast backdrop updates) and

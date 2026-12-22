@@ -167,6 +167,8 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_component_term_search_match` | 48 | terminal search match record |
 | `wy_component_term_link` | 48 | terminal hyperlink span record |
 | `wy_data_item` / `wy_data_provider` | 72 / 64 | List/ContextMenu data provider rows and descriptor; `row_builder` at offset 56 |
+| `wy_scroll_metrics` / `wy_visible_range` | 80 / 40 | raw query records returned through `wy_query_item.data`; all field offsets checked |
+| `wy_text_input_state` / `wy_line_metrics` | 64 / 48 | text/IME input state and per-line metrics query records; all field offsets checked |
 | `wy_animation_key` / `wy_animation_desc` / `wy_animation_info` | 168 / 88 / 40 | 2D property animation key, descriptor and info; all field offsets checked |
 | `wy_camera` / `wy_vertex` | 60 / 32 | View3D camera and mesh vertex records; all field offsets checked |
 | `wy_mesh_desc` / `wy_material_desc` / `wy_instance_desc` | 40 / 32 / 88 | 3D resource descriptors; all field offsets checked |
@@ -1172,6 +1174,24 @@ state-style aliases `SetHoverStyle`, `SetPressedStyle`, `SetFocusStyle`,
   `PropRowStateStyles`, and `cabi` `wy_data_item`/`wy_data_provider` layouts
   (72/64 bytes, `row_builder` at offset 56) are mirrored and covered by ABI
   tests. No theme or package-global component state is added.
+- All 225 numeric public `WY_PROP_*` constants are mirrored in `internal/cabi`
+  and exported as typed `Property` values. This includes the text/IME and
+  list/notification state constants `PropCompositionStart`/`CompositionEnd`
+  (`0x0119`/`0x011A`), `PropMultiline` (`0x011B`), `PropAcceptTab` (`0x011C`),
+  `PropMaterializedCount`/`FirstMaterialized`/`LastMaterialized`
+  (`0x0215`..`0x0217`), `PropOrientation` (`0x0218`),
+  `PropRemainingMS`/`QueueCount` (`0x0219`/`0x021A`), `PropCanUndo`/`CanRedo`
+  (`0x030E`/`0x030F`), `PropEditable` (`0x0311`), and
+  `PropCaretRect`/`IMEArea`/`CompositionText`/`CandidateCount`/`IMEActive`
+  (`0x0701`..`0x0704`, `0x0706`). The 7 text query IDs (`0x0101`..`0x0107`)
+  are mirrored in `internal/cabi` as `QueryTextCaretAt`, `QueryTextOffsetAt`,
+  `QueryCaretRect`, `QuerySelectionRects`, `QueryLineCount`, `QueryLineMetrics`
+  and `QueryTextMetrics`; raw `wy_query_item.data` records are mirrored as
+  `ScrollMetrics` (80), `VisibleRange` (40), `TextInputState` (64) and
+  `LineMetrics` (48). A11y roles 14..19 (`Group`, `Tooltip`, `Status`, `Alert`,
+  `Menu`, `MenuItem`) are mirrored in both `internal/cabi` and `pkg/wenyi`.
+  These are additive mirrors of existing public headers only; no core ABI or
+  runtime behavior was added.
 
 Events: `Subscribe(classMask, eventID, fn)`, `OnActivate`, `OnToggle`,
 `OnValueChange`, `OnIndeterminateChange`, `OnLayoutChanged`, `OnSelect`,
@@ -2148,21 +2168,26 @@ Coverage includes:
   `WENYI_LIBRARY`, `WENYI_ROOT`, local `bin/`, dev fallback), version `0.1.0`,
   ABI identity;
 - automatic ABI drift guard against the sibling/env wenyi checkout:
-  `TestWenyiLockedLayoutDrift` compares 57 mirrored `internal/cabi` public
-  records (including `wy_window_backdrop_desc`/`wy_window_backdrop_state`)
-  against `abi/wenyi.api.lock.json` x64 size, alignment, every member offset
-  and extra/missing fields (including `wy_style`, `wy_text_style`,
+  `TestWenyiLockedLayoutDrift` compares 61 mirrored `internal/cabi` public
+  records (including `wy_window_backdrop_desc`/`wy_window_backdrop_state`,
+  `wy_scroll_metrics`, `wy_visible_range`, `wy_text_input_state` and
+  `wy_line_metrics`) against
+  `abi/wenyi.api.lock.json` x64 size, alignment, every member offset and
+  extra/missing fields (including `wy_style`, `wy_text_style`,
   `wy_data_provider`, `wy_window_desc`, `wy_window_metrics`, `wy_info`,
   `wy_canvas_desc`, `wy_view3d_desc` and 3D/media records);
   `TestWenyiHeaderConstantsDrift` parses
   `wenyi_components.h`/`wenyi.h`/`wenyi_platform.h` and checks all component
-  event IDs (`EventLayoutChanged` in lifecycle class), component/backdrop
-  properties, Popup type/placement constants, style transition/flag constants,
-  backdrop field bits and platform capability bit, focus-visible state/event
-  flag bits and font family/style constants; `TestScrollbarPropertyReset`
-  verifies ScrollArea/ScrollBar setters and `ResetProperty` defaults
-  (transparent track, neutral `#9E9E9E` thumb/hover/pressed, radius `-1`);
-  drift tests skip only when no wenyi checkout with headers/lock is available;
+  event IDs (`EventLayoutChanged` in lifecycle class), the synced component
+  properties (including the T2.1a property mirrors against both `internal/cabi`
+  and exported `Property` constants), the 7 synced text/IME query IDs against
+  `internal/cabi`, Popup type/placement constants, style transition/flag
+  constants, backdrop field bits and platform capability bit, focus-visible
+  state/event flag bits and font family/style constants;
+  `TestScrollbarPropertyReset` verifies ScrollArea/ScrollBar setters and
+  `ResetProperty` defaults (transparent track, neutral `#9E9E9E`
+  thumb/hover/pressed, radius `-1`); drift tests skip only when no wenyi
+  checkout with headers/lock is available;
 - ABI legacy/current compatibility sync with wenyi `747b135`: audited
   `393ebdd..747b135` headers/lock semantics and deterministic tests cover
   exported `wy3d_view3d_desc_init` legacy 376-byte layout (style 300 at 4,

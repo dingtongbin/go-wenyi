@@ -646,6 +646,10 @@ const (
 	PropCaret                      uint32 = 0x0116
 	PropSelectionStart             uint32 = 0x0117
 	PropSelectionEnd               uint32 = 0x0118
+	PropCompositionStart           uint32 = 0x0119
+	PropCompositionEnd             uint32 = 0x011A
+	PropMultiline                  uint32 = 0x011B
+	PropAcceptTab                  uint32 = 0x011C
 	PropSelectable                 uint32 = 0x011D
 	PropValue                      uint32 = 0x0201
 	PropMin                        uint32 = 0x0202
@@ -667,6 +671,12 @@ const (
 	PropItemHeight                 uint32 = 0x0212
 	PropSelectedIndex              uint32 = 0x0213
 	PropItemCount                  uint32 = 0x0214
+	PropMaterializedCount          uint32 = 0x0215
+	PropFirstMaterialized          uint32 = 0x0216
+	PropLastMaterialized           uint32 = 0x0217
+	PropOrientation                uint32 = 0x0218
+	PropRemainingMS                uint32 = 0x0219
+	PropQueueCount                 uint32 = 0x021A
 	PropScrollbarTrackColor        uint32 = 0x021B
 	PropScrollbarThumbColor        uint32 = 0x021C
 	PropScrollbarThumbHoverColor   uint32 = 0x021D
@@ -696,7 +706,10 @@ const (
 	PropActive                     uint32 = 0x030B
 	PropFocusTrap                  uint32 = 0x030C
 	PropReturnFocus                uint32 = 0x030D
+	PropCanUndo                    uint32 = 0x030E
+	PropCanRedo                    uint32 = 0x030F
 	PropDragging                   uint32 = 0x0310
+	PropEditable                   uint32 = 0x0311
 	PropContextMenu                uint32 = 0x0312
 	PropGap                        uint32 = 0x0407
 	PropPadding                    uint32 = 0x0408
@@ -722,6 +735,11 @@ const (
 	PropConfirmLabel               uint32 = 0x0608
 	PropCancelLabel                uint32 = 0x0609
 	PropQueueMax                   uint32 = 0x060A
+	PropCaretRect                  uint32 = 0x0701
+	PropIMEArea                    uint32 = 0x0702
+	PropCompositionText            uint32 = 0x0703
+	PropCandidateCount             uint32 = 0x0704
+	PropIMEActive                  uint32 = 0x0706
 	PropFocusScope                 uint32 = 0x0901
 	PropFocusableCount             uint32 = 0x0902
 	PropFocusIndex                 uint32 = 0x0903
@@ -877,8 +895,12 @@ const (
 	A11yActionSetValue  int32 = 4
 )
 
-// Accessibility roles added with contextual menus (WY_A11Y_ROLE_*).
+// Accessibility roles from wenyi_components.h (WY_A11Y_ROLE_*).
 const (
+	A11yRoleGroup    int32 = 14
+	A11yRoleTooltip  int32 = 15
+	A11yRoleStatus   int32 = 16
+	A11yRoleAlert    int32 = 17
 	A11yRoleMenu     int32 = 18
 	A11yRoleMenuItem int32 = 19
 )
@@ -1003,6 +1025,68 @@ var DataItemMinSize = uint32(unsafe.Sizeof(DataItem{}))
 // DataProviderMinSize mirrors WY_DATA_PROVIDER_MIN_SIZE.
 var DataProviderMinSize = uint32(unsafe.Sizeof(DataProvider{}))
 
+// ScrollMetrics is wy_scroll_metrics (80 bytes). It is a borrowed query record;
+// callers copy fields while the query callback is active.
+type ScrollMetrics struct {
+	StructSize     uint32
+	Flags          uint32
+	Offset         float64
+	MaxOffset      float64
+	ViewportExtent float64
+	ContentExtent  float64
+	FirstVisible   int64
+	LastVisible    int64
+	ItemCount      int64
+	Reserved       [2]uint64
+}
+
+// VisibleRange is wy_visible_range (40 bytes).
+type VisibleRange struct {
+	StructSize uint32
+	Count      uint32
+	First      int64
+	Last       int64
+	Reserved   [2]uint64
+}
+
+// TextInputState is wy_text_input_state (64 bytes).
+type TextInputState struct {
+	StructSize       uint32
+	Flags            uint32
+	Caret            int32
+	SelectionStart   int32
+	SelectionEnd     int32
+	CompositionStart int32
+	CompositionEnd   int32
+	CandidateCount   uint32
+	IMEActive        uint32
+	Secure           uint32
+	ReadOnly         uint32
+	Multiline        uint32
+	Reserved         [2]uint64
+}
+
+// LineMetrics is wy_line_metrics (48 bytes).
+type LineMetrics struct {
+	StructSize uint32
+	LineIndex  uint32
+	ByteStart  int32
+	ByteEnd    int32
+	X          float32
+	Y          float32
+	Width      float32
+	Height     float32
+	Reserved   [2]uint64
+}
+
+// Query record min sizes mirror WY_*_MIN_SIZE.
+var (
+	ScrollMetricsMinSize  = uint32(unsafe.Sizeof(ScrollMetrics{}))
+	VisibleRangeMinSize   = uint32(unsafe.Sizeof(VisibleRange{}))
+	TextInputStateMinSize = uint32(unsafe.Sizeof(TextInputState{}))
+	LineMetricsMinSize    = uint32(unsafe.Sizeof(LineMetrics{}))
+)
+
 // Query IDs (WY_QUERY_*).
 const (
 	QueryInfo           uint32 = 0x0001
@@ -1015,6 +1099,13 @@ const (
 	QueryParent         uint32 = 0x0009
 	QueryState          uint32 = 0x000A
 	QuerySlots          uint32 = 0x0010
+	QueryTextCaretAt    uint32 = 0x0101
+	QueryTextOffsetAt   uint32 = 0x0102
+	QueryCaretRect      uint32 = 0x0103
+	QuerySelectionRects uint32 = 0x0104
+	QueryLineCount      uint32 = 0x0105
+	QueryLineMetrics    uint32 = 0x0106
+	QueryTextMetrics    uint32 = 0x0107
 	QueryComposition    uint32 = 0x0301
 	QueryCandidates     uint32 = 0x0302
 	QueryIMEArea        uint32 = 0x0303
@@ -2002,6 +2093,10 @@ var (
 	SizeofScaleInfo           = uint32(unsafe.Sizeof(ScaleInfo{}))
 	SizeofDataItem            = uint32(unsafe.Sizeof(DataItem{}))
 	SizeofDataProvider        = uint32(unsafe.Sizeof(DataProvider{}))
+	SizeofScrollMetrics       = uint32(unsafe.Sizeof(ScrollMetrics{}))
+	SizeofVisibleRange        = uint32(unsafe.Sizeof(VisibleRange{}))
+	SizeofTextInputState      = uint32(unsafe.Sizeof(TextInputState{}))
+	SizeofLineMetrics         = uint32(unsafe.Sizeof(LineMetrics{}))
 	SizeofAnimationKey        = uint32(unsafe.Sizeof(AnimationKey{}))
 	SizeofAnimationDesc       = uint32(unsafe.Sizeof(AnimationDesc{}))
 	SizeofAnimationInfo       = uint32(unsafe.Sizeof(AnimationInfo{}))
