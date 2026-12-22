@@ -3,6 +3,7 @@
 package wenyi
 
 import (
+	"math"
 	"testing"
 	"unsafe"
 
@@ -22,25 +23,27 @@ func TestPublicStructSizes(t *testing.T) {
 		{"wy_rect", unsafe.Sizeof(cabi.Rect{}), 16},
 		{"wy_insets", unsafe.Sizeof(cabi.Insets{}), 16},
 		{"wy_length", unsafe.Sizeof(cabi.Length{}), 8},
-		{"wy_style", unsafe.Sizeof(cabi.Style{}), 300},
+		{"wy_style", unsafe.Sizeof(cabi.Style{}), 320},
 		{"wy_text_style", unsafe.Sizeof(cabi.TextStyle{}), 112},
 		{"wy_text_caret", unsafe.Sizeof(cabi.TextCaret{}), 24},
 		{"wy_text_metrics", unsafe.Sizeof(cabi.TextMetrics{}), 36},
 		{"wy_config", unsafe.Sizeof(cabi.Config{}), 80},
-		{"wy_window_desc", unsafe.Sizeof(cabi.WindowDesc{}), 72},
+		{"wy_window_desc", unsafe.Sizeof(cabi.WindowDesc{}), 96},
+		{"wy_window_backdrop_desc", unsafe.Sizeof(cabi.WindowBackdropDesc{}), 28},
+		{"wy_window_backdrop_state", unsafe.Sizeof(cabi.WindowBackdropState{}), 28},
 		{"wy_surface_desc", unsafe.Sizeof(cabi.SurfaceDesc{}), 40},
 		{"wy_window_event", unsafe.Sizeof(cabi.WindowEvent{}), 32},
 		{"wy_dialog_filter", unsafe.Sizeof(cabi.DialogFilter{}), 24},
 		{"wy_file_dialog_desc", unsafe.Sizeof(cabi.FileDialogDesc{}), 40},
 		{"wy_message_dialog_desc", unsafe.Sizeof(cabi.MessageDialogDesc{}), 48},
 		{"wy_system_theme", unsafe.Sizeof(cabi.SystemTheme{}), 28},
-		{"wy_info", unsafe.Sizeof(cabi.Info{}), 104},
-		{"wy_window_metrics", unsafe.Sizeof(cabi.WindowMetrics{}), 36},
+		{"wy_info", unsafe.Sizeof(cabi.Info{}), 112},
+		{"wy_window_metrics", unsafe.Sizeof(cabi.WindowMetrics{}), 64},
 		{"wy_window_chrome_metrics", unsafe.Sizeof(cabi.WindowChromeMetrics{}), 20},
 		{"wy_display_info", unsafe.Sizeof(cabi.DisplayInfo{}), 48},
 		{"wy_frame_stats", unsafe.Sizeof(cabi.FrameStats{}), 152},
 		{"wy_present_stats", unsafe.Sizeof(cabi.PresentStats{}), 336},
-		{"wy_canvas_desc", unsafe.Sizeof(cabi.CanvasDesc{}), 308},
+		{"wy_canvas_desc", unsafe.Sizeof(cabi.CanvasDesc{}), 328},
 		{"wy_texture_desc", unsafe.Sizeof(cabi.TextureDesc{}), 32},
 		{"wy_gradient_stop", unsafe.Sizeof(cabi.GradientStop{}), 8},
 		{"wy_gradient", unsafe.Sizeof(cabi.Gradient{}), 56},
@@ -72,7 +75,7 @@ func TestPublicStructSizes(t *testing.T) {
 		{"wy_component_term_search_match", unsafe.Sizeof(cabi.ComponentTermSearchMatch{}), 48},
 		{"wy_component_term_link", unsafe.Sizeof(cabi.ComponentTermLink{}), 48},
 		{"wy_data_item", unsafe.Sizeof(cabi.DataItem{}), 72},
-		{"wy_data_provider", unsafe.Sizeof(cabi.DataProvider{}), 56},
+		{"wy_data_provider", unsafe.Sizeof(cabi.DataProvider{}), 64},
 		{"wy_animation_key", unsafe.Sizeof(cabi.AnimationKey{}), 168},
 		{"wy_animation_desc", unsafe.Sizeof(cabi.AnimationDesc{}), 88},
 		{"wy_animation_info", unsafe.Sizeof(cabi.AnimationInfo{}), 40},
@@ -81,7 +84,7 @@ func TestPublicStructSizes(t *testing.T) {
 		{"wy_mesh_desc", unsafe.Sizeof(cabi.MeshDesc{}), 40},
 		{"wy_material_desc", unsafe.Sizeof(cabi.MaterialDesc{}), 32},
 		{"wy_instance_desc", unsafe.Sizeof(cabi.InstanceDesc{}), 88},
-		{"wy_view3d_desc", unsafe.Sizeof(cabi.View3DDesc{}), 376},
+		{"wy_view3d_desc", unsafe.Sizeof(cabi.View3DDesc{}), 396},
 		{"wy_component_view3d_pick", unsafe.Sizeof(cabi.ComponentView3DPick{}), 72},
 		{"wy_component_media_backend", unsafe.Sizeof(cabi.ComponentMediaBackend{}), 136},
 	}
@@ -116,6 +119,11 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"Style.ShadowAmbientOffsetX", unsafe.Offsetof(cabi.Style{}.ShadowAmbientOffsetX), 288},
 		{"Style.ShadowAmbientOffsetY", unsafe.Offsetof(cabi.Style{}.ShadowAmbientOffsetY), 292},
 		{"Style.ShadowAmbientBlur", unsafe.Offsetof(cabi.Style{}.ShadowAmbientBlur), 296},
+		{"Style.TransitionDurationMS", unsafe.Offsetof(cabi.Style{}.TransitionDurationMS), 300},
+		{"Style.TransitionDelayMS", unsafe.Offsetof(cabi.Style{}.TransitionDelayMS), 304},
+		{"Style.TransitionEasing", unsafe.Offsetof(cabi.Style{}.TransitionEasing), 308},
+		{"Style.TransitionProperties", unsafe.Offsetof(cabi.Style{}.TransitionProperties), 312},
+		{"Style.TransitionFlags", unsafe.Offsetof(cabi.Style{}.TransitionFlags), 316},
 		{"TextStyle.Font", unsafe.Offsetof(cabi.TextStyle{}.Font), 8},
 		{"TextStyle.Size", unsafe.Offsetof(cabi.TextStyle{}.Size), 16},
 		{"TextStyle.LineHeight", unsafe.Offsetof(cabi.TextStyle{}.LineHeight), 20},
@@ -153,6 +161,25 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"WindowDesc.CustomChrome", unsafe.Offsetof(cabi.WindowDesc{}.CustomChrome), 48},
 		{"WindowDesc.Parent", unsafe.Offsetof(cabi.WindowDesc{}.Parent), 56},
 		{"WindowDesc.Modal", unsafe.Offsetof(cabi.WindowDesc{}.Modal), 64},
+		{"WindowDesc.Backdrop", unsafe.Offsetof(cabi.WindowDesc{}.Backdrop), 68},
+		{"WindowBackdropDesc.StructSize", unsafe.Offsetof(cabi.WindowBackdropDesc{}.StructSize), 0},
+		{"WindowBackdropDesc.Flags", unsafe.Offsetof(cabi.WindowBackdropDesc{}.Flags), 4},
+		{"WindowBackdropDesc.BlurRadius", unsafe.Offsetof(cabi.WindowBackdropDesc{}.BlurRadius), 8},
+		{"WindowBackdropDesc.Tint", unsafe.Offsetof(cabi.WindowBackdropDesc{}.Tint), 12},
+		{"WindowBackdropDesc.NoiseOpacity", unsafe.Offsetof(cabi.WindowBackdropDesc{}.NoiseOpacity), 16},
+		{"WindowBackdropDesc.Desaturate", unsafe.Offsetof(cabi.WindowBackdropDesc{}.Desaturate), 20},
+		{"WindowBackdropDesc.FallbackColor", unsafe.Offsetof(cabi.WindowBackdropDesc{}.FallbackColor), 24},
+		{"WindowBackdropState.StructSize", unsafe.Offsetof(cabi.WindowBackdropState{}.StructSize), 0},
+		{"WindowBackdropState.SupportedFlags", unsafe.Offsetof(cabi.WindowBackdropState{}.SupportedFlags), 4},
+		{"WindowBackdropState.RequestedFlags", unsafe.Offsetof(cabi.WindowBackdropState{}.RequestedFlags), 8},
+		{"WindowBackdropState.ActiveFlags", unsafe.Offsetof(cabi.WindowBackdropState{}.ActiveFlags), 12},
+		{"WindowBackdropState.Supported", unsafe.Offsetof(cabi.WindowBackdropState{}.Supported), 16},
+		{"WindowBackdropState.Active", unsafe.Offsetof(cabi.WindowBackdropState{}.Active), 17},
+		{"WindowBackdropState.NativeActive", unsafe.Offsetof(cabi.WindowBackdropState{}.NativeActive), 18},
+		{"WindowBackdropState.FallbackActive", unsafe.Offsetof(cabi.WindowBackdropState{}.FallbackActive), 19},
+		{"WindowBackdropState.HighContrastDisabled", unsafe.Offsetof(cabi.WindowBackdropState{}.HighContrastDisabled), 20},
+		{"WindowBackdropState.Reserved", unsafe.Offsetof(cabi.WindowBackdropState{}.Reserved), 21},
+		{"WindowBackdropState.FallbackColor", unsafe.Offsetof(cabi.WindowBackdropState{}.FallbackColor), 24},
 		{"SurfaceDesc.StructSize", unsafe.Offsetof(cabi.SurfaceDesc{}.StructSize), 0},
 		{"SurfaceDesc.NativeWindow", unsafe.Offsetof(cabi.SurfaceDesc{}.NativeWindow), 8},
 		{"SurfaceDesc.NativeDisplay", unsafe.Offsetof(cabi.SurfaceDesc{}.NativeDisplay), 16},
@@ -193,6 +220,7 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"Info.ServiceCapabilities", unsafe.Offsetof(cabi.Info{}.ServiceCapabilities), 68},
 		{"Info.SystemTheme", unsafe.Offsetof(cabi.Info{}.SystemTheme), 72},
 		{"Info.FontCapabilities", unsafe.Offsetof(cabi.Info{}.FontCapabilities), 100},
+		{"Info.WindowBackdropCapabilities", unsafe.Offsetof(cabi.Info{}.WindowBackdropCapabilities), 104},
 		{"SystemTheme.ColorScheme", unsafe.Offsetof(cabi.SystemTheme{}.ColorScheme), 4},
 		{"SystemTheme.Flags", unsafe.Offsetof(cabi.SystemTheme{}.Flags), 8},
 		{"SystemTheme.Accent", unsafe.Offsetof(cabi.SystemTheme{}.Accent), 12},
@@ -205,6 +233,7 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"WindowMetrics.DisplayScale", unsafe.Offsetof(cabi.WindowMetrics{}.DisplayScale), 24},
 		{"WindowMetrics.Minimized", unsafe.Offsetof(cabi.WindowMetrics{}.Minimized), 28},
 		{"WindowMetrics.Maximized", unsafe.Offsetof(cabi.WindowMetrics{}.Maximized), 32},
+		{"WindowMetrics.Backdrop", unsafe.Offsetof(cabi.WindowMetrics{}.Backdrop), 36},
 		{"WindowChromeMetrics.StructSize", unsafe.Offsetof(cabi.WindowChromeMetrics{}.StructSize), 0},
 		{"WindowChromeMetrics.TitlebarHeight", unsafe.Offsetof(cabi.WindowChromeMetrics{}.TitlebarHeight), 4},
 		{"WindowChromeMetrics.CaptionButtonWidth", unsafe.Offsetof(cabi.WindowChromeMetrics{}.CaptionButtonWidth), 8},
@@ -309,7 +338,7 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"PresentStats.LayerCacheBytes", unsafe.Offsetof(cabi.PresentStats{}.LayerCacheBytes), 320},
 		{"PresentStats.LayerCacheEntries", unsafe.Offsetof(cabi.PresentStats{}.LayerCacheEntries), 328},
 		{"CanvasDesc.Style", unsafe.Offsetof(cabi.CanvasDesc{}.Style), 4},
-		{"CanvasDesc.Antialias", unsafe.Offsetof(cabi.CanvasDesc{}.Antialias), 304},
+		{"CanvasDesc.Antialias", unsafe.Offsetof(cabi.CanvasDesc{}.Antialias), 324},
 		{"GradientStop.Offset", unsafe.Offsetof(cabi.GradientStop{}.Offset), 0},
 		{"GradientStop.Color", unsafe.Offsetof(cabi.GradientStop{}.Color), 4},
 		{"Gradient.StructSize", unsafe.Offsetof(cabi.Gradient{}.StructSize), 0},
@@ -477,6 +506,7 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"DataProvider.Item", unsafe.Offsetof(cabi.DataProvider{}.Item), 24},
 		{"DataProvider.Text", unsafe.Offsetof(cabi.DataProvider{}.Text), 32},
 		{"DataProvider.Reserved", unsafe.Offsetof(cabi.DataProvider{}.Reserved), 40},
+		{"DataProvider.RowBuilder", unsafe.Offsetof(cabi.DataProvider{}.RowBuilder), 56},
 		{"AnimationKey.StructSize", unsafe.Offsetof(cabi.AnimationKey{}.StructSize), 0},
 		{"AnimationKey.Flags", unsafe.Offsetof(cabi.AnimationKey{}.Flags), 4},
 		{"AnimationKey.Prop", unsafe.Offsetof(cabi.AnimationKey{}.Prop), 8},
@@ -531,12 +561,12 @@ func TestPublicStructOffsets(t *testing.T) {
 		{"InstanceDesc.Transform", unsafe.Offsetof(cabi.InstanceDesc{}.Transform), 24},
 		{"View3DDesc.StructSize", unsafe.Offsetof(cabi.View3DDesc{}.StructSize), 0},
 		{"View3DDesc.Style", unsafe.Offsetof(cabi.View3DDesc{}.Style), 4},
-		{"View3DDesc.Camera", unsafe.Offsetof(cabi.View3DDesc{}.Camera), 304},
-		{"View3DDesc.ClearColor", unsafe.Offsetof(cabi.View3DDesc{}.ClearColor), 364},
-		{"View3DDesc.MSAA", unsafe.Offsetof(cabi.View3DDesc{}.MSAA), 368},
-		{"View3DDesc.Depth", unsafe.Offsetof(cabi.View3DDesc{}.Depth), 369},
-		{"View3DDesc.Continuous", unsafe.Offsetof(cabi.View3DDesc{}.Continuous), 370},
-		{"View3DDesc.RenderScale", unsafe.Offsetof(cabi.View3DDesc{}.RenderScale), 372},
+		{"View3DDesc.Camera", unsafe.Offsetof(cabi.View3DDesc{}.Camera), 324},
+		{"View3DDesc.ClearColor", unsafe.Offsetof(cabi.View3DDesc{}.ClearColor), 384},
+		{"View3DDesc.MSAA", unsafe.Offsetof(cabi.View3DDesc{}.MSAA), 388},
+		{"View3DDesc.Depth", unsafe.Offsetof(cabi.View3DDesc{}.Depth), 389},
+		{"View3DDesc.Continuous", unsafe.Offsetof(cabi.View3DDesc{}.Continuous), 390},
+		{"View3DDesc.RenderScale", unsafe.Offsetof(cabi.View3DDesc{}.RenderScale), 392},
 		{"ComponentView3DPick.StructSize", unsafe.Offsetof(cabi.ComponentView3DPick{}.StructSize), 0},
 		{"ComponentView3DPick.Flags", unsafe.Offsetof(cabi.ComponentView3DPick{}.Flags), 4},
 		{"ComponentView3DPick.Instance", unsafe.Offsetof(cabi.ComponentView3DPick{}.Instance), 8},
@@ -573,7 +603,7 @@ func TestPublicStructOffsets(t *testing.T) {
 
 func TestDefaultStructSizesPopulated(t *testing.T) {
 	s := NewStyle().toC()
-	if s.StructSize != cabi.SizeofStyle || s.StructSize != 300 {
+	if s.StructSize != cabi.SizeofStyle || s.StructSize != 320 {
 		t.Fatalf("style struct_size = %d", s.StructSize)
 	}
 	if s.BorderColors != [4]cabi.Color{} {
@@ -584,8 +614,17 @@ func TestDefaultStructSizesPopulated(t *testing.T) {
 		t.Fatalf("default ambient shadow = %+v/%v/%v/%v, want disabled",
 			s.ShadowAmbientColor, s.ShadowAmbientOffsetX, s.ShadowAmbientOffsetY, s.ShadowAmbientBlur)
 	}
+	if s.TransitionDurationMS != 0 || s.TransitionDelayMS != 0 || s.TransitionEasing != 0 ||
+		s.TransitionProperties != 0 || s.TransitionFlags != 0 {
+		t.Fatalf("default transition = %d/%d/%d/%#x/%#x, want disabled",
+			s.TransitionDurationMS, s.TransitionDelayMS, s.TransitionEasing,
+			s.TransitionProperties, s.TransitionFlags)
+	}
 	if s.Opacity != 1 || s.FlexShrink != 1 || s.Transform[0] != 1 || s.Transform[3] != 1 {
 		t.Fatalf("unexpected style defaults: %+v", s)
+	}
+	if !math.Signbit(float64(s.Gap)) {
+		t.Fatalf("default style gap = %v, want negative zero sentinel", s.Gap)
 	}
 	ts := NewTextStyle().toC()
 	if ts.StructSize != cabi.SizeofTextStyle || ts.Size != 16 || ts.Color.A != 255 || ts.Wrap != 1 ||
@@ -594,12 +633,13 @@ func TestDefaultStructSizesPopulated(t *testing.T) {
 		t.Fatalf("unexpected text style defaults: %+v", ts)
 	}
 	// Zero style and text style normalize to the native defaults.
-	if got := (Style{}).toC(); got.Display != 0 || got.Opacity != 1 || got.FlexShrink != 1 || got.StructSize != 300 ||
-		got.ShadowAmbientColor != (cabi.Color{}) || got.ShadowAmbientBlur != 0 {
+	if got := (Style{}).toC(); got.Display != 0 || got.Opacity != 1 || got.FlexShrink != 1 || got.StructSize != 320 ||
+		got.ShadowAmbientColor != (cabi.Color{}) || got.ShadowAmbientBlur != 0 ||
+		got.TransitionDurationMS != 0 || got.TransitionProperties != 0 || got.TransitionFlags != 0 {
 		t.Fatalf("zero style did not normalize: %+v", got)
 	}
-	if cabi.DefaultStyle().StructSize != 300 || cabi.SizeofStyle != 300 {
-		t.Fatalf("cabi default style struct_size = %d sizeof = %d, want 300",
+	if cabi.DefaultStyle().StructSize != 320 || cabi.SizeofStyle != 320 {
+		t.Fatalf("cabi default style struct_size = %d sizeof = %d, want 320",
 			cabi.DefaultStyle().StructSize, cabi.SizeofStyle)
 	}
 	if got := (TextStyle{}).toC(); got.Size != 16 || got.Wrap != 1 || got.Color.A != 255 ||
@@ -631,8 +671,8 @@ func TestDefaultStructSizesPopulated(t *testing.T) {
 	if cabi.SizeofDataItem != 72 || cabi.DataItemMinSize != 72 || cabi.DataItemMinSize != cabi.SizeofDataItem {
 		t.Fatalf("data item sizes = sizeof %d min %d, want 72", cabi.SizeofDataItem, cabi.DataItemMinSize)
 	}
-	if cabi.SizeofDataProvider != 56 || cabi.DataProviderMinSize != 56 || cabi.DataProviderMinSize != cabi.SizeofDataProvider {
-		t.Fatalf("data provider sizes = sizeof %d min %d, want 56", cabi.SizeofDataProvider, cabi.DataProviderMinSize)
+	if cabi.SizeofDataProvider != 64 || cabi.DataProviderMinSize != 64 || cabi.DataProviderMinSize != cabi.SizeofDataProvider {
+		t.Fatalf("data provider sizes = sizeof %d min %d, want 64", cabi.SizeofDataProvider, cabi.DataProviderMinSize)
 	}
 	if cabi.SizeofAnimationKey != 168 || cabi.AnimationKeyMinSize != 168 || cabi.AnimationKeyMinSize != cabi.SizeofAnimationKey {
 		t.Fatalf("animation key sizes = sizeof %d min %d, want 168", cabi.SizeofAnimationKey, cabi.AnimationKeyMinSize)
@@ -654,7 +694,7 @@ func TestDefaultStructSizesPopulated(t *testing.T) {
 		t.Fatalf("ABI feature level = %d, want 1", cabi.ABIFeatureLevel)
 	}
 	if cabi.SizeofCamera != 60 || cabi.SizeofVertex != 32 || cabi.SizeofMeshDesc != 40 ||
-		cabi.SizeofMaterialDesc != 32 || cabi.SizeofInstanceDesc != 88 || cabi.SizeofView3DDesc != 376 ||
+		cabi.SizeofMaterialDesc != 32 || cabi.SizeofInstanceDesc != 88 || cabi.SizeofView3DDesc != 396 ||
 		cabi.SizeofComponentView3DPick != 72 || cabi.SizeofComponentMediaBackend != 136 ||
 		cabi.ComponentView3DPickMinSize != 72 || cabi.ComponentMediaBackendMinSize != 136 {
 		t.Fatalf("3D/media struct sizes do not match the public C ABI")
@@ -664,8 +704,21 @@ func TestDefaultStructSizesPopulated(t *testing.T) {
 		t.Fatalf("3D version constants = packed %#x %d.%d.%d", cabi.View3DVersionPacked,
 			cabi.View3DVersionMajor, cabi.View3DVersionMinor, cabi.View3DVersionPatch)
 	}
-	if cabi.SizeofCanvasDesc != 308 || cabi.SizeofStyle != 300 {
-		t.Fatalf("canvas/style sizes = %d/%d, want 308/300", cabi.SizeofCanvasDesc, cabi.SizeofStyle)
+	if cabi.SizeofCanvasDesc != 328 || cabi.SizeofStyle != 320 {
+		t.Fatalf("canvas/style sizes = %d/%d, want 328/320", cabi.SizeofCanvasDesc, cabi.SizeofStyle)
+	}
+	if wd := cabi.DefaultWindowDesc(); wd.StructSize != 96 || wd.Backdrop.StructSize != 28 ||
+		wd.Backdrop.Flags != 0 || wd.Backdrop.FallbackColor != (cabi.Color{R: 0, G: 0, B: 0, A: 255}) {
+		t.Fatalf("DefaultWindowDesc() = %+v, want 96-byte desc with default backdrop", wd)
+	}
+	if bd := cabi.DefaultWindowBackdropDesc(); bd.StructSize != cabi.SizeofWindowBackdropDesc ||
+		bd.StructSize != 28 || bd.Flags != 0 || bd.FallbackColor != (cabi.Color{R: 0, G: 0, B: 0, A: 255}) {
+		t.Fatalf("DefaultWindowBackdropDesc() = %+v, want 28-byte disabled desc", bd)
+	}
+	if cabi.SizeofWindowBackdropState != 28 || cabi.SizeofWindowMetrics != 64 ||
+		cabi.SizeofInfo != 112 || cabi.SizeofWindowDesc != 96 {
+		t.Fatalf("window backdrop record sizes = desc %d state %d metrics %d info %d, want 96/28/64/112",
+			cabi.SizeofWindowDesc, cabi.SizeofWindowBackdropState, cabi.SizeofWindowMetrics, cabi.SizeofInfo)
 	}
 	if sd := cabi.DefaultSurfaceDesc(); sd.StructSize != 40 || sd.PresentMode != cabi.PresentModeDefault {
 		t.Fatalf("DefaultSurfaceDesc() = %+v, want 40-byte default present mode", sd)

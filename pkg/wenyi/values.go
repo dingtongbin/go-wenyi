@@ -166,6 +166,25 @@ const (
 	FontStyleOblique FontStyle = FontStyle(cabi.FontStyleOblique)
 )
 
+// StyleTransition selects style-state transition properties
+// (WY_STYLE_TRANSITION_* bits in wy_style.transition_properties).
+type StyleTransition uint32
+
+const (
+	StyleTransitionBackground StyleTransition = StyleTransition(cabi.StyleTransitionBackground)
+	StyleTransitionBorder     StyleTransition = StyleTransition(cabi.StyleTransitionBorder)
+	StyleTransitionOpacity    StyleTransition = StyleTransition(cabi.StyleTransitionOpacity)
+	StyleTransitionTransform  StyleTransition = StyleTransition(cabi.StyleTransitionTransform)
+	StyleTransitionGeometry   StyleTransition = StyleTransition(cabi.StyleTransitionGeometry)
+	StyleTransitionAll        StyleTransition = StyleTransition(cabi.StyleTransitionAll)
+)
+
+// Style transition flags carried by wy_style.transition_flags.
+const (
+	StyleTransitionFlagIgnoreReducedMotion uint32 = cabi.StyleTransitionFlagIgnoreReducedMotion
+	StyleFlagOpacityExplicit               uint32 = cabi.StyleFlagOpacityExplicit
+)
+
 // BlendMode mirrors wy_blend_mode for Canvas compositing and styles.
 type BlendMode int32
 
@@ -545,10 +564,13 @@ func (s Style) OverflowXY(x, y Overflow) Style {
 // Clip sets overflow hidden on both axes.
 func (s Style) Clip() Style { return s.Overflow(OverflowHidden) }
 
-// Opacity sets the element opacity (0..1).
+// Opacity sets the element opacity (0..1) and marks it explicitly present so
+// a state style can override the base style even with opacity 1.0
+// (WY_STYLE_FLAG_OPACITY_EXPLICIT).
 func (s Style) Opacity(v float32) Style {
 	s = s.normalized()
 	s.raw.Opacity = v
+	s.raw.TransitionFlags |= cabi.StyleFlagOpacityExplicit
 	return s
 }
 
@@ -578,6 +600,40 @@ func (s Style) ShadowAmbient(c Color, offsetX, offsetY, blur float32) Style {
 	s.raw.ShadowAmbientOffsetX = offsetX
 	s.raw.ShadowAmbientOffsetY = offsetY
 	s.raw.ShadowAmbientBlur = blur
+	return s
+}
+
+// Transition sets the optional style-state transition. A nonempty properties
+// mask with nonzero durationMS animates matching style-state and property
+// changes; zero duration or an empty mask keeps instant behavior. easing uses
+// the Easing* values. Out-of-range or non-finite values are rejected by the
+// native core when the style is applied.
+func (s Style) Transition(properties StyleTransition, durationMS uint32, easing Easing) Style {
+	s = s.normalized()
+	s.raw.TransitionProperties = uint32(properties)
+	s.raw.TransitionDurationMS = durationMS
+	s.raw.TransitionEasing = int32(easing)
+	return s
+}
+
+// TransitionDelay sets the transition delay in milliseconds.
+func (s Style) TransitionDelay(delayMS uint32) Style {
+	s = s.normalized()
+	s.raw.TransitionDelayMS = delayMS
+	return s
+}
+
+// TransitionIgnoreReducedMotion controls whether declared transitions run when
+// the OS reduced-motion preference is active. By default they snap directly to
+// the target; setting ignore true sets
+// WY_STYLE_TRANSITION_FLAG_IGNORE_REDUCED_MOTION.
+func (s Style) TransitionIgnoreReducedMotion(ignore bool) Style {
+	s = s.normalized()
+	if ignore {
+		s.raw.TransitionFlags |= cabi.StyleTransitionFlagIgnoreReducedMotion
+	} else {
+		s.raw.TransitionFlags &^= cabi.StyleTransitionFlagIgnoreReducedMotion
+	}
 	return s
 }
 

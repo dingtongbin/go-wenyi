@@ -329,6 +329,7 @@ var (
 	dataCountCB      uintptr
 	dataItemCB       uintptr
 	dataTextCB       uintptr
+	dataRowCB        uintptr
 )
 
 func ensureCallbacks() {
@@ -341,6 +342,7 @@ func ensureCallbacks() {
 		dataCountCB = purego.NewCallback(dataCountThunk)
 		dataItemCB = purego.NewCallback(dataItemThunk)
 		dataTextCB = purego.NewCallback(dataTextThunk)
+		dataRowCB = purego.NewCallback(dataRowThunk)
 	})
 }
 

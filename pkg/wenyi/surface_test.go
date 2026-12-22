@@ -163,8 +163,8 @@ func fakeSurfaceQueryPresentMode(_ uintptr, _ uintptr, mode int32) int {
 func registerFakeSurfacePlatforms(t *testing.T) {
 	t.Helper()
 	fakeSurfaceRegisterOnce.Do(func() {
-		if unsafe.Sizeof(fakePlatformAdapter{}) != 392 {
-			fakeSurfaceRegisterErr = errors.New("fakePlatformAdapter size is not 392 bytes")
+		if unsafe.Sizeof(fakePlatformAdapter{}) != 408 {
+			fakeSurfaceRegisterErr = errors.New("fakePlatformAdapter size is not 408 bytes")
 			return
 		}
 		api, err := ensureLoaded("")

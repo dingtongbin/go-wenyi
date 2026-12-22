@@ -77,23 +77,32 @@
 // # Style ABI and component event sync
 //
 // Style mirrors the public wy_style record including the appended
-// BorderColors[4] top/right/bottom/left fields (at offset 268) and the
-// optional secondary ambient shadow fields ShadowAmbientColor (284),
+// BorderColors[4] top/right/bottom/left fields (at offset 268), the optional
+// secondary ambient shadow fields ShadowAmbientColor (284),
 // ShadowAmbientOffsetX (288), ShadowAmbientOffsetY (292) and
-// ShadowAmbientBlur (296), for a 300-byte struct. BorderColorTop/Right/Bottom/
-// Left set per-side colors; a side with alpha 0 falls back to BorderColor so
-// single-color callers are unchanged. ShadowAmbient(color, offsetX, offsetY,
-// blur) sets the secondary ambient outer shadow rendered beneath Shadow; alpha
-// 0 disables it and preserves single-shadow rendering, while native validation
-// rejects non-finite offsets/blur and negative blur. ComputedStyle and
-// TreeSnapshot expose BorderColors and the ShadowAmbient* fields through
-// StyleSnapshot. CanvasDesc and View3DDesc embed Style and mirror the shifted
-// 308/376-byte layouts. EventIndeterminateChanged (0x011A, value class) is
-// exposed through Element.OnIndeterminateChange for Checkbox/ProgressBar
-// boolean changes with only actual changes emitted; EventFlagFocusVisible
-// (1u << 3) and Event.FocusVisible() decode the focus-visible flag carried by
-// raw WY_EVENT_FOCUS_CHANGED events. The wenyi_backend.h paint-state/layer
-// records also gained matching ambient fields but are not wrapped in Go.
+// ShadowAmbientBlur (296), and the optional style-state transition fields
+// TransitionDurationMS (300), TransitionDelayMS (304), TransitionEasing
+// (308), TransitionProperties (312) and TransitionFlags (316), for a 320-byte
+// struct. BorderColorTop/Right/Bottom/Left set per-side colors; a side with
+// alpha 0 falls back to BorderColor so single-color callers are unchanged.
+// ShadowAmbient(color, offsetX, offsetY, blur) sets the secondary ambient
+// outer shadow rendered beneath Shadow; alpha 0 disables it and preserves
+// single-shadow rendering, while native validation rejects non-finite
+// offsets/blur and negative blur. Transition(properties, durationMS, easing),
+// TransitionDelay(delayMS) and TransitionIgnoreReducedMotion(ignore) configure
+// deterministic state/property transitions (StyleTransition* mask and
+// StyleTransitionFlagIgnoreReducedMotion); Opacity(v) sets
+// StyleFlagOpacityExplicit so state styles distinguish explicit 1.0 from
+// unset opacity. ComputedStyle and TreeSnapshot expose BorderColors,
+// ShadowAmbient* and Transition* fields through StyleSnapshot. DefaultStyle
+// uses the native negative-zero gap sentinel. CanvasDesc and View3DDesc embed
+// Style and mirror the shifted 328/396-byte layouts. EventIndeterminateChanged
+// (0x011A, value class) is exposed through Element.OnIndeterminateChange for
+// Checkbox/ProgressBar boolean changes with only actual changes emitted;
+// EventFlagFocusVisible (1u << 3) and Event.FocusVisible() decode the
+// focus-visible flag carried by raw WY_EVENT_FOCUS_CHANGED events. The
+// wenyi_backend.h paint-state/layer records also gained matching ambient
+// fields but are not wrapped in Go.
 //
 // # Text style font metadata and component styling properties
 //
@@ -117,6 +126,35 @@
 // new committed layout rect only when it changes. ComponentStateFocusVisible
 // (1u << 11) and Element.FocusVisible() report focus-visible state.
 //
+// # Window backdrops, List row builders and Popup overlays
+//
+// wy_window_backdrop_desc (28 bytes) and wy_window_backdrop_state (28 bytes)
+// are mirrored as WindowBackdropDesc and WindowBackdropState with
+// WindowBackdropBlur/Tint/Noise/Desaturate field bits and
+// PlatformCapabilityWindowBackdrop (1<<26). WindowOptions.Backdrop requests a
+// generic backdrop; DefaultWindowBackdropDesc returns the disabled opaque-black
+// request; PlatformInfo.WindowBackdropCapabilities reports native support; and
+// Window.Metrics().Backdrop decodes supported/requested/active flags, native
+// vs deterministic opaque fallback activation, high-contrast suppression and
+// the resolved fallback color. Native validation rejects unknown flags and
+// out-of-range/non-finite fields.
+//
+// DataProvider.RowBuilder (wy_data_row_fn) creates arbitrary child components
+// under a native-owned List Box row host; the host is passed as a non-owning
+// Element wrapper on the owner thread, children are cleared before recycling
+// and panics are contained. DataProviderInfo reports RowBuilder alongside
+// Count/Item/Text, and wy_data_provider is 64 bytes with row_builder at offset
+// 56. Element.SetRowStateStyles/RowStateStyles wrap PropRowStateStyles
+// (0x0507): false (default) applies List state styles to the host, true opts
+// into per-row state recipes while keeping the host base style.
+//
+// TypePopup (WY_TYPE_POPUP = 30) with NewPopup/NewPopupE exposes the generic
+// anchor-positioned overlay host; SetPlacement/Placement, SetOffsetX/OffsetX
+// and SetOffsetY/OffsetY wrap PropPlacement/PropOffsetX/PropOffsetY
+// (PopupPlacementBottomStart..Center), while existing anchor/open/close/
+// dismiss/modal/focus-trap/return-focus helpers and OnOpened/OnClosed/OnShown/
+// OnHidden/OnDismissed lifecycle subscriptions cover overlay behavior.
+//
 // # Batch properties, state styles and data providers
 //
 // Element.SetMany and GetMany wrap wy_component_set_many and
@@ -126,14 +164,15 @@
 // (Property(0) resets the whole component). StateStyle(state) wraps the raw
 // wy_component_get_state_style getter, while StyleState() remains the applied
 // state query. SetDataProvider/SetDataProviderFuncs install lazy Count/Item/
-// Text Go callbacks on List or ContextMenu over wy_component_set_data_provider;
-// GetDataProvider/HasDataProvider wrap wy_component_get_data_provider;
-// NotifyDataChanged/NotifyData/NotifyDataRange wrap wy_component_notify_data;
-// ClearDataProvider detaches. Callbacks run on the owner thread, borrowed
-// callback strings are pinned and copied by the native component, panics are
-// contained, and provider closures are released on replacement, clear,
-// Element.Destroy, Window.Close and App.Close. No theme or package-global
-// component state is added.
+// Text/RowBuilder Go callbacks on List or ContextMenu over
+// wy_component_set_data_provider; GetDataProvider/HasDataProvider wrap
+// wy_component_get_data_provider; NotifyDataChanged/NotifyData/NotifyDataRange
+// wrap wy_component_notify_data; ClearDataProvider detaches. Callbacks run on
+// the owner thread, borrowed callback strings are pinned and copied by the
+// native component, row builder hosts are validated non-owning Element
+// wrappers, panics are contained, and provider closures are released on
+// replacement, clear, Element.Destroy, Window.Close and App.Close. No theme or
+// package-global component state is added.
 //
 // # 2D property animation
 //
@@ -201,7 +240,7 @@
 // SetContextMenu/AttachTo attach it to any component and OpenAt opens it at an
 // explicit point. SetDataItems installs a static Go data provider with
 // disabled and separator flags, per-item height and accessibility names;
-// SetDataProvider installs a lazy Count/Item/Text callback provider;
+// SetDataProvider installs a lazy Count/Item/Text/RowBuilder callback provider;
 // NotifyData/NotifyDataChanged update rows and ClearDataProvider detaches.
 // GetDataProvider reports the native provider snapshot; ItemText, ItemRect and
 // ItemHandle query rows. All state is per-element; no theme or package-global

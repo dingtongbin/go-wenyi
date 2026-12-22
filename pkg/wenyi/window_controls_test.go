@@ -434,8 +434,8 @@ func fakeControlSetWindowModal(_ uintptr, window uintptr, modal int32) int {
 func registerFakeControlPlatforms(t *testing.T) {
 	t.Helper()
 	fakeControlRegisterOnce.Do(func() {
-		if unsafe.Sizeof(fakePlatformAdapter{}) != 392 {
-			fakeControlRegisterErr = errors.New("fakePlatformAdapter size is not 392 bytes")
+		if unsafe.Sizeof(fakePlatformAdapter{}) != 408 {
+			fakeControlRegisterErr = errors.New("fakePlatformAdapter size is not 408 bytes")
 			return
 		}
 		if unsafe.Sizeof(fakePlatformDisplayInfo{}) != 56 {

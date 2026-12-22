@@ -48,7 +48,7 @@ func TestAmbientShadowStyleComputedAndRendered(t *testing.T) {
 		if err := box.SetDebugName(name); err != nil {
 			t.Fatalf("SetDebugName(%s): %v", name, err)
 		}
-		// Applying through SetStyle exercises the 300-byte wy_style layout
+		// Applying through SetStyle exercises the 320-byte wy_style layout
 		// against the native core.
 		if err := box.SetStyle(style); err != nil {
 			t.Fatalf("%s.SetStyle: %v", name, err)

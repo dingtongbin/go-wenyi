@@ -6,6 +6,42 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- ABI sync with wenyi main `393ebdd` (issue #66): mirrored the 320-byte
+  `wy_style` record with appended `transition_duration_ms` (300),
+  `transition_delay_ms` (304), `transition_easing` (308),
+  `transition_properties` (312) and `transition_flags` (316); added
+  `StyleTransition*`/`StyleTransitionFlag*`/`StyleFlagOpacityExplicit`
+  constants, `Style.Transition`, `TransitionDelay`,
+  `TransitionIgnoreReducedMotion`, explicit opacity presence in
+  `Style.Opacity`, native negative-zero gap default, and `StyleSnapshot`
+  transition fields. Updated dependent layouts: `wy_canvas_desc` 328 bytes
+  (`antialias` 324), `wy_view3d_desc` 396 bytes
+  (camera/clear/msaa/depth/continuous/render_scale 324/384/388/389/390/392),
+  `wy_data_provider` 64 bytes (`row_builder` 56), `wy_window_desc` 96 bytes
+  (`backdrop` 68), `wy_window_metrics` 64 bytes (`backdrop` 36) and `wy_info`
+  112 bytes (`window_backdrop_capabilities` 104). Added 28-byte
+  `wy_window_backdrop_desc`/`wy_window_backdrop_state` mirrors, backdrop
+  constants and `PlatformCapabilityWindowBackdrop`; public
+  `WindowBackdropDesc`/`WindowBackdropState`, `WindowOptions.Backdrop`,
+  `DefaultWindowBackdropDesc()`, `PlatformInfo.WindowBackdropCapabilities` and
+  `WindowMetrics.Backdrop`. Added `DataProvider.RowBuilder`/
+  `DataProviderInfo.RowBuilder` with a purego row callback that wraps the
+  native row Box host as an `Element`; added `Element.SetRowStateStyles`/
+  `RowStateStyles` (`PropRowStateStyles` 0x0507), `TypePopup` (30),
+  `PopupPlacement*` constants, `NewPopup`/`NewPopupE`,
+  `SetPlacement`/`Placement`, `SetOffsetX`/`OffsetX`, `SetOffsetY`/`OffsetY`
+  and `OnOpened`/`OnClosed`/`OnShown`/`OnHidden`. Extended the ABI drift guard
+  to 57 mirrored records and the new header constants. Tests cover transition
+  midpoints/targets/delays, explicit-vs-inherited state opacity, List row
+  builder rendering/recycling and row-vs-host state recipes, Popup placement/
+  clamping/focus trap/Escape/OpenAt/lifecycle events, and fake-platform
+  backdrop capabilities, fallback metrics, deterministic fallback capture
+  pixels and invalid request rejection. Audited `3ebece5..393ebdd`: public
+  headers changed only in `wenyi.h`/`wenyi.hpp`, `wenyi_components.h` and
+  `wenyi_platform.h` (no new exported WY_API functions; the platform adapter
+  appended backdrop callbacks and grew to 408 bytes, mirrored by test fake
+  adapters; production Go does not register platform adapters). Full gates run
+  against the latest `libwenyi.dll` built from `393ebdd`.
 - ABI drift guard (issue #63): added tests that locate the wenyi checkout from
   `WENYI_ROOT`, `WENYI_LIBRARY` or a sibling `../wenyi` path and compare the Go
   binding against public sources: `TestWenyiLockedLayoutDrift` checks 55

@@ -5,6 +5,7 @@ package wenyi
 import (
 	"runtime"
 	"sync"
+	"unsafe"
 
 	"github.com/dingtongbin/go-wenyi/internal/cabi"
 )
@@ -32,28 +33,34 @@ type DataItem struct {
 }
 
 // DataProvider supplies rows lazily to a List or ContextMenu. Count is
-// required and returns the row count; Item and Text are optional, but at least
-// one must be set. When Text is set the native component prefers it for row
-// text and falls back to Item when it returns an empty string. Callbacks run
-// synchronously on the owner thread during native component work; panics are
-// contained and reported to the native library as an invalid-state status.
+// required and returns the row count; Item, Text and RowBuilder are optional,
+// but at least one must be set. When Text is set the native component prefers
+// it for row text and falls back to Item when it returns an empty string.
+// RowBuilder is an optional List row-template builder: each materialized row
+// is a public Box host node passed to RowBuilder, which may create child
+// components/nodes under host; native code clears children before recycling a
+// host. Callbacks run synchronously on the owner thread during native
+// component work; panics are contained and reported to the native library as
+// an invalid-state status.
 type DataProvider struct {
-	Count func() int
-	Item  func(index int) DataItem
-	Text  func(index int) string
+	Count      func() int
+	Item       func(index int) DataItem
+	Text       func(index int) string
+	RowBuilder func(index int, host *Element)
 }
 
 // DataProviderInfo is the decoded wy_data_provider snapshot returned by
 // Element.GetDataProvider. Installed is false when no provider is attached;
-// Count, Item and Text are nonzero when the corresponding native callback slot
-// is populated.
+// Count, Item, Text and RowBuilder are nonzero when the corresponding native
+// callback slot is populated.
 type DataProviderInfo struct {
-	Installed bool
-	Flags     uint32
-	User      uintptr
-	Count     uintptr
-	Item      uintptr
-	Text      uintptr
+	Installed  bool
+	Flags      uint32
+	User       uintptr
+	Count      uintptr
+	Item       uintptr
+	Text       uintptr
+	RowBuilder uintptr
 }
 
 // dataProviderState is the Go-side table entry referenced by the native
@@ -61,14 +68,15 @@ type DataProviderInfo struct {
 // thread while the component collects rows. Scratch buffers keep borrowed
 // callback strings alive until the native component copies them.
 type dataProviderState struct {
-	app      *App
-	scene    *sceneRef
-	handle   uint64
-	hasItems bool
-	items    []DataItem
-	count    func() int
-	item     func(index int) DataItem
-	text     func(index int) string
+	app        *App
+	scene      *sceneRef
+	handle     uint64
+	hasItems   bool
+	items      []DataItem
+	count      func() int
+	item       func(index int) DataItem
+	text       func(index int) string
+	rowBuilder func(index int, host *Element)
 
 	textScratch         []byte
 	nameScratch         []byte
@@ -275,6 +283,34 @@ func dataTextThunk(user uintptr, index uint32, out *cabi.Str) (result int) {
 	return int(cabi.OK)
 }
 
+func dataRowThunk(user uintptr, ctx unsafe.Pointer, index uint32, host uint64) (result int) {
+	result = int(cabi.ErrInvalidState)
+	defer func() {
+		if recover() != nil {
+			result = int(cabi.ErrInvalidState)
+		}
+	}()
+	state := dataProviders.get(user)
+	if state == nil {
+		return int(cabi.ErrInvalidState)
+	}
+	if state.rowBuilder == nil {
+		return int(cabi.ErrUnsupported)
+	}
+	if ctx == nil || host == 0 {
+		return int(cabi.ErrInvalidArgument)
+	}
+	hostElement, err := wrapElementHandle(state.app, state.scene, ctx, host, "DataProvider.RowBuilder")
+	if err != nil {
+		if appErr, ok := err.(*Error); ok {
+			return int(appErr.Status)
+		}
+		return int(cabi.ErrInvalidHandle)
+	}
+	state.rowBuilder(int(index), hostElement)
+	return int(cabi.OK)
+}
+
 // NewContextMenu creates a plain ContextMenu popup (WY_TYPE_CONTEXT_MENU, type
 // 28) under parent. The native component owns layout, placement clamping,
 // pointer/keyboard navigation, dismissal, accessibility and item rows; the Go
@@ -282,6 +318,20 @@ func dataTextThunk(user uintptr, index uint32, out *cabi.Str) (result int) {
 // on Element.Err.
 func NewContextMenu(parent *Element, style Style) *Element {
 	return newComponentOrRecord(parent, cabi.TypeContextMenu, style, TextStyle{})
+}
+
+// SetRowStateStyles controls WY_PROP_ROW_STATE_STYLES on a List. False (the
+// default) applies state-style slots to the List host; true opts into per-row
+// state recipes so host state styles are cleared and materialized rows receive
+// the state styles instead. Toggling back restores host state styles.
+func (e *Element) SetRowStateStyles(v bool) error {
+	return e.setBoolProp(cabi.PropRowStateStyles, v, "Element.SetRowStateStyles")
+}
+
+// RowStateStyles returns WY_PROP_ROW_STATE_STYLES.
+func (e *Element) RowStateStyles() bool {
+	v, err := e.getBoolProp(cabi.PropRowStateStyles, "Element.RowStateStyles")
+	return err == nil && v
 }
 
 // NewContextMenuE is the explicit error-returning variant of NewContextMenu.
@@ -352,22 +402,23 @@ func (e *Element) SetDataItems(items []DataItem) error {
 }
 
 // SetDataProvider installs or replaces a lazy Go callback data provider on a
-// List or ContextMenu. Count is required; Item and Text are optional but at
-// least one must be set. The native component copies callback strings before
-// returning and the Go closure state is released on replacement,
-// ClearDataProvider, Element.Destroy, Window.Close or App.Close. Invalid
-// providers return StatusInvalidArgument without disturbing any existing
-// provider; unsupported component types return StatusUnsupported.
+// List or ContextMenu. Count is required; Item, Text and RowBuilder are
+// optional but at least one must be set. RowBuilder enables the List row
+// template host for arbitrary child components. The native component copies
+// callback strings before returning and the Go closure state is released on
+// replacement, ClearDataProvider, Element.Destroy, Window.Close or App.Close.
+// Invalid providers return StatusInvalidArgument without disturbing any
+// existing provider; unsupported component types return StatusUnsupported.
 func (e *Element) SetDataProvider(provider DataProvider) error {
 	const op = "Element.SetDataProvider"
 	if err := e.requireOwned(op); err != nil {
 		return err
 	}
-	if provider.Count == nil || (provider.Item == nil && provider.Text == nil) {
+	if provider.Count == nil || (provider.Item == nil && provider.Text == nil && provider.RowBuilder == nil) {
 		return &Error{
 			Op:      op,
 			Status:  StatusInvalidArgument,
-			Message: "data provider requires Count and Item or Text",
+			Message: "data provider requires Count and Item, Text or RowBuilder",
 		}
 	}
 	ensureCallbacks()
@@ -378,19 +429,24 @@ func (e *Element) SetDataProvider(provider DataProvider) error {
 	if provider.Text != nil {
 		raw.Text = dataTextCB
 	}
+	if provider.RowBuilder != nil {
+		raw.RowBuilder = dataRowCB
+	}
 	state := &dataProviderState{
-		app:    e.app,
-		scene:  e.scene,
-		handle: e.handle,
-		count:  provider.Count,
-		item:   provider.Item,
-		text:   provider.Text,
+		app:        e.app,
+		scene:      e.scene,
+		handle:     e.handle,
+		count:      provider.Count,
+		item:       provider.Item,
+		text:       provider.Text,
+		rowBuilder: provider.RowBuilder,
 	}
 	return e.installDataProvider(state, raw, op)
 }
 
 // SetDataProviderFuncs is a convenience wrapper around SetDataProvider for
-// callers that prefer separate callback arguments.
+// callers that prefer separate callback arguments. Pass a DataProvider with
+// RowBuilder set to install a List row template builder.
 func (e *Element) SetDataProviderFuncs(count func() int, item func(index int) DataItem, text func(index int) string) error {
 	return e.SetDataProvider(DataProvider{Count: count, Item: item, Text: text})
 }
@@ -411,12 +467,13 @@ func (e *Element) GetDataProvider() (DataProviderInfo, error) {
 		return DataProviderInfo{}, contextError(e.ctx, op, status)
 	}
 	return DataProviderInfo{
-		Installed: raw.User != 0 || raw.Count != 0 || raw.Item != 0 || raw.Text != 0,
-		Flags:     raw.Flags,
-		User:      raw.User,
-		Count:     raw.Count,
-		Item:      raw.Item,
-		Text:      raw.Text,
+		Installed:  raw.User != 0 || raw.Count != 0 || raw.Item != 0 || raw.Text != 0 || raw.RowBuilder != 0,
+		Flags:      raw.Flags,
+		User:       raw.User,
+		Count:      raw.Count,
+		Item:       raw.Item,
+		Text:       raw.Text,
+		RowBuilder: raw.RowBuilder,
 	}, nil
 }
 
@@ -473,8 +530,9 @@ func (e *Element) ClearDataProvider() error {
 	return nil
 }
 
-// OpenAt opens a ContextMenu at the explicit scene-space point (x, y) through
-// WY_ACTION_OPEN_AT. The native core clamps placement inside the viewport.
+// OpenAt opens a ContextMenu or Popup at the explicit scene-space point (x, y)
+// through WY_ACTION_OPEN_AT. The native core clamps placement inside the
+// viewport. Popups use it when no anchor handle is set.
 func (e *Element) OpenAt(x, y float32) error {
 	return e.invokeMenuAction("Element.OpenAt", cabi.ActionOpenAt,
 		cabi.MakeF64(float64(x)), cabi.MakeF64(float64(y)))

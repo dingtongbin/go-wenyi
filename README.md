@@ -136,15 +136,16 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | --- | ---: | --- |
 | `wy_color` / `wy_point` / `wy_rect` / `wy_insets` | 4 / 8 / 16 / 16 | fixed value types |
 | `wy_length` | 8 | `kind` + `value` |
-| `wy_style` | 300 | matches `Style`; `border_colors[4]` at 268, `shadow_ambient_color` at 284, ambient offsets/blur at 288/292/296 |
+| `wy_style` | 320 | matches `Style`; `border_colors[4]` at 268, ambient shadow at 284/288/292/296, transition fields at 300/304/308/312/316 |
 | `wy_text_style` | 112 | `font` at 8, `font_family[64]` at 40, `font_weight` at 104, `font_style` at 108 |
 | `wy_text_caret` / `wy_text_metrics` | 24 / 36 | caret geometry and text layout/font metrics; all field offsets checked |
 | `wy_config` | 80 | |
-| `wy_window_desc` | 72 | |
+| `wy_window_desc` | 96 | optional `backdrop` at offset 68 |
+| `wy_window_backdrop_desc` / `wy_window_backdrop_state` | 28 / 28 | generic window backdrop request and resolved native/fallback state; all field offsets checked |
 | `wy_surface_desc` | 40 | opaque native window/display handles, size and present mode; all field offsets checked |
 | `wy_window_event` | 32 | |
 | `wy_dialog_filter` / `wy_file_dialog_desc` / `wy_message_dialog_desc` | 24 / 40 / 48 | native dialog descriptors |
-| `wy_canvas_desc` / `wy_stroke` | 308 / 40 | |
+| `wy_canvas_desc` / `wy_stroke` | 328 / 40 | `wy_canvas_desc` embeds `wy_style`; `antialias` at 324 |
 | `wy_gradient_stop` / `wy_gradient` | 8 / 56 | gradient stop and fill descriptor; all field offsets checked |
 | `wy_str` / `wy_value` / `wy_prop` | 16 / 128 / 136 | |
 | `wy_component_desc` / `wy_component_info` | 144 / 72 | |
@@ -153,7 +154,7 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_error` / `wy_abi_identity` | 80 / 120 | |
 | `wy_abi_request` / `wy_abi_report` / `wy_metadata` | 64 / 72 / 112 | ABI negotiation records and content-registry metadata; all field offsets checked |
 | `wy_a11y_info` / `wy_app_config` / `wy_scale_info` | 48 / 32 / 80 | |
-| `wy_system_theme` / `wy_info` / `wy_window_metrics` | 28 / 104 / 36 | public platform/capability and window metric records |
+| `wy_system_theme` / `wy_info` / `wy_window_metrics` | 28 / 112 / 64 | public platform/capability, backdrop capabilities and window metric/backdrop state records |
 | `wy_window_chrome_metrics` | 20 | custom titlebar geometry; fields at offsets 4/8/12/16 |
 | `wy_display_info` | 48 | monitor index/primary/bounds/work area/scale; offsets 0/4/8/12/28/44 |
 | `wy_frame_stats` / `wy_present_stats` | 152 / 336 | per-frame stage/paint/tile/cache and cumulative present/GPU/cache counters; all public field offsets checked |
@@ -165,11 +166,11 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_component_term_selection` | 48 | terminal selection record |
 | `wy_component_term_search_match` | 48 | terminal search match record |
 | `wy_component_term_link` | 48 | terminal hyperlink span record |
-| `wy_data_item` / `wy_data_provider` | 72 / 56 | List/ContextMenu data provider rows and descriptor |
+| `wy_data_item` / `wy_data_provider` | 72 / 64 | List/ContextMenu data provider rows and descriptor; `row_builder` at offset 56 |
 | `wy_animation_key` / `wy_animation_desc` / `wy_animation_info` | 168 / 88 / 40 | 2D property animation key, descriptor and info; all field offsets checked |
 | `wy_camera` / `wy_vertex` | 60 / 32 | View3D camera and mesh vertex records; all field offsets checked |
 | `wy_mesh_desc` / `wy_material_desc` / `wy_instance_desc` | 40 / 32 / 88 | 3D resource descriptors; all field offsets checked |
-| `wy_view3d_desc` | 376 | View3D component descriptor; all field offsets checked |
+| `wy_view3d_desc` | 396 | View3D component descriptor; camera/clear/msaa/depth/continuous/render_scale at 324/384/388/389/390/392 |
 | `wy_component_view3d_pick` | 72 | ray-pick query record; all field offsets checked |
 | `wy_component_media_backend` | 136 | MediaView backend/state query record; all field offsets checked |
 
@@ -211,7 +212,8 @@ buffers are copied before returning to Go.
 │   ├── animation.go                   2D property animation handles, enums, App.Frame() and completion helper
 │   ├── element.go                     Element, 25 base constructors + convenience methods
   ├── interaction.go                 context focus traversal and accessibility action wrappers
-│   ├── menu.go                        ContextMenu (type 28) and List/ContextMenu data providers
+│   ├── menu.go                        ContextMenu (type 28), List row recipes and data providers
+  ├── popup.go                       Popup (type 30), placements and prop helpers
 │   ├── term.go                        Term (type 27) constructor, actions, props, queries and subscriptions
 │   ├── view3d.go                      View3D (type 26), 3D resource tier wrappers, props/actions/queries/events
 │   ├── media.go                       MediaView (type 29), props/actions/queries and media event subscriptions
@@ -571,8 +573,9 @@ are implemented: `Display`, `Position`, `Absolute`, `Relative`, `Width`,
 `BorderColorRight`, `BorderColorBottom`, `BorderColorLeft`, `Radius`,
 `RadiusCorners`, `FlexGrow`, `FlexShrink`, `FlexBasis`, `AlignItems`,
 `AlignSelf`, `JustifyContent`, `Overflow`, `Opacity`, `ZIndex`, `Shadow`,
-`ShadowAmbient`, `Cursor`, plus additive `Blur`, `Transform`, `Translate`,
-`FillWidth`, `FillHeight`, `Clip`, `OverflowXY`.
+`ShadowAmbient`, `Transition`, `TransitionDelay`,
+`TransitionIgnoreReducedMotion`, `Cursor`, plus additive `Blur`, `Transform`,
+`Translate`, `FillWidth`, `FillHeight`, `Clip`, `OverflowXY`.
 
 `wy_style.border_colors[4]` mirrors per-side top/right/bottom/left border
 colors appended after `shadow_blur`; a side whose alpha is 0 (including an
@@ -588,11 +591,26 @@ ambient color with alpha 0 disables rendering while preserving the original
 single-shadow path, and negative blur or non-finite offsets/blur are rejected
 by the native core. `StyleSnapshot.ShadowAmbientColor`,
 `ShadowAmbientOffsetX`, `ShadowAmbientOffsetY` and `ShadowAmbientBlur` expose
-the computed secondary shadow color and geometry. The appended fields
-shift `wy_canvas_desc` to 308 bytes (`antialias` at 304) and `wy_view3d_desc`
-to 376 bytes (camera/clear/msaa/depth/continuous/render_scale at
-304/364/368/369/370/372). The `wenyi_backend.h` paint-state/layer backend
-records gained matching ambient fields but are not wrapped by this Go binding.
+the computed secondary shadow color and geometry. The appended ambient fields
+shift `wy_canvas_desc` to 328 bytes (`antialias` at 324) and `wy_view3d_desc`
+to 396 bytes (camera/clear/msaa/depth/continuous/render_scale at
+324/384/388/389/390/392).
+
+`wy_style` also appends `transition_duration_ms` (300), `transition_delay_ms`
+(304), `transition_easing` (308), `transition_properties` (312) and
+`transition_flags` (316), making the record 320 bytes. `Style.Transition`
+accepts `StyleTransition` bitmask constants (`StyleTransitionBackground`,
+`Border`, `Opacity`, `Transform`, `Geometry`, `All`), duration in ms and an
+`Easing`; `TransitionDelay` sets the delay, and
+`TransitionIgnoreReducedMotion(bool)` toggles the reduced-motion opt-out flag
+while preserving other flags. An empty mask or zero duration keeps instant
+switching; the native core validates easing/mask/flag values.
+`Style.Opacity(v)` sets `StyleFlagOpacityExplicit` so a state style can
+intentionally override a base opacity (including `1.0`) while an unset state
+opacity inherits it. `StyleSnapshot` exposes all five transition fields, and
+`DefaultStyle().Gap` uses the native negative-zero unspecified sentinel.
+The `wenyi_backend.h` paint-state/layer backend records gained matching ambient
+fields but are not wrapped by this Go binding.
 
 `TextStyle` additionally exposes `FontFamily`, `FontWeight` and `FontStyle`
 builders matching the appended `wy_text_style` face-selection metadata used
@@ -669,10 +687,22 @@ Platform/mobile additions: `App.PlatformInfo() (PlatformInfo, error)` (from
 `wy_context_get_info`), `App.SystemTheme() (SystemTheme, error)` (fresh
 `wy_context_get_system_theme` query distinct from the `PlatformInfo` snapshot),
 `Window.Metrics() (WindowMetrics, error)` (from
-`wy_window_get_metrics`), `Window.SetFullscreen(bool) error`,
+`wy_window_get_metrics`, including the resolved `Backdrop` state),
+`Window.SetFullscreen(bool) error`,
 `Window.SetIMEArea(rect, caretX) error` (from `wy_context_set_ime_area`), and
 input/service/font capability bit constants (`InputCap*`, `ServiceCap*`,
-`FontCap*`) plus `ColorScheme*` and `SystemTheme*` appearance constants. `WindowOptions` booleans are literal: `Show`, `Resizable`,
+`FontCap*`, `PlatformCapabilityWindowBackdrop`) plus `ColorScheme*`,
+`SystemTheme*` and `WindowBackdrop*` appearance/request constants.
+`WindowOptions.Backdrop` accepts a generic `WindowBackdropDesc`
+(`WindowBackdropBlur`/`Tint`/`Noise`/`Desaturate`, `BlurRadius`,
+`NoiseOpacity`, `Desaturate`, `FallbackColor`); `DefaultWindowBackdropDesc()`
+returns the disabled opaque-black default, `PlatformInfo.WindowBackdropCapabilities`
+reports native field support, and `WindowMetrics.Backdrop` (`WindowBackdropState`)
+reports supported/requested/active flags, native-vs-fallback activation, high
+contrast suppression and the opaque fallback color. When native backdrop fields
+are unsupported or fail, the core deterministically clears the scene with the
+opaque fallback color for capture/present; no native-behind pixel readback is
+performed. `WindowOptions` booleans are literal: `Show`, `Resizable`,
 `HighDPI`, `Fullscreen` and `CustomChrome` default to `false` in a zero struct;
 set them explicitly (the showcase does). `AppOptions.PresentMode` and
 `WindowOptions.PresentMode` select the context default / window presentation
@@ -1108,30 +1138,34 @@ state-style aliases `SetHoverStyle`, `SetPressedStyle`, `SetFocusStyle`,
   `SetDataProviderFuncs(count, item, text)` install a lazy Go callback data
   provider on a List or ContextMenu over `wy_component_set_data_provider`.
   `DataProvider` carries `Count func() int` plus optional `Item
-  func(index int) DataItem` and `Text func(index int) string` callbacks (at
-  least one of `Item`/`Text` is required). Callbacks run synchronously on the
-  owner thread, borrowed strings are pinned and copied by the native
-  component, and panics are contained as invalid-state statuses.
+  func(index int) DataItem`, `Text func(index int) string` and List
+  `RowBuilder func(index int, host *Element)` callbacks (at least one of
+  `Item`/`Text`/`RowBuilder` is required). `RowBuilder` receives a public Box
+  row host owned by the List and may create/update child components under it;
+  the native pool clears children before recycling a host, and host geometry,
+  selection and variable-height indexing stay native-owned. Callbacks run
+  synchronously on the owner thread, borrowed strings are pinned and copied by
+  the native component, and panics are contained as invalid-state statuses.
 - `Element.GetDataProvider()`/`HasDataProvider()` wrap
   `wy_component_get_data_provider` and return `DataProviderInfo` (`Installed`,
-  `Flags`, `User`, `Count`, `Item`, `Text`); non-List/ContextMenu components
-  return `StatusUnsupported`. `Element.NotifyDataChanged()` (alias
+  `Flags`, `User`, `Count`, `Item`, `Text`, `RowBuilder`); non-List/ContextMenu
+  components return `StatusUnsupported`. `Element.NotifyDataChanged()` (alias
   `NotifyData`), `NotifyDataRange(start, count)` and `ClearDataProvider()`
   wrap `wy_component_notify_data` and provider detachment. The existing
   static `SetDataItems([]DataItem)` helper shares the same per-element
   provider registry and callback lifetime; state is released on replacement,
   `ClearDataProvider`, `Element.Destroy`, `Window.Close` and `App.Close`.
   `DataItem` flags `DataItemFlagDisabled`/`DataItemFlagSeparator`,
-  `PropDataProvider`/`PropOverscan`/`PropRecycle`/`PropVariableHeight` and
-  `cabi` `wy_data_item`/`wy_data_provider` layouts (72/56 bytes) are mirrored
-  and covered by ABI tests. No theme or package-global component state is
-  added.
+  `PropDataProvider`/`PropOverscan`/`PropRecycle`/`PropVariableHeight`/
+  `PropRowStateStyles`, and `cabi` `wy_data_item`/`wy_data_provider` layouts
+  (72/64 bytes, `row_builder` at offset 56) are mirrored and covered by ABI
+  tests. No theme or package-global component state is added.
 
 Events: `Subscribe(classMask, eventID, fn)`, `OnActivate`, `OnToggle`,
 `OnValueChange`, `OnIndeterminateChange`, `OnLayoutChanged`, `OnSelect`,
 `OnTextInput`, `OnHoverChange`, `OnPressedChange`, `OnFocusChange`,
 `OnEnabledChange`, `OnScroll`, `OnItemSelected`, `OnItemActivated`,
-`OnDismissed`. `EventClassMask` and event class/event ID constants are
+`OnDismissed`, `OnOpened`, `OnClosed`, `OnShown`, `OnHidden`. `EventClassMask` and event class/event ID constants are
 exported, including `EventIndeterminateChanged` (`0x011A`, value class,
 boolean payload for Checkbox/ProgressBar indeterminate changes),
 `EventLayoutChanged` (`0x011B`, lifecycle class, `Rect` payload with the new
@@ -1156,11 +1190,16 @@ convenience subscription; raw root subscriptions remain available through
 Convenience methods: see `element.go` for the full contract list (labels,
 values, placeholders, checked/group/select, range bounds/step/increment,
 progress/spinner/badge, list items/selection/offset, scroll area/scrollbar,
-overlay open/title/message/show/hide, focus-scope actions).
+overlay open/title/message/show/hide, Popup placement/offsets/anchor,
+focus-scope actions). `Element.SetRowStateStyles(bool)`/`RowStateStyles()`
+wrap `PropRowStateStyles` (`0x0507`): default `false` applies List state-style
+slots to the List host; `true` keeps the host base style and applies the slots
+as per-row recipes, and toggling back restores host styles.
 
 Component styling properties (mirrored constants `PropScrollbar*`,
 `PropControlSize`, `PropIndicator*`, `PropMarkColor`, `PropTrack*`,
-`PropThumb*` and typed `Element` getters/setters):
+`PropThumb*`, `PropPlacement`/`PropOffsetX`/`PropOffsetY` and typed `Element`
+getters/setters):
 
 - `ScrollArea`/`ScrollBar`: `SetScrollbarTrackColor`/`ScrollbarTrackColor`,
   `SetScrollbarThumbColor`/`ScrollbarThumbColor` (also used by Term for
@@ -1187,6 +1226,22 @@ Component styling properties (mirrored constants `PropScrollbar*`,
   the component state snapshot (keyboard/programmatic/text-input focus, not
   pointer focus on non-text controls).
 
+### Popup overlay host (type 30)
+
+`TypePopup` mirrors `WY_TYPE_POPUP = 30`; `NewPopup(parent, style)` /
+`NewPopupE` create the generic anchor-positioned overlay host for arbitrary
+child components. `PopupPlacement` mirrors `WY_POPUP_PLACEMENT_*`
+(`PopupPlacementBottomStart`..`PopupPlacementCenter`) through
+`SetPlacement`/`Placement` (`PropPlacement`), `SetOffsetX`/`OffsetX`
+(`PropOffsetX`) and `SetOffsetY`/`OffsetY` (`PropOffsetY`); existing
+`SetAnchor`, `SetCloseOnEscape`, `SetCloseOnBackdrop`, `SetModal`,
+`SetTrapFocus`, `SetReturnFocus`, `SetOpen`/`Open`, `Show`, `Hide`, `Dismiss`,
+`Close` and `OpenAt` work on Popup. Native layout flips/clamps the Popup
+within its scene viewport, focus-trap cycles children on Tab, and closing
+restores return focus. Lifecycle subscriptions `OnOpened`, `OnClosed`,
+`OnShown`, `OnHidden` and `OnDismissed` report open/close/dismiss events.
+Construction, placement, offset and property errors are structured.
+
 ### Text selection and ContextMenu (type 28)
 
 - Selectable Text: `Element.SetSelectable(true)` opts a Text element into the
@@ -1205,7 +1260,8 @@ Component styling properties (mirrored constants `PropScrollbar*`,
   `SetItemHeight`, `RemoveItem`, `SetItemCount` and `SetItemText` cover simple
   rows; `SetDataItems([]DataItem)` installs a Go data provider supporting
   `DataItemFlagDisabled`, `DataItemFlagSeparator`, per-item height and
-  accessibility name, and `NotifyData`/`ClearDataProvider` update or detach it.
+  accessibility name; List `SetDataProvider` also supports `RowBuilder`.
+  `NotifyData`/`ClearDataProvider` update or detach the provider.
   `ItemText`, `ItemRect` and `ItemHandle` wrap `WY_QUERY_ITEM_TEXT/RECT/AT`;
   `ItemCount`/`SelectedIndex`/`Open` read component properties. Tree snapshots
   report kind `"context_menu"`. All menu state is explicit per-element; no
@@ -2075,18 +2131,37 @@ Coverage includes:
   `WENYI_LIBRARY`, `WENYI_ROOT`, local `bin/`, dev fallback), version `0.1.0`,
   ABI identity;
 - automatic ABI drift guard against the sibling/env wenyi checkout:
-  `TestWenyiLockedLayoutDrift` compares 55 mirrored `internal/cabi` public
-  records against `abi/wenyi.api.lock.json` x64 size, alignment, every member
-  offset and extra/missing fields (including `wy_style`, `wy_text_style`,
+  `TestWenyiLockedLayoutDrift` compares 57 mirrored `internal/cabi` public
+  records (including `wy_window_backdrop_desc`/`wy_window_backdrop_state`)
+  against `abi/wenyi.api.lock.json` x64 size, alignment, every member offset
+  and extra/missing fields (including `wy_style`, `wy_text_style`,
+  `wy_data_provider`, `wy_window_desc`, `wy_window_metrics`, `wy_info`,
   `wy_canvas_desc`, `wy_view3d_desc` and 3D/media records);
-  `TestWenyiHeaderConstantsDrift` parses `wenyi_components.h`/`wenyi.h` and
-  checks all component event IDs (`EventLayoutChanged` in lifecycle class),
-  synced properties `0x021B..0x022A` including public `Property` constants,
-  focus-visible state/event flag bits and font family/style constants;
-  `TestScrollbarPropertyReset` verifies ScrollArea/ScrollBar setters and
-  `ResetProperty` defaults (transparent track, neutral `#9E9E9E`
-  thumb/hover/pressed, radius `-1`); drift tests skip only when no wenyi
-  checkout with headers/lock is available;
+  `TestWenyiHeaderConstantsDrift` parses
+  `wenyi_components.h`/`wenyi.h`/`wenyi_platform.h` and checks all component
+  event IDs (`EventLayoutChanged` in lifecycle class), component/backdrop
+  properties, Popup type/placement constants, style transition/flag constants,
+  backdrop field bits and platform capability bit, focus-visible state/event
+  flag bits and font family/style constants; `TestScrollbarPropertyReset`
+  verifies ScrollArea/ScrollBar setters and `ResetProperty` defaults
+  (transparent track, neutral `#9E9E9E` thumb/hover/pressed, radius `-1`);
+  drift tests skip only when no wenyi checkout with headers/lock is available;
+- ABI sync with wenyi `393ebdd`: `wy_style` 320 bytes with transition fields
+  at 300/304/308/312/316, negative-zero gap sentinel and transition
+  flags/properties; `wy_canvas_desc` 328 bytes (`antialias` 324),
+  `wy_view3d_desc` 396 bytes (camera/clear/msaa/depth/continuous/render_scale
+  at 324/384/388/389/390/392), `wy_data_provider` 64 bytes (`row_builder` at
+  56), `wy_window_desc` 96 bytes (`backdrop` at 68), `wy_window_metrics` 64
+  bytes (`backdrop` at 36), `wy_info` 112 bytes
+  (`window_backdrop_capabilities` at 104), and new
+  `wy_window_backdrop_desc`/`wy_window_backdrop_state` 28-byte records with
+  all offsets checked. Tests cover transition builders, `StyleSnapshot`,
+  deterministic midpoint/final/delay transitions and explicit-vs-inherited
+  state opacity; List `RowBuilder` callback creation/recycling/rendering and
+  `SetRowStateStyles` host/row recipes; Popup constructor, placement/offset
+  props, focus trap, Escape/outside dismissal, OpenAt and lifecycle events;
+  fake-platform backdrop capabilities/request/fallback state decoding,
+  fallback capture pixels and invalid descriptor rejection;
 - ABI sync with wenyi `3ebece5`: `wy_style` 300 bytes with ambient shadow fields
   at offsets 284/288/292/296, defaults zero (disabled), zero `Style`
   normalization; `wy_canvas_desc` 308 bytes (antialias 304), `wy_view3d_desc`
