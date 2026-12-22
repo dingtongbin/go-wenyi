@@ -2,7 +2,10 @@
 
 package cabi
 
-import "unsafe"
+import (
+	"math"
+	"unsafe"
+)
 
 // Status codes from include/wenyi/wenyi.h. Every error is negative.
 const (
@@ -311,6 +314,34 @@ const (
 	BlendOverlay  int32 = 4
 )
 
+// Style transition property bits (WY_STYLE_TRANSITION_*).
+const (
+	StyleTransitionBackground uint32 = 1 << 0
+	StyleTransitionBorder     uint32 = 1 << 1
+	StyleTransitionOpacity    uint32 = 1 << 2
+	StyleTransitionTransform  uint32 = 1 << 3
+	StyleTransitionGeometry   uint32 = 1 << 4
+	StyleTransitionAll        uint32 = (1 << 5) - 1
+)
+
+// Style transition flag bits (WY_STYLE_TRANSITION_FLAG_* and WY_STYLE_FLAG_*).
+const (
+	StyleTransitionFlagIgnoreReducedMotion uint32 = 1 << 0
+	StyleFlagOpacityExplicit               uint32 = 1 << 16
+)
+
+// Generic window backdrop field bits (WY_WINDOW_BACKDROP_*).
+const (
+	WindowBackdropBlur       uint32 = 1 << 0
+	WindowBackdropTint       uint32 = 1 << 1
+	WindowBackdropNoise      uint32 = 1 << 2
+	WindowBackdropDesaturate uint32 = 1 << 3
+)
+
+// Platform capability bit for generic native window backdrops
+// (WY_PLATFORM_CAPABILITY_WINDOW_BACKDROP).
+const PlatformCapabilityWindowBackdrop uint32 = 1 << 26
+
 // Fill rules (wy_fill_rule).
 const (
 	FillNonZero int32 = 0
@@ -554,6 +585,21 @@ const (
 	// Type 26 is View3D (TypeView3D in view3d_media.go).
 	TypeTerm        uint32 = 27
 	TypeContextMenu uint32 = 28
+	// Type 29 is MediaView (TypeMediaView in view3d_media.go).
+	TypePopup uint32 = 30
+)
+
+// Popup placement values (WY_POPUP_PLACEMENT_*).
+const (
+	PopupPlacementBottomStart int32 = 0
+	PopupPlacementBottomEnd   int32 = 1
+	PopupPlacementTopStart    int32 = 2
+	PopupPlacementTopEnd      int32 = 3
+	PopupPlacementRightStart  int32 = 4
+	PopupPlacementRightEnd    int32 = 5
+	PopupPlacementLeftStart   int32 = 6
+	PopupPlacementLeftEnd     int32 = 7
+	PopupPlacementCenter      int32 = 8
 )
 
 // Property IDs (WY_PROP_*).
@@ -665,7 +711,11 @@ const (
 	PropOverscan                   uint32 = 0x0504
 	PropRecycle                    uint32 = 0x0505
 	PropVariableHeight             uint32 = 0x0506
+	PropRowStateStyles             uint32 = 0x0507
 	PropAnchor                     uint32 = 0x0601
+	PropPlacement                  uint32 = 0x0602
+	PropOffsetX                    uint32 = 0x0603
+	PropOffsetY                    uint32 = 0x0604
 	PropModal                      uint32 = 0x0605
 	PropCloseOnEscape              uint32 = 0x0606
 	PropCloseOnBackdrop            uint32 = 0x0607
@@ -935,7 +985,7 @@ type DataItem struct {
 
 // DataProvider is wy_data_provider. User and callback fields are uintptr
 // because the public C contract stores them as void* and the wy_data_count_fn,
-// wy_data_item_fn and wy_data_text_fn function pointer types.
+// wy_data_item_fn, wy_data_text_fn and wy_data_row_fn function pointer types.
 type DataProvider struct {
 	StructSize uint32
 	Flags      uint32
@@ -944,6 +994,7 @@ type DataProvider struct {
 	Item       uintptr
 	Text       uintptr
 	Reserved   [2]uint64
+	RowBuilder uintptr
 }
 
 // DataItemMinSize mirrors WY_DATA_ITEM_MIN_SIZE.
@@ -1101,6 +1152,15 @@ type Style struct {
 	ShadowAmbientOffsetX float32
 	ShadowAmbientOffsetY float32
 	ShadowAmbientBlur    float32
+	// Optional style-state transition. Zero duration or an empty properties
+	// mask keeps instant behavior. TransitionEasing uses Easing* values;
+	// TransitionProperties uses StyleTransition* bits and TransitionFlags uses
+	// StyleTransitionFlag* / StyleFlag* bits.
+	TransitionDurationMS uint32
+	TransitionDelayMS    uint32
+	TransitionEasing     int32
+	TransitionProperties uint32
+	TransitionFlags      uint32
 }
 
 // Font family size and style constants mirrored from wy_text_style.
@@ -1172,6 +1232,34 @@ type Config struct {
 	OutputColorSpace      int32
 }
 
+// WindowBackdropDesc is wy_window_backdrop_desc. Flags selects requested
+// WY_WINDOW_BACKDROP_* fields; fields not selected are ignored.
+type WindowBackdropDesc struct {
+	StructSize    uint32
+	Flags         uint32
+	BlurRadius    float32
+	Tint          Color
+	NoiseOpacity  float32
+	Desaturate    float32
+	FallbackColor Color
+}
+
+// WindowBackdropState is wy_window_backdrop_state (resolved per-window
+// backdrop activation and native capability state).
+type WindowBackdropState struct {
+	StructSize           uint32
+	SupportedFlags       uint32
+	RequestedFlags       uint32
+	ActiveFlags          uint32
+	Supported            uint8
+	Active               uint8
+	NativeActive         uint8
+	FallbackActive       uint8
+	HighContrastDisabled uint8
+	Reserved             [3]uint8
+	FallbackColor        Color
+}
+
 // WindowDesc is wy_window_desc.
 type WindowDesc struct {
 	StructSize    uint32
@@ -1193,6 +1281,7 @@ type WindowDesc struct {
 	CustomChrome  uint8
 	Parent        unsafe.Pointer
 	Modal         uint8
+	Backdrop      WindowBackdropDesc
 }
 
 // SurfaceDesc is wy_surface_desc. NativeWindow and NativeDisplay are opaque
@@ -1234,23 +1323,24 @@ type SystemTheme struct {
 
 // Info is wy_info.
 type Info struct {
-	StructSize          uint32
-	Renderer            int32
-	Driver              *byte
-	Adapter             *byte
-	PixelWidth          int32
-	PixelHeight         int32
-	DisplayScale        float32
-	HDR                 uint8
-	SoftwareFallback    uint8
-	PlatformID          *byte
-	BackendID           *byte
-	Capabilities        uint32
-	OutputColorSpace    int32
-	InputCapabilities   uint32
-	ServiceCapabilities uint32
-	SystemTheme         SystemTheme
-	FontCapabilities    uint32
+	StructSize                 uint32
+	Renderer                   int32
+	Driver                     *byte
+	Adapter                    *byte
+	PixelWidth                 int32
+	PixelHeight                int32
+	DisplayScale               float32
+	HDR                        uint8
+	SoftwareFallback           uint8
+	PlatformID                 *byte
+	BackendID                  *byte
+	Capabilities               uint32
+	OutputColorSpace           int32
+	InputCapabilities          uint32
+	ServiceCapabilities        uint32
+	SystemTheme                SystemTheme
+	FontCapabilities           uint32
+	WindowBackdropCapabilities uint32
 }
 
 // WindowMetrics is wy_window_metrics.
@@ -1267,6 +1357,7 @@ type WindowMetrics struct {
 	Focused       uint8
 	Visible       uint8
 	Maximized     uint8
+	Backdrop      WindowBackdropState
 }
 
 // WindowChromeMetrics is wy_window_chrome_metrics.
@@ -1879,6 +1970,8 @@ var (
 	SizeofMessageDialogDesc   = uint32(unsafe.Sizeof(MessageDialogDesc{}))
 	SizeofSystemTheme         = uint32(unsafe.Sizeof(SystemTheme{}))
 	SizeofInfo                = uint32(unsafe.Sizeof(Info{}))
+	SizeofWindowBackdropDesc  = uint32(unsafe.Sizeof(WindowBackdropDesc{}))
+	SizeofWindowBackdropState = uint32(unsafe.Sizeof(WindowBackdropState{}))
 	SizeofWindowMetrics       = uint32(unsafe.Sizeof(WindowMetrics{}))
 	SizeofWindowChromeMetrics = uint32(unsafe.Sizeof(WindowChromeMetrics{}))
 	SizeofDisplayInfo         = uint32(unsafe.Sizeof(DisplayInfo{}))
@@ -1945,11 +2038,21 @@ func DefaultStyle() Style {
 		AlignItems:     AlignStretch,
 		AlignSelf:      AlignAuto,
 		JustifyContent: JustifyStart,
-		OverflowX:      OverflowVisible,
-		OverflowY:      OverflowVisible,
-		Opacity:        1,
-		Transform:      [6]float32{1, 0, 0, 1, 0, 0},
-		BlendMode:      BlendSrcOver,
+		// Negative zero marks an unspecified gap while comparing equal to 0.
+		Gap:       float32(math.Copysign(0, -1)),
+		OverflowX: OverflowVisible,
+		OverflowY: OverflowVisible,
+		Opacity:   1,
+		Transform: [6]float32{1, 0, 0, 1, 0, 0},
+		BlendMode: BlendSrcOver,
+	}
+}
+
+// DefaultWindowBackdropDesc mirrors wy_window_backdrop_desc_init.
+func DefaultWindowBackdropDesc() WindowBackdropDesc {
+	return WindowBackdropDesc{
+		StructSize:    SizeofWindowBackdropDesc,
+		FallbackColor: Color{0, 0, 0, 255},
 	}
 }
 
@@ -2005,6 +2108,7 @@ func DefaultWindowDesc() WindowDesc {
 		PresentMode:  0,
 		DisplayIndex: 0xffffffff,
 		Centered:     1,
+		Backdrop:     DefaultWindowBackdropDesc(),
 	}
 }
 

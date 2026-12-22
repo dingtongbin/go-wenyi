@@ -441,6 +441,38 @@ func (e *Element) OnDismissed(fn func(Event)) (*Subscription, error) {
 	return e.Subscribe(EventClassMask(cabi.EventClassLifecycle), cabi.EventDismissed, fn)
 }
 
+// OnOpened subscribes to WY_EVENT_OPENED (Modal/Popup overlay lifecycle).
+func (e *Element) OnOpened(fn func(Event)) (*Subscription, error) {
+	if fn == nil {
+		return nil, &Error{Op: "Element.OnOpened", Status: StatusInvalidArgument, Message: "callback must not be nil"}
+	}
+	return e.Subscribe(EventClassMask(cabi.EventClassLifecycle), cabi.EventOpened, fn)
+}
+
+// OnClosed subscribes to WY_EVENT_CLOSED (Modal/Popup overlay lifecycle).
+func (e *Element) OnClosed(fn func(Event)) (*Subscription, error) {
+	if fn == nil {
+		return nil, &Error{Op: "Element.OnClosed", Status: StatusInvalidArgument, Message: "callback must not be nil"}
+	}
+	return e.Subscribe(EventClassMask(cabi.EventClassLifecycle), cabi.EventClosed, fn)
+}
+
+// OnShown subscribes to WY_EVENT_SHOWN (overlay/notification shown lifecycle).
+func (e *Element) OnShown(fn func(Event)) (*Subscription, error) {
+	if fn == nil {
+		return nil, &Error{Op: "Element.OnShown", Status: StatusInvalidArgument, Message: "callback must not be nil"}
+	}
+	return e.Subscribe(EventClassMask(cabi.EventClassLifecycle), cabi.EventShown, fn)
+}
+
+// OnHidden subscribes to WY_EVENT_HIDDEN (overlay/notification hidden lifecycle).
+func (e *Element) OnHidden(fn func(Event)) (*Subscription, error) {
+	if fn == nil {
+		return nil, &Error{Op: "Element.OnHidden", Status: StatusInvalidArgument, Message: "callback must not be nil"}
+	}
+	return e.Subscribe(EventClassMask(cabi.EventClassLifecycle), cabi.EventHidden, fn)
+}
+
 // OnFileDrop subscribes the window root to WY_EVENT_FILE_DROP and delivers
 // copied dropped file paths once per drop on the owner thread. Drops over any
 // descendant bubble to the root subscription; the root's capture-phase copy

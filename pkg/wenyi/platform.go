@@ -41,6 +41,81 @@ const (
 	FontCapColorEmoji     uint32 = cabi.FontCapColorEmoji
 )
 
+// Window backdrop field bits (WY_WINDOW_BACKDROP_*).
+const (
+	WindowBackdropBlur       uint32 = cabi.WindowBackdropBlur
+	WindowBackdropTint       uint32 = cabi.WindowBackdropTint
+	WindowBackdropNoise      uint32 = cabi.WindowBackdropNoise
+	WindowBackdropDesaturate uint32 = cabi.WindowBackdropDesaturate
+)
+
+// PlatformCapabilityWindowBackdrop mirrors
+// WY_PLATFORM_CAPABILITY_WINDOW_BACKDROP, the adapter capability bit for
+// generic native window backdrops.
+const PlatformCapabilityWindowBackdrop uint32 = cabi.PlatformCapabilityWindowBackdrop
+
+// WindowBackdropDesc is a generic window backdrop request. Flags selects the
+// requested fields (WindowBackdropBlur, WindowBackdropTint,
+// WindowBackdropNoise, WindowBackdropDesaturate); unselected fields are
+// ignored. BlurRadius is in logical pixels (0..64); NoiseOpacity and
+// Desaturate are 0..1. FallbackColor is used as an opaque deterministic
+// background when requested fields are unsupported or suppressed by OS high
+// contrast; alpha 0 still resolves to an opaque fallback.
+type WindowBackdropDesc struct {
+	Flags         uint32
+	BlurRadius    float32
+	Tint          Color
+	NoiseOpacity  float32
+	Desaturate    float32
+	FallbackColor Color
+}
+
+// DefaultWindowBackdropDesc mirrors wy_window_backdrop_desc_init: zero flags
+// (disabled) with opaque black fallback color.
+func DefaultWindowBackdropDesc() WindowBackdropDesc {
+	return WindowBackdropDesc{FallbackColor: RGB(0, 0, 0)}
+}
+
+func (d WindowBackdropDesc) toC() cabi.WindowBackdropDesc {
+	return cabi.WindowBackdropDesc{
+		StructSize:    cabi.SizeofWindowBackdropDesc,
+		Flags:         d.Flags,
+		BlurRadius:    d.BlurRadius,
+		Tint:          d.Tint.toC(),
+		NoiseOpacity:  d.NoiseOpacity,
+		Desaturate:    d.Desaturate,
+		FallbackColor: d.FallbackColor.toC(),
+	}
+}
+
+// WindowBackdropState is the resolved per-window backdrop request,
+// native-capability and activation state reported by Window.Metrics.
+type WindowBackdropState struct {
+	SupportedFlags       uint32
+	RequestedFlags       uint32
+	ActiveFlags          uint32
+	Supported            bool
+	Active               bool
+	NativeActive         bool
+	FallbackActive       bool
+	HighContrastDisabled bool
+	FallbackColor        Color
+}
+
+func windowBackdropStateFromC(raw cabi.WindowBackdropState) WindowBackdropState {
+	return WindowBackdropState{
+		SupportedFlags:       raw.SupportedFlags,
+		RequestedFlags:       raw.RequestedFlags,
+		ActiveFlags:          raw.ActiveFlags,
+		Supported:            raw.Supported != 0,
+		Active:               raw.Active != 0,
+		NativeActive:         raw.NativeActive != 0,
+		FallbackActive:       raw.FallbackActive != 0,
+		HighContrastDisabled: raw.HighContrastDisabled != 0,
+		FallbackColor:        colorFromC(raw.FallbackColor),
+	}
+}
+
 // SystemTheme mirrors the public wy_system_theme OS appearance snapshot. It is
 // platform appearance information (OS light/dark, contrast and colors), not a
 // design theme.
@@ -85,22 +160,23 @@ func systemThemeFromC(raw cabi.SystemTheme) SystemTheme {
 // SystemTheme is the last observed OS appearance snapshot stored in wy_info;
 // call App.SystemTheme for a fresh platform query.
 type PlatformInfo struct {
-	Renderer            Renderer
-	Driver              string
-	Adapter             string
-	PixelWidth          int
-	PixelHeight         int
-	DisplayScale        float32
-	HDR                 bool
-	SoftwareFallback    bool
-	PlatformID          string
-	BackendID           string
-	Capabilities        uint32
-	OutputColorSpace    int32
-	InputCapabilities   uint32
-	ServiceCapabilities uint32
-	SystemTheme         SystemTheme
-	FontCapabilities    uint32
+	Renderer                   Renderer
+	Driver                     string
+	Adapter                    string
+	PixelWidth                 int
+	PixelHeight                int
+	DisplayScale               float32
+	HDR                        bool
+	SoftwareFallback           bool
+	PlatformID                 string
+	BackendID                  string
+	Capabilities               uint32
+	OutputColorSpace           int32
+	InputCapabilities          uint32
+	ServiceCapabilities        uint32
+	SystemTheme                SystemTheme
+	FontCapabilities           uint32
+	WindowBackdropCapabilities uint32
 }
 
 // PlatformInfo returns the selected platform adapter, backend, size/scale and
@@ -118,22 +194,23 @@ func (a *App) PlatformInfo() (PlatformInfo, error) {
 		return PlatformInfo{}, contextError(a.ctx, "App.PlatformInfo", status)
 	}
 	return PlatformInfo{
-		Renderer:            Renderer(raw.Renderer),
-		Driver:              cGoString(raw.Driver),
-		Adapter:             cGoString(raw.Adapter),
-		PixelWidth:          int(raw.PixelWidth),
-		PixelHeight:         int(raw.PixelHeight),
-		DisplayScale:        raw.DisplayScale,
-		HDR:                 raw.HDR != 0,
-		SoftwareFallback:    raw.SoftwareFallback != 0,
-		PlatformID:          cGoString(raw.PlatformID),
-		BackendID:           cGoString(raw.BackendID),
-		Capabilities:        raw.Capabilities,
-		OutputColorSpace:    raw.OutputColorSpace,
-		InputCapabilities:   raw.InputCapabilities,
-		ServiceCapabilities: raw.ServiceCapabilities,
-		SystemTheme:         systemThemeFromC(raw.SystemTheme),
-		FontCapabilities:    raw.FontCapabilities,
+		Renderer:                   Renderer(raw.Renderer),
+		Driver:                     cGoString(raw.Driver),
+		Adapter:                    cGoString(raw.Adapter),
+		PixelWidth:                 int(raw.PixelWidth),
+		PixelHeight:                int(raw.PixelHeight),
+		DisplayScale:               raw.DisplayScale,
+		HDR:                        raw.HDR != 0,
+		SoftwareFallback:           raw.SoftwareFallback != 0,
+		PlatformID:                 cGoString(raw.PlatformID),
+		BackendID:                  cGoString(raw.BackendID),
+		Capabilities:               raw.Capabilities,
+		OutputColorSpace:           raw.OutputColorSpace,
+		InputCapabilities:          raw.InputCapabilities,
+		ServiceCapabilities:        raw.ServiceCapabilities,
+		SystemTheme:                systemThemeFromC(raw.SystemTheme),
+		FontCapabilities:           raw.FontCapabilities,
+		WindowBackdropCapabilities: raw.WindowBackdropCapabilities,
 	}, nil
 }
 
@@ -180,6 +257,7 @@ type WindowMetrics struct {
 	Focused       bool
 	Visible       bool
 	Maximized     bool
+	Backdrop      WindowBackdropState
 }
 
 // Metrics returns the native window's logical/pixel client size, scale and
@@ -210,6 +288,7 @@ func (w *Window) Metrics() (WindowMetrics, error) {
 		Focused:       raw.Focused != 0,
 		Visible:       raw.Visible != 0,
 		Maximized:     raw.Maximized != 0,
+		Backdrop:      windowBackdropStateFromC(raw.Backdrop),
 	}, nil
 }
 

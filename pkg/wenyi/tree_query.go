@@ -105,6 +105,12 @@ type StyleSnapshot struct {
 	ShadowAmbientOffsetX float32 `json:"shadow_ambient_offset_x"`
 	ShadowAmbientOffsetY float32 `json:"shadow_ambient_offset_y"`
 	ShadowAmbientBlur    float32 `json:"shadow_ambient_blur"`
+	// Optional style-state transition fields (wy_style.transition_*).
+	TransitionDurationMS uint32          `json:"transition_duration_ms"`
+	TransitionDelayMS    uint32          `json:"transition_delay_ms"`
+	TransitionEasing     Easing          `json:"transition_easing"`
+	TransitionProperties StyleTransition `json:"transition_properties"`
+	TransitionFlags      uint32          `json:"transition_flags"`
 }
 
 func styleSnapshotFromC(raw cabi.Style) StyleSnapshot {
@@ -152,6 +158,11 @@ func styleSnapshotFromC(raw cabi.Style) StyleSnapshot {
 		ShadowAmbientOffsetX: raw.ShadowAmbientOffsetX,
 		ShadowAmbientOffsetY: raw.ShadowAmbientOffsetY,
 		ShadowAmbientBlur:    raw.ShadowAmbientBlur,
+		TransitionDurationMS: raw.TransitionDurationMS,
+		TransitionDelayMS:    raw.TransitionDelayMS,
+		TransitionEasing:     Easing(raw.TransitionEasing),
+		TransitionProperties: StyleTransition(raw.TransitionProperties),
+		TransitionFlags:      raw.TransitionFlags,
 	}
 }
 

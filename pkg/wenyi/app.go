@@ -61,6 +61,11 @@ type WindowOptions struct {
 	// present mode; explicit unsupported modes fail window creation with
 	// StatusUnsupported instead of silently falling back.
 	PresentMode PresentMode
+	// Backdrop requests an optional generic native window backdrop. Zero Flags
+	// disables it. The native core validates fields/ranges, honors only
+	// platform-supported bits and uses FallbackColor when native backdrops are
+	// unavailable or suppressed by high contrast. Headless windows ignore it.
+	Backdrop WindowBackdropDesc
 }
 
 // RunOptions configures Window.Run.
@@ -524,6 +529,7 @@ func (a *App) NewWindow(opts WindowOptions) (*Window, error) {
 	desc.Fullscreen = boolToU8(opts.Fullscreen)
 	desc.CustomChrome = boolToU8(opts.CustomChrome)
 	desc.PresentMode = int32(opts.PresentMode)
+	desc.Backdrop = opts.Backdrop.toC()
 
 	var native unsafe.Pointer
 	status := a.api.WindowCreate(a.ctx, &desc, &native)

@@ -15,7 +15,7 @@ import (
 const (
 	testSystemThemePlatformID           = "go-wenyi-system-theme-test"
 	fakeCapabilitySystemTheme    uint32 = 1 << 18
-	fakeSystemThemePlatformBytes        = 392
+	fakeSystemThemePlatformBytes        = 408
 )
 
 type fakeSystemThemeState struct {

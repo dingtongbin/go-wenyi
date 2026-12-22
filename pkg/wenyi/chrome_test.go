@@ -137,6 +137,7 @@ const (
 	fakeCapabilitySurface         uint32 = 1 << 2
 	fakeCapabilitySoftwarePresent uint32 = 1 << 6
 	fakeCapabilityCustomChrome    uint32 = 1 << 25
+	fakeCapabilityWindowBackdrop  uint32 = 1 << 26
 )
 
 // fakePlatformWindowDesc mirrors wy_platform_window_desc.
@@ -179,7 +180,7 @@ type fakePlatformDPI struct {
 	LogicalHeight int32
 }
 
-// fakePlatformAdapter mirrors wy_platform_adapter (392 bytes).
+// fakePlatformAdapter mirrors wy_platform_adapter (408 bytes).
 type fakePlatformAdapter struct {
 	StructSize   uint32
 	ABIVersion   uint32
@@ -216,6 +217,7 @@ type fakePlatformAdapter struct {
 	WindowFocused, FocusWindow, RaiseWindow                            uintptr
 	SetWindowParent, SetWindowModal                                    uintptr
 	SetCustomChrome, SetChromeMetrics, BeginWindowDrag, ShowSystemMenu uintptr
+	WindowBackdropCapabilities, SetWindowBackdrop                      uintptr
 }
 
 type fakeChromePlatformState struct {
@@ -237,6 +239,12 @@ type fakeChromePlatformState struct {
 	failSetChromeMetrics bool
 	failBeginDrag        bool
 	failShowSystemMenu   bool
+
+	backdropSupported uint32
+	backdropRequested uint32
+	backdropActive    uint32
+	backdropSetCalls  int
+	failBackdrop      bool
 }
 
 var (
@@ -265,6 +273,11 @@ func resetFakeChromeState() {
 	fakeChromeState.failSetChromeMetrics = false
 	fakeChromeState.failBeginDrag = false
 	fakeChromeState.failShowSystemMenu = false
+	fakeChromeState.backdropSupported = 0
+	fakeChromeState.backdropRequested = 0
+	fakeChromeState.backdropActive = 0
+	fakeChromeState.backdropSetCalls = 0
+	fakeChromeState.failBackdrop = false
 	fakeChromeState.mu.Unlock()
 }
 
@@ -381,11 +394,37 @@ func fakeChromeShowSystemMenu(_ uintptr, _ uintptr, x, y int32) int {
 	return 1
 }
 
+func fakeChromeWindowBackdropCapabilities(_ uintptr, _ uintptr, out *uint32) int {
+	if out == nil {
+		return 0
+	}
+	fakeChromeState.mu.Lock()
+	defer fakeChromeState.mu.Unlock()
+	*out = fakeChromeState.backdropSupported
+	return 1
+}
+
+func fakeChromeSetWindowBackdrop(_ uintptr, _ uintptr, desc *cabi.WindowBackdropDesc, outActive *uint32) int {
+	if desc == nil || outActive == nil {
+		return 0
+	}
+	fakeChromeState.mu.Lock()
+	defer fakeChromeState.mu.Unlock()
+	if fakeChromeState.failBackdrop {
+		return 0
+	}
+	fakeChromeState.backdropSetCalls++
+	fakeChromeState.backdropRequested = desc.Flags
+	fakeChromeState.backdropActive = desc.Flags & fakeChromeState.backdropSupported
+	*outActive = fakeChromeState.backdropActive
+	return 1
+}
+
 func registerFakeChromePlatforms(t *testing.T) {
 	t.Helper()
 	fakeChromeRegisterOnce.Do(func() {
-		if unsafe.Sizeof(fakePlatformAdapter{}) != 392 {
-			fakeChromeRegisterErr = errors.New("fakePlatformAdapter size is not 392 bytes")
+		if unsafe.Sizeof(fakePlatformAdapter{}) != 408 {
+			fakeChromeRegisterErr = errors.New("fakePlatformAdapter size is not 408 bytes")
 			return
 		}
 		api, err := ensureLoaded("")
@@ -420,6 +459,8 @@ func registerFakeChromePlatforms(t *testing.T) {
 		setChromeMetrics := cb(fakeChromeSetChromeMetrics)
 		beginWindowDrag := cb(fakeChromeBeginWindowDrag)
 		showSystemMenu := cb(fakeChromeShowSystemMenu)
+		windowBackdropCapabilities := cb(fakeChromeWindowBackdropCapabilities)
+		setWindowBackdrop := cb(fakeChromeSetWindowBackdrop)
 
 		registerOne := func(id string, capabilities uint32, chrome bool) {
 			idPtr, idBuf := cstr(id)
@@ -445,6 +486,9 @@ func registerFakeChromePlatforms(t *testing.T) {
 
 				WindowDPI:       windowDPI,
 				PresentSoftware: presentSoftware,
+
+				WindowBackdropCapabilities: windowBackdropCapabilities,
+				SetWindowBackdrop:          setWindowBackdrop,
 			}
 			if chrome {
 				adapter.SetCustomChrome = setCustomChrome
@@ -460,7 +504,8 @@ func registerFakeChromePlatforms(t *testing.T) {
 			}
 		}
 
-		windowCaps := fakeCapabilityWindow | fakeCapabilitySurface | fakeCapabilitySoftwarePresent
+		windowCaps := fakeCapabilityWindow | fakeCapabilitySurface | fakeCapabilitySoftwarePresent |
+			fakeCapabilityWindowBackdrop
 		registerOne(testChromePlatformID, windowCaps|fakeCapabilityCustomChrome, true)
 		if fakeChromeRegisterErr == nil {
 			registerOne(testNoChromePlatformID, windowCaps, false)

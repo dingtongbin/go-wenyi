@@ -121,6 +121,8 @@ func TestWenyiLockedLayoutDrift(t *testing.T) {
 		"wy_abi_report":                  reflect.TypeOf(cabi.ABIReport{}),
 		"wy_metadata":                    reflect.TypeOf(cabi.Metadata{}),
 		"wy_window_desc":                 reflect.TypeOf(cabi.WindowDesc{}),
+		"wy_window_backdrop_desc":        reflect.TypeOf(cabi.WindowBackdropDesc{}),
+		"wy_window_backdrop_state":       reflect.TypeOf(cabi.WindowBackdropState{}),
 		"wy_surface_desc":                reflect.TypeOf(cabi.SurfaceDesc{}),
 		"wy_config":                      reflect.TypeOf(cabi.Config{}),
 		"wy_system_theme":                reflect.TypeOf(cabi.SystemTheme{}),
@@ -243,20 +245,157 @@ func cHeaderValue(header, name string) (string, bool) {
 	return strings.TrimSpace(match[1]), true
 }
 
-func parseCInteger(expr string) (uint64, bool) {
-	expr = strings.TrimSpace(expr)
-	if index := strings.Index(expr, "<<"); index >= 0 {
-		left, okLeft := parseCInteger(expr[:index])
-		right, okRight := parseCInteger(expr[index+2:])
-		if !okLeft || !okRight || right >= 64 {
+type cIntegerParser struct {
+	text string
+	pos  int
+}
+
+func (p *cIntegerParser) skipSpace() {
+	for p.pos < len(p.text) && (p.text[p.pos] == ' ' || p.text[p.pos] == '\t' ||
+		p.text[p.pos] == '\r' || p.text[p.pos] == '\n') {
+		p.pos++
+	}
+}
+
+func (p *cIntegerParser) consume(token string) bool {
+	p.skipSpace()
+	if strings.HasPrefix(p.text[p.pos:], token) {
+		p.pos += len(token)
+		return true
+	}
+	return false
+}
+
+func (p *cIntegerParser) parseOr() (uint64, bool) {
+	value, ok := p.parseXor()
+	for ok && p.consume("|") {
+		var rhs uint64
+		rhs, ok = p.parseXor()
+		value |= rhs
+	}
+	return value, ok
+}
+
+func (p *cIntegerParser) parseXor() (uint64, bool) {
+	value, ok := p.parseAnd()
+	for ok && p.consume("^") {
+		var rhs uint64
+		rhs, ok = p.parseAnd()
+		value ^= rhs
+	}
+	return value, ok
+}
+
+func (p *cIntegerParser) parseAnd() (uint64, bool) {
+	value, ok := p.parseShift()
+	for ok && p.consume("&") {
+		var rhs uint64
+		rhs, ok = p.parseShift()
+		value &= rhs
+	}
+	return value, ok
+}
+
+func (p *cIntegerParser) parseShift() (uint64, bool) {
+	value, ok := p.parseAdd()
+	for ok {
+		p.skipSpace()
+		switch {
+		case strings.HasPrefix(p.text[p.pos:], "<<"):
+			p.pos += 2
+			var shift uint64
+			shift, ok = p.parseAdd()
+			if !ok || shift >= 64 {
+				return 0, false
+			}
+			value <<= shift
+		case strings.HasPrefix(p.text[p.pos:], ">>"):
+			p.pos += 2
+			var shift uint64
+			shift, ok = p.parseAdd()
+			if !ok || shift >= 64 {
+				return 0, false
+			}
+			value >>= shift
+		default:
+			return value, true
+		}
+	}
+	return value, false
+}
+
+func (p *cIntegerParser) parseAdd() (uint64, bool) {
+	value, ok := p.parseUnary()
+	for ok {
+		p.skipSpace()
+		if p.pos < len(p.text) && p.text[p.pos] == '+' {
+			p.pos++
+			var rhs uint64
+			rhs, ok = p.parseUnary()
+			value += rhs
+		} else if p.pos < len(p.text) && p.text[p.pos] == '-' {
+			p.pos++
+			var rhs uint64
+			rhs, ok = p.parseUnary()
+			if !ok || value < rhs {
+				return 0, false
+			}
+			value -= rhs
+		} else {
+			return value, true
+		}
+	}
+	return value, false
+}
+
+func (p *cIntegerParser) parseUnary() (uint64, bool) {
+	if p.consume("+") {
+		return p.parseUnary()
+	}
+	if p.consume("-") {
+		value, ok := p.parseUnary()
+		if !ok || value != 0 {
 			return 0, false
 		}
-		return left << right, true
+		return 0, true
 	}
-	expr = strings.TrimSpace(expr)
-	expr = strings.TrimRight(expr, "uUlL")
-	value, err := strconv.ParseUint(expr, 0, 64)
+	return p.parsePrimary()
+}
+
+func (p *cIntegerParser) parsePrimary() (uint64, bool) {
+	p.skipSpace()
+	if p.consume("(") {
+		value, ok := p.parseOr()
+		if !ok || !p.consume(")") {
+			return 0, false
+		}
+		return value, true
+	}
+	start := p.pos
+	for p.pos < len(p.text) {
+		c := p.text[p.pos]
+		if (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') {
+			p.pos++
+			continue
+		}
+		break
+	}
+	if p.pos == start {
+		return 0, false
+	}
+	token := strings.TrimRight(p.text[start:p.pos], "uUlL")
+	value, err := strconv.ParseUint(token, 0, 64)
 	if err != nil {
+		return 0, false
+	}
+	return value, true
+}
+
+func parseCInteger(expr string) (uint64, bool) {
+	parser := cIntegerParser{text: expr}
+	value, ok := parser.parseOr()
+	parser.skipSpace()
+	if !ok || parser.pos != len(parser.text) {
 		return 0, false
 	}
 	return value, true
@@ -266,6 +405,7 @@ func TestWenyiHeaderConstantsDrift(t *testing.T) {
 	root := findWenyiCheckout(t)
 	components := readWenyiHeader(t, root, "include/wenyi/wenyi_components.h")
 	core := readWenyiHeader(t, root, "include/wenyi/wenyi.h")
+	platform := readWenyiHeader(t, root, "include/wenyi/wenyi_platform.h")
 	cabiSources := readCabiSources(t)
 
 	// Every component event ID in the public header must be mirrored by an
@@ -354,6 +494,11 @@ func TestWenyiHeaderConstantsDrift(t *testing.T) {
 		"WY_PROP_THUMB_COLOR":                   PropThumbColor,
 		"WY_PROP_TRACK_SIZE":                    PropTrackSize,
 		"WY_PROP_THUMB_SIZE":                    PropThumbSize,
+		"WY_PROP_ROW_STATE_STYLES":              PropRowStateStyles,
+		"WY_PROP_ANCHOR":                        PropAnchor,
+		"WY_PROP_PLACEMENT":                     PropPlacement,
+		"WY_PROP_OFFSET_X":                      PropOffsetX,
+		"WY_PROP_OFFSET_Y":                      PropOffsetY,
 	}
 	for name, public := range publicProps {
 		want, ok := headerProps[name]
@@ -440,6 +585,57 @@ func TestWenyiHeaderConstantsDrift(t *testing.T) {
 		}
 		if int32(parsed) != int32(fontStyle.value) || int32(parsed) != fontStyle.cabi {
 			t.Errorf("%s = %d, public/cabi = %d/%d", fontStyle.header, parsed, fontStyle.value, fontStyle.cabi)
+		}
+	}
+
+	// Style transition, window backdrop, platform capability, Popup type and
+	// placement constants are compared header-by-header.
+	enumChecks := []struct {
+		header string
+		text   string
+		public uint32
+		cabi   uint32
+	}{
+		{"WY_STYLE_TRANSITION_BACKGROUND", core, uint32(StyleTransitionBackground), cabi.StyleTransitionBackground},
+		{"WY_STYLE_TRANSITION_BORDER", core, uint32(StyleTransitionBorder), cabi.StyleTransitionBorder},
+		{"WY_STYLE_TRANSITION_OPACITY", core, uint32(StyleTransitionOpacity), cabi.StyleTransitionOpacity},
+		{"WY_STYLE_TRANSITION_TRANSFORM", core, uint32(StyleTransitionTransform), cabi.StyleTransitionTransform},
+		{"WY_STYLE_TRANSITION_GEOMETRY", core, uint32(StyleTransitionGeometry), cabi.StyleTransitionGeometry},
+		{"WY_STYLE_TRANSITION_ALL", core, uint32(StyleTransitionAll), cabi.StyleTransitionAll},
+		{"WY_STYLE_TRANSITION_FLAG_IGNORE_REDUCED_MOTION", core, StyleTransitionFlagIgnoreReducedMotion, cabi.StyleTransitionFlagIgnoreReducedMotion},
+		{"WY_STYLE_FLAG_OPACITY_EXPLICIT", core, StyleFlagOpacityExplicit, cabi.StyleFlagOpacityExplicit},
+		{"WY_WINDOW_BACKDROP_BLUR", core, WindowBackdropBlur, cabi.WindowBackdropBlur},
+		{"WY_WINDOW_BACKDROP_TINT", core, WindowBackdropTint, cabi.WindowBackdropTint},
+		{"WY_WINDOW_BACKDROP_NOISE", core, WindowBackdropNoise, cabi.WindowBackdropNoise},
+		{"WY_WINDOW_BACKDROP_DESATURATE", core, WindowBackdropDesaturate, cabi.WindowBackdropDesaturate},
+		{"WY_TYPE_POPUP", components, TypePopup, cabi.TypePopup},
+		{"WY_POPUP_PLACEMENT_BOTTOM_START", components, uint32(PopupPlacementBottomStart), uint32(cabi.PopupPlacementBottomStart)},
+		{"WY_POPUP_PLACEMENT_BOTTOM_END", components, uint32(PopupPlacementBottomEnd), uint32(cabi.PopupPlacementBottomEnd)},
+		{"WY_POPUP_PLACEMENT_TOP_START", components, uint32(PopupPlacementTopStart), uint32(cabi.PopupPlacementTopStart)},
+		{"WY_POPUP_PLACEMENT_TOP_END", components, uint32(PopupPlacementTopEnd), uint32(cabi.PopupPlacementTopEnd)},
+		{"WY_POPUP_PLACEMENT_RIGHT_START", components, uint32(PopupPlacementRightStart), uint32(cabi.PopupPlacementRightStart)},
+		{"WY_POPUP_PLACEMENT_RIGHT_END", components, uint32(PopupPlacementRightEnd), uint32(cabi.PopupPlacementRightEnd)},
+		{"WY_POPUP_PLACEMENT_LEFT_START", components, uint32(PopupPlacementLeftStart), uint32(cabi.PopupPlacementLeftStart)},
+		{"WY_POPUP_PLACEMENT_LEFT_END", components, uint32(PopupPlacementLeftEnd), uint32(cabi.PopupPlacementLeftEnd)},
+		{"WY_POPUP_PLACEMENT_CENTER", components, uint32(PopupPlacementCenter), uint32(cabi.PopupPlacementCenter)},
+		{"WY_PLATFORM_CAPABILITY_WINDOW_BACKDROP", platform, PlatformCapabilityWindowBackdrop, cabi.PlatformCapabilityWindowBackdrop},
+	}
+	for _, check := range enumChecks {
+		expression, ok := cHeaderValue(check.text, check.header)
+		if !ok {
+			t.Errorf("%s not found in public wenyi headers", check.header)
+			continue
+		}
+		parsed, ok := parseCInteger(expression)
+		if !ok {
+			t.Errorf("cannot parse %s = %q", check.header, expression)
+			continue
+		}
+		if uint32(parsed) != check.public {
+			t.Errorf("%s = %d, public constant = %d", check.header, parsed, check.public)
+		}
+		if uint32(parsed) != check.cabi {
+			t.Errorf("%s = %d, cabi constant = %d", check.header, parsed, check.cabi)
 		}
 	}
 }

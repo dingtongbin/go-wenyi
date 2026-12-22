@@ -100,9 +100,9 @@ func registerTestClipboardPlatform(t *testing.T) {
 		purego.RegisterFunc(&register, registerAddr)
 		testClipboardReadCB = purego.NewCallback(testClipboardReadThunk)
 		testClipboardWriteCB = purego.NewCallback(testClipboardWriteThunk)
-		// wy_platform_adapter is 392 bytes; a zero struct_size skips the
+		// wy_platform_adapter is 408 bytes; a zero struct_size skips the
 		// minimum-size check while every referenced field is initialized.
-		var blob [49]uintptr
+		var blob [51]uintptr
 		base := unsafe.Pointer(&blob[0])
 		*(*uint32)(base) = 0
 		*(*uint32)(unsafe.Add(base, 4)) = api.Version()
