@@ -92,6 +92,7 @@ type API struct {
 	BufferRelease func(buffer unsafe.Pointer)
 
 	// Windows.
+	WindowDescInit          func(desc *WindowDesc)
 	WindowCreate            func(ctx unsafe.Pointer, desc *WindowDesc, out *unsafe.Pointer) int32
 	WindowDestroy           func(window unsafe.Pointer)
 	WindowShow              func(window unsafe.Pointer, show uint8) int32
@@ -341,6 +342,7 @@ func Bind(handle uintptr) (*API, error) {
 	bindFn("wy_buffer_data", &api.BufferData)
 	bindFn("wy_buffer_release", &api.BufferRelease)
 
+	bindFn("wy_window_desc_init", &api.WindowDescInit)
 	bindFn("wy_window_create", &api.WindowCreate)
 	bindFn("wy_window_destroy", &api.WindowDestroy)
 	bindFn("wy_window_show", &api.WindowShow)

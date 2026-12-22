@@ -1260,7 +1260,11 @@ type WindowBackdropState struct {
 	FallbackColor        Color
 }
 
-// WindowDesc is wy_window_desc.
+// WindowDesc mirrors wy_window_desc. DefaultWindowDesc builds the current
+// 96-byte layout explicitly with zero/default fields and the disabled opaque
+// backdrop request; the exported wy_window_desc_init symbol initializes only
+// the legacy 72-byte layout and wy_window_create accepts both declared sizes
+// (zero struct_size is treated as the legacy 72-byte layout).
 type WindowDesc struct {
 	StructSize    uint32
 	Title         *byte
@@ -2097,7 +2101,10 @@ func DefaultSurfaceDesc() SurfaceDesc {
 	return SurfaceDesc{StructSize: SizeofSurfaceDesc, PresentMode: PresentModeDefault}
 }
 
-// DefaultWindowDesc mirrors wy_window_desc_init in the public core.
+// DefaultWindowDesc mirrors the current-size (96-byte) wy_window_desc_init
+// defaults, including the disabled 28-byte backdrop with opaque black
+// fallback. The exported wy_window_desc_init symbol intentionally initializes
+// only the legacy 72-byte layout.
 func DefaultWindowDesc() WindowDesc {
 	return WindowDesc{
 		StructSize:   SizeofWindowDesc,

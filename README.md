@@ -702,7 +702,19 @@ reports supported/requested/active flags, native-vs-fallback activation, high
 contrast suppression and the opaque fallback color. When native backdrop fields
 are unsupported or fail, the core deterministically clears the scene with the
 opaque fallback color for capture/present; no native-behind pixel readback is
-performed. `WindowOptions` booleans are literal: `Show`, `Resizable`,
+performed. Entering OS high contrast disables any previously applied native
+backdrop (`set_window_backdrop` with flags 0) and reports the fallback state;
+leaving high contrast reapplies the supported requested fields. The core's
+size-aware compatibility contract accepts legacy 72-byte / current 96-byte
+`wy_window_desc` (zero `struct_size` is legacy 72; `wy_window_create` ignores
+backdrop for legacy descriptors), legacy 36-byte / current 64-byte
+`wy_window_metrics` outputs, and legacy 104-byte / current 112-byte `wy_info`
+outputs; `App.PlatformInfo` and `Window.Metrics` always request the current
+sizes, while the raw exported `wy_window_desc_init` initializes only legacy 72
+bytes. Platform adapter descriptors are 408 bytes current; zero/392-byte legacy
+adapters normalize appended backdrop callbacks to null, and advertising
+`PlatformCapabilityWindowBackdrop` requires the full 408-byte adapter with both
+callbacks. `WindowOptions` booleans are literal: `Show`, `Resizable`,
 `HighDPI`, `Fullscreen` and `CustomChrome` default to `false` in a zero struct;
 set them explicitly (the showcase does). `AppOptions.PresentMode` and
 `WindowOptions.PresentMode` select the context default / window presentation
@@ -1326,7 +1338,12 @@ record bytes into Go values.
   `View3DVersion()`, `View3DCapabilities()`, `View3DCapability*` (tier bits),
   `View3DCap*` (component query bits), `View3DValueTypeCamera`/
   `View3DValueTypeTransform` and `View3DPickHit` mirror the public headers and
-  `wy3d_*` constants.
+  `wy3d_*` constants. Go's `DefaultView3DDesc` explicitly builds the current
+  396-byte layout semantics (style default, camera, transparent clear, MSAA 4,
+  depth on, render scale 1); the exported legacy-safe
+  `wy3d_view3d_desc_init` symbol initializes only the historical 376-byte
+  layout without reading `struct_size` or writing past byte 376, while the
+  public header's size-aware macro covers 344/360/376/396 C callers.
 - All 18 `wy3d_*` public symbols are bound through purego
   (`wy3d_version`, `wy3d_capabilities`, descriptor initializers, mesh/material/
   instance create/destroy/validate and instance set/get transform).
@@ -2146,6 +2163,21 @@ Coverage includes:
   verifies ScrollArea/ScrollBar setters and `ResetProperty` defaults
   (transparent track, neutral `#9E9E9E` thumb/hover/pressed, radius `-1`);
   drift tests skip only when no wenyi checkout with headers/lock is available;
+- ABI legacy/current compatibility sync with wenyi `747b135`: audited
+  `393ebdd..747b135` headers/lock semantics and deterministic tests cover
+  exported `wy3d_view3d_desc_init` legacy 376-byte layout (style 300 at 4,
+  camera at 304, clear/MSAA/depth/continuous/render-scale at 364..376, tail
+  untouched) while Go `DefaultView3DDesc` remains current 396 bytes; exported
+  `wy_window_desc_init` legacy 72-byte layout and `wy_window_create` accepting
+  declared 72 or zero legacy descriptors (ignoring out-of-layout invalid
+  backdrop metadata); legacy 36/zero and current 64 `wy_window_get_metrics`
+  outputs; legacy 104/zero and current 112 `wy_context_get_info` outputs with
+  trailing bytes untouched; zero/392 legacy platform adapters normalized with
+  null backdrop callbacks and 408 current adapters required for the backdrop
+  capability; high-contrast theme event disabling native backdrop with
+  fallback and re-applying on exit; `DefaultWindowDesc` current 96-byte
+  defaults and original `wy3d_view3d_desc_init` regression replaced with
+  current-size layout assertions;
 - ABI sync with wenyi `393ebdd`: `wy_style` 320 bytes with transition fields
   at 300/304/308/312/316, negative-zero gap sentinel and transition
   flags/properties; `wy_canvas_desc` 328 bytes (`antialias` 324),

@@ -240,11 +240,20 @@ type fakeChromePlatformState struct {
 	failBeginDrag        bool
 	failShowSystemMenu   bool
 
-	backdropSupported uint32
-	backdropRequested uint32
-	backdropActive    uint32
-	backdropSetCalls  int
-	failBackdrop      bool
+	backdropSupported    uint32
+	backdropRequested    uint32
+	backdropActive       uint32
+	backdropSetCalls     int
+	backdropDisableCalls int
+	failBackdrop         bool
+	themeFlags           uint32
+	themeEventPending    bool
+}
+
+type fakeChromePlatformEvent struct {
+	StructSize uint32
+	Type       int32
+	Timestamp  float64
 }
 
 var (
@@ -277,7 +286,10 @@ func resetFakeChromeState() {
 	fakeChromeState.backdropRequested = 0
 	fakeChromeState.backdropActive = 0
 	fakeChromeState.backdropSetCalls = 0
+	fakeChromeState.backdropDisableCalls = 0
 	fakeChromeState.failBackdrop = false
+	fakeChromeState.themeFlags = 0
+	fakeChromeState.themeEventPending = false
 	fakeChromeState.mu.Unlock()
 }
 
@@ -414,9 +426,45 @@ func fakeChromeSetWindowBackdrop(_ uintptr, _ uintptr, desc *cabi.WindowBackdrop
 		return 0
 	}
 	fakeChromeState.backdropSetCalls++
+	if desc.Flags == 0 {
+		fakeChromeState.backdropDisableCalls++
+	}
 	fakeChromeState.backdropRequested = desc.Flags
 	fakeChromeState.backdropActive = desc.Flags & fakeChromeState.backdropSupported
 	*outActive = fakeChromeState.backdropActive
+	return 1
+}
+
+func fakeChromeGetSystemTheme(_ uintptr, out *cabi.SystemTheme) int {
+	if out == nil {
+		return 0
+	}
+	fakeChromeState.mu.Lock()
+	flags := fakeChromeState.themeFlags
+	fakeChromeState.mu.Unlock()
+	*out = cabi.SystemTheme{
+		StructSize:  cabi.SizeofSystemTheme,
+		ColorScheme: cabi.ColorSchemeDark,
+		Flags:       flags,
+		Accent:      cabi.Color{R: 1, G: 2, B: 3, A: 255},
+		Background:  cabi.Color{R: 4, G: 5, B: 6, A: 255},
+		Surface:     cabi.Color{R: 7, G: 8, B: 9, A: 255},
+		Text:        cabi.Color{R: 10, G: 11, B: 12, A: 255},
+	}
+	return 1
+}
+
+func fakeChromePollEvent(_ uintptr, _ uintptr, out *fakeChromePlatformEvent) int {
+	if out == nil {
+		return 0
+	}
+	fakeChromeState.mu.Lock()
+	defer fakeChromeState.mu.Unlock()
+	if !fakeChromeState.themeEventPending {
+		return 0
+	}
+	fakeChromeState.themeEventPending = false
+	*out = fakeChromePlatformEvent{StructSize: uint32(unsafe.Sizeof(fakeChromePlatformEvent{})), Type: 30, Timestamp: 1}
 	return 1
 }
 
@@ -461,6 +509,8 @@ func registerFakeChromePlatforms(t *testing.T) {
 		showSystemMenu := cb(fakeChromeShowSystemMenu)
 		windowBackdropCapabilities := cb(fakeChromeWindowBackdropCapabilities)
 		setWindowBackdrop := cb(fakeChromeSetWindowBackdrop)
+		getSystemTheme := cb(fakeChromeGetSystemTheme)
+		pollEvent := cb(fakeChromePollEvent)
 
 		registerOne := func(id string, capabilities uint32, chrome bool) {
 			idPtr, idBuf := cstr(id)
@@ -486,6 +536,8 @@ func registerFakeChromePlatforms(t *testing.T) {
 
 				WindowDPI:       windowDPI,
 				PresentSoftware: presentSoftware,
+				PollEvent:       pollEvent,
+				GetSystemTheme:  getSystemTheme,
 
 				WindowBackdropCapabilities: windowBackdropCapabilities,
 				SetWindowBackdrop:          setWindowBackdrop,
@@ -505,7 +557,7 @@ func registerFakeChromePlatforms(t *testing.T) {
 		}
 
 		windowCaps := fakeCapabilityWindow | fakeCapabilitySurface | fakeCapabilitySoftwarePresent |
-			fakeCapabilityWindowBackdrop
+			fakeCapabilityWindowBackdrop | fakeCapabilitySystemTheme
 		registerOne(testChromePlatformID, windowCaps|fakeCapabilityCustomChrome, true)
 		if fakeChromeRegisterErr == nil {
 			registerOne(testNoChromePlatformID, windowCaps, false)
