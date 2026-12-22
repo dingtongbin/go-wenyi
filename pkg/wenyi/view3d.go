@@ -266,7 +266,13 @@ func DefaultInstanceDesc() InstanceDesc {
 	}
 }
 
-// DefaultView3DDesc returns the wy3d_view3d_desc_init defaults.
+// DefaultView3DDesc returns the current 396-byte Go wy_view3d_desc
+// initialization defaults explicitly (Style default, DefaultCamera,
+// transparent clear color, MSAA 4, depth enabled, continuous disabled and
+// render scale 1). The exported legacy-safe wy3d_view3d_desc_init symbol only
+// initializes the historical 376-byte layout; the public header's size-aware
+// macro covers current/legacy C callers while Go builds the current fields
+// directly.
 func DefaultView3DDesc() View3DDesc {
 	return View3DDesc{
 		Style:       NewStyle(),

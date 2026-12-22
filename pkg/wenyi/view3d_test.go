@@ -7,6 +7,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"unsafe"
 
 	"github.com/dingtongbin/go-wenyi/internal/cabi"
 )
@@ -257,13 +258,44 @@ func TestView3DConstantsAndDefaults(t *testing.T) {
 	if rawInstance.StructSize != cabi.SizeofInstanceDesc || rawInstance.Transform != identity {
 		t.Fatalf("wy3d_instance_desc_init = %+v", rawInstance)
 	}
-	var rawView cabi.View3DDesc
-	app.api.View3DView3DDescInit(&rawView)
-	if rawView.StructSize != cabi.SizeofView3DDesc ||
-		rawView.Camera.StructSize != cabi.SizeofCamera ||
-		cameraFromC(rawView.Camera) != camera || rawView.ClearColor != (cabi.Color{}) ||
-		rawView.MSAA != 4 || rawView.Depth != 1 || rawView.Continuous != 0 || rawView.RenderScale != 1 {
-		t.Fatalf("wy3d_view3d_desc_init = %+v", rawView)
+	// The exported legacy-safe wy3d_view3d_desc_init symbol initializes only
+	// the historical 376-byte layout and never reads struct_size or writes
+	// trailing memory; current Go callers build the 396-byte layout explicitly.
+	const legacyView3DSize = 376
+	var rawViewStorage [int(unsafe.Sizeof(cabi.View3DDesc{})) + 32]byte
+	for index := range rawViewStorage {
+		rawViewStorage[index] = 0xAB
+	}
+	app.api.View3DView3DDescInit((*cabi.View3DDesc)(unsafe.Pointer(&rawViewStorage[0])))
+	if got := *(*uint32)(unsafe.Pointer(&rawViewStorage[0])); got != legacyView3DSize {
+		t.Fatalf("legacy wy3d_view3d_desc_init struct_size = %d, want %d", got, legacyView3DSize)
+	}
+	for index := legacyView3DSize; index < len(rawViewStorage); index++ {
+		if rawViewStorage[index] != 0xAB {
+			t.Fatalf("legacy wy3d_view3d_desc_init wrote byte %d = %#x, want untouched 0xAB",
+				index, rawViewStorage[index])
+		}
+	}
+	legacyStyle := (*cabi.Style)(unsafe.Pointer(&rawViewStorage[4]))
+	if legacyStyle.StructSize != 300 || legacyStyle.Width.Kind != cabi.LengthAuto ||
+		legacyStyle.Opacity != 1 || legacyStyle.Transform != [6]float32{1, 0, 0, 1, 0, 0} {
+		t.Fatalf("legacy wy3d_view3d_desc_init style = %+v", *legacyStyle)
+	}
+	legacyCamera := (*cabi.Camera)(unsafe.Pointer(&rawViewStorage[304]))
+	if legacyCamera.StructSize != cabi.SizeofCamera ||
+		cameraFromC(*legacyCamera) != camera {
+		t.Fatalf("legacy wy3d_view3d_desc_init camera = %+v", cameraFromC(*legacyCamera))
+	}
+	legacyClear := (*cabi.Color)(unsafe.Pointer(&rawViewStorage[364]))
+	if *legacyClear != (cabi.Color{}) || rawViewStorage[368] != 4 || rawViewStorage[369] != 1 ||
+		rawViewStorage[370] != 0 || *(*float32)(unsafe.Pointer(&rawViewStorage[372])) != 1 {
+		t.Fatalf("legacy wy3d_view3d_desc_init fields = clear %+v msaa %d depth %d continuous %d scale %v",
+			*legacyClear, rawViewStorage[368], rawViewStorage[369], rawViewStorage[370],
+			*(*float32)(unsafe.Pointer(&rawViewStorage[372])))
+	}
+	if cabi.SizeofView3DDesc != 396 || cabi.SizeofStyle != 320 || viewDesc.Style.toC().StructSize != 320 {
+		t.Fatalf("current View3D descriptor layout = %d/style %d, want 396/320",
+			cabi.SizeofView3DDesc, cabi.SizeofStyle)
 	}
 	var rawMesh cabi.MeshDesc
 	app.api.View3DMeshDescInit(&rawMesh)

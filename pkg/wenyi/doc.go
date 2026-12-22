@@ -83,7 +83,11 @@
 // ShadowAmbientBlur (296), and the optional style-state transition fields
 // TransitionDurationMS (300), TransitionDelayMS (304), TransitionEasing
 // (308), TransitionProperties (312) and TransitionFlags (316), for a 320-byte
-// struct. BorderColorTop/Right/Bottom/Left set per-side colors; a side with
+// struct. DefaultStyle and DefaultCanvasDesc build current 320/328-byte
+// initializer semantics explicitly; the exported wy_style_init/
+// wy_canvas_desc_init symbols remain legacy-safe (268/276 bytes), and the
+// public header macros use current-size fallbacks while preserving explicit
+// legacy buffers. BorderColorTop/Right/Bottom/Left set per-side colors; a side with
 // alpha 0 falls back to BorderColor so single-color callers are unchanged.
 // ShadowAmbient(color, offsetX, offsetY, blur) sets the secondary ambient
 // outer shadow rendered beneath Shadow; alpha 0 disables it and preserves
@@ -137,7 +141,17 @@
 // Window.Metrics().Backdrop decodes supported/requested/active flags, native
 // vs deterministic opaque fallback activation, high-contrast suppression and
 // the resolved fallback color. Native validation rejects unknown flags and
-// out-of-range/non-finite fields.
+// out-of-range/non-finite fields. Entering high contrast disables a previously
+// applied native backdrop and reports the fallback state; leaving high
+// contrast reapplies the supported requested fields. Size-aware compatibility
+// accepts legacy/current wy_window_desc 72/96 (zero struct_size defaults to
+// legacy 72; legacy ignores backdrop), wy_window_metrics 36/64 and wy_info
+// 104/112 outputs with trailing bytes untouched; App.PlatformInfo and
+// Window.Metrics use current sizes, DefaultWindowDesc builds current 96-byte
+// fields explicitly, and the exported wy_window_desc_init symbol initializes
+// legacy 72 bytes. Zero/392-byte legacy platform adapters normalize appended
+// backdrop callbacks to null; current 408-byte descriptors are required when
+// advertising PlatformCapabilityWindowBackdrop.
 //
 // DataProvider.RowBuilder (wy_data_row_fn) creates arbitrary child components
 // under a native-owned List Box row host; the host is passed as a non-owning
@@ -206,9 +220,14 @@
 // # View3D component (type 26) and 3D resource tier
 //
 // NewView3D/NewView3DE and NewView3DWithDesc create the built-in View3D
-// component. The separately versioned wenyi_3d.h tier is bound through purego
-// (wy3d_version, wy3d_capabilities, descriptor initializers and mesh/material/
-// instance create/destroy/validate/transform). App.NewMesh, App.NewMaterial and
+// component. DefaultView3DDesc explicitly builds the current 396-byte Go
+// descriptor defaults, while the exported legacy-safe wy3d_view3d_desc_init
+// symbol initializes only the historical 376-byte layout (never reading
+// struct_size or writing past byte 376); the public header's size-aware macro
+// covers 344/360/376/396 C callers. The separately versioned wenyi_3d.h tier
+// is bound through purego (wy3d_version, wy3d_capabilities, descriptor
+// initializers and mesh/material/instance create/destroy/validate/transform).
+// App.NewMesh, App.NewMaterial and
 // App.NewInstance return owning Mesh, Material and Instance wrappers with
 // Valid/Handle/Validate/Destroy; Instance adds SetTransform/Transform. Camera,
 // Color, MSAA, depth, picking, render scale, continuous mode, instance

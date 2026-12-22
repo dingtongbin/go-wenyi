@@ -6,6 +6,25 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- ABI legacy/current compatibility sync with wenyi main `747b135` (issue #68):
+  audited `393ebdd..747b135` public headers/lock (no layout size changes;
+  size-aware init/query semantics and high-contrast backdrop updates) and
+  updated the exported `wy3d_view3d_desc_init` test/documentation to the
+  legacy-safe 376-byte layout (the exported symbol initializes style 300 at
+  offset 4, camera at 304, clear/MSAA/depth/continuous/render-scale through
+  byte 376 and leaves trailing bytes untouched; Go `DefaultView3DDesc` keeps
+  the current 396-byte explicit fields). Added internal `wy_window_desc_init`
+  binding and tests for its legacy 72-byte output, current `DefaultWindowDesc`
+  96-byte defaults, and `wy_window_create` accepting declared 72/zero legacy
+  descriptors while ignoring out-of-layout invalid backdrop metadata. Added
+  tests for legacy 36/zero vs current 64 `wy_window_get_metrics`, legacy
+  104/zero vs current 112 `wy_context_get_info` with untouched trailing bytes,
+  and platform adapter zero/392-byte legacy normalization vs 408-byte current
+  descriptor capability validation. Extended the fake platform adapter with
+  system-theme/poll routes to test high-contrast theme events disabling native
+  backdrop to deterministic fallback and re-applying it on exit. Updated
+  package docs, README and changelog; full gates run against the latest
+  `libwenyi.dll` built from `747b135`.
 - ABI sync with wenyi main `393ebdd` (issue #66): mirrored the 320-byte
   `wy_style` record with appended `transition_duration_ms` (300),
   `transition_delay_ms` (304), `transition_easing` (308),
