@@ -79,9 +79,11 @@ All notable user-visible changes are documented here.
   and no placement option (type 19 contract has no placement property).
   Explicit palette/recipe/header/column/row/state styling, atomic validation
   and partial cleanup, real-DLL headless tests for table provider switching
-  and pixels, toast timeout/trigger/queue props, tooltip delay/anchor/overlay
-  queries and pixel smoke; no demos, ABI headers/lock, dependencies, theme,
-  package globals, Go timers or second runtime changed.
+  and pixels, toast timeout/trigger/two-open-stack/queue props, tooltip
+  delay/anchor/overlay queries and pixel smoke; exact same-scene related target
+  validation via additive Go helper `Element.SameScene` rejects cross-window
+  Toast Trigger/Tooltip Anchor handles; no demos, ABI headers/lock,
+  dependencies, theme, package globals, Go timers or second runtime changed.
 
 - Additive T1 ABI sync with wenyi main `1c4a288` (issue #70): mirrored every
   T1 public header addition in `internal/cabi`: `WY_A11Y_HAS_POPUP`/`MODAL`/

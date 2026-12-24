@@ -341,6 +341,59 @@ func TestToastTriggerStackAndRenderSmoke(t *testing.T) {
 	if textPixels == 0 {
 		t.Fatal("toast text did not render any differing pixels")
 	}
+
+	// A second open toast stacks below the first at the native top-right area;
+	// both remain open with independent native QueueCount state.
+	secondRecipe := recipe
+	secondRecipe.Base = recipe.Base.Background(wenyi.RGB(180, 90, 20))
+	secondToast, err := NewToast(root, ToastOptions{
+		Title:   "Second",
+		Message: "Stacked toast",
+		Recipe:  &secondRecipe,
+	})
+	if err != nil {
+		t.Fatalf("second NewToast: %v", err)
+	}
+	if err := secondToast.Show(); err != nil {
+		t.Fatalf("second toast Show: %v", err)
+	}
+	if err := window.Commit(true); err != nil {
+		t.Fatalf("Commit stacked toasts: %v", err)
+	}
+	if !toast.Open() || !secondToast.Open() {
+		t.Fatalf("stacked toast open states = first:%v second:%v, want true/true",
+			toast.Open(), secondToast.Open())
+	}
+	if firstQueue := intProp(t, toast.Element, wenyi.PropQueueCount); firstQueue != 1 {
+		t.Fatalf("first open toast QueueCount = %d, want 1", firstQueue)
+	}
+	if secondQueue := intProp(t, secondToast.Element, wenyi.PropQueueCount); secondQueue != 1 {
+		t.Fatalf("second open toast QueueCount = %d, want 1", secondQueue)
+	}
+	firstRect, err := toast.Layout()
+	if err != nil {
+		t.Fatalf("first toast Layout: %v", err)
+	}
+	secondRect, err := secondToast.Layout()
+	if err != nil {
+		t.Fatalf("second toast Layout: %v", err)
+	}
+	requireNear(t, firstRect.X+firstRect.W, 784, "first toast right edge")
+	requireNear(t, secondRect.X+secondRect.W, 784, "second toast right edge")
+	requireNear(t, secondRect.Y, firstRect.Y+firstRect.H+8, "second toast stacked Y")
+	secondPixel := capturePixel(t, window, int(secondRect.X)+4, int(secondRect.Y)+4)
+	requireColorNear(t, secondPixel, wenyi.RGB(180, 90, 20), 1, "second toast background pixel")
+	if err := secondToast.Hide(); err != nil {
+		t.Fatalf("second toast Hide: %v", err)
+	}
+	if err := window.Commit(true); err != nil {
+		t.Fatalf("Commit hidden second toast: %v", err)
+	}
+	if !toast.Open() || secondToast.Open() {
+		t.Fatalf("after hiding second toast open states = first:%v second:%v, want true/false",
+			toast.Open(), secondToast.Open())
+	}
+
 	clickAt(t, window, triggerRect.X+triggerRect.W/2, triggerRect.Y+triggerRect.H/2)
 	if toast.Open() {
 		t.Fatal("second trigger click did not close toast")

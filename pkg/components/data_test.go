@@ -613,8 +613,20 @@ func TestTableSetRowsProviderAndActivation(t *testing.T) {
 	if table.Body.ItemCount() != 0 || other.Body.ItemCount() != 1 {
 		t.Fatalf("independent counts = table:%d other:%d, want 0/1", table.Body.ItemCount(), other.Body.ItemCount())
 	}
+	if !sub2.Active() {
+		t.Fatal("OnRowActivated subscription should be active before table destruction")
+	}
 	if err := table.Root.Destroy(); err != nil {
 		t.Fatalf("table Root.Destroy: %v", err)
+	}
+	if !sub2.Active() {
+		t.Fatal("native target destruction must not clear Go subscription active state")
+	}
+	if err := sub2.Close(); err != nil {
+		t.Fatalf("sub2.Close after table Destroy: %v", err)
+	}
+	if sub2.Active() {
+		t.Fatal("sub2 should be released by Subscription.Close")
 	}
 	if err := table.SetRows([]TableRow{{Cells: []string{"x", "X"}}}); err == nil {
 		t.Fatal("SetRows on destroyed table expected error")

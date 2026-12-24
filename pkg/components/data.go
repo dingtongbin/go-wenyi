@@ -496,8 +496,11 @@ func (t *Table) SetProvider(provider wenyi.DataProvider) error {
 // WY_EVENT_ITEM_ACTIVATED) when a non-disabled row is selected by pointer
 // activation, keyboard selection or Element.Select(index); this helper wraps
 // Body.OnItemSelected and reports the zero-based row index. The returned
-// *wenyi.Subscription is caller-managed and is released by Close, App/scene
-// close or element destruction.
+// *wenyi.Subscription is caller-managed: call Subscription.Close (or close the
+// App/scene) to release the Go callback closure and registry entry. Destroying
+// the Body/native subtree only deactivates the native subscription target; it
+// does not release the Go subscription wrapper, so call Close for deterministic
+// cleanup.
 func (t *Table) OnRowActivated(fn func(index int)) (*wenyi.Subscription, error) {
 	const op = "components.Table.OnRowActivated"
 	if t == nil || t.Body == nil {

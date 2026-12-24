@@ -86,8 +86,7 @@ func validateRelatedElement(op, field string, parent, target *wenyi.Element) err
 	if parent == nil || parent.App() == nil || target.App() != parent.App() {
 		return errorf(op, wenyi.StatusInvalidHandle, field+" is not a live element in the parent's App")
 	}
-	wrapped, err := parent.Wrap(target.Handle())
-	if err != nil || wrapped == nil || wrapped.Handle() != target.Handle() {
+	if !parent.SameScene(target) {
 		return errorf(op, wenyi.StatusInvalidHandle, field+" is not a live element in the parent's scene")
 	}
 	return nil

@@ -1398,7 +1398,10 @@ timers or second runtime. It imports only the standard library and `pkg/wenyi`.
   native `Body.NotifyData`; `SetProvider` delegates arbitrary rich rows to a
   caller-owned `wenyi.DataProvider`; `OnRowActivated` is a thin helper over
   native `OnItemSelected` because the current List contract emits
-  `WY_EVENT_ITEM_SELECTED` (not ContextMenu's `ItemActivated`). `RowStyle`
+  `WY_EVENT_ITEM_SELECTED` (not ContextMenu's `ItemActivated`); its returned
+  subscription is caller-managed (`Subscription.Close` or App/scene close
+  releases the Go closure; destroying the native target only deactivates the
+  native callback). `RowStyle`
   maps to the native normal row-state recipe and `RowStates` to optional native
   row-state visuals; `RowStateStyles` enables `WY_PROP_ROW_STATE_STYLES`
   (automatically when row recipes are present). Header/cell
@@ -1427,13 +1430,17 @@ timers or second runtime. It imports only the standard library and `pkg/wenyi`.
   placement. Tooltip type 19 has no placement property, so no Placement option
   is exposed; DelayMS=0 is manual-open only while a positive delay enables
   native timed hover. Defaults use the native Tooltip role with Text name
-  fallback plus explicit role/name/description overrides. Real-DLL headless
-  tests cover table columns/rows/recipes/state styles/virtualized provider and
-  activation/validation/cleanup/pixels, Toast trigger/timeout/stack/dismiss
-  events/queue props/validation/cleanup/pixels, and Tooltip anchor
-  delay/hover auto-hide/placement/T1 overlay queries/validation/cleanup/pixels;
-  no demos, ABI header/lock, dependencies, theme or Go timers/runtime were
-  changed.
+  fallback plus explicit role/name/description overrides. Toast Trigger and
+  Tooltip Anchor targets must be live members of the parent's exact scene via
+  `Element.SameScene` (same App/window scene/context identity, not numeric
+  handle), rejecting same-App cross-window targets. Real-DLL tests (headless
+  plus a hidden native two-window scene regression) cover table
+  columns/rows/recipes/state styles/virtualized provider and
+  activation/validation/cleanup/pixels, Toast trigger/two-open-toast
+  stacking/timeout/dismiss events/queue props/validation/cleanup/pixels, and
+  Tooltip anchor delay/hover auto-hide/placement/T1 overlay
+  queries/validation/cleanup/pixels; no demos, ABI header/lock, dependencies,
+  theme or Go timers/runtime were changed.
 
 ### T1 overlay, composite, presence, slot and a11y mechanisms
 
@@ -1671,6 +1678,12 @@ context message):
   `Element` wrappers from a live child/parent handle or a `TreeSnapshot` node
   ID. Wrappers validate the handle through `wy_component_get_info` and
   populate `TypeID`, current computed style and text style.
+- `(*Element).SameScene(other *Element) bool` compares exact live scene
+  identity (owning App, Window scene reference and native scene context) rather
+  than numeric handles, which are not ownership proof across windows/Apps. It
+  returns false for nil, uninitialized, stale, destroyed, closed-window or
+  different-window elements and is used by component wrappers validating
+  related targets such as Toast triggers and Tooltip anchors.
 - `(*Element).Children() ([]*Element, error)` wraps `WY_QUERY_CHILDREN` in
   native child order; `(*Element).Parent() (*Element, bool, error)` wraps
   `WY_QUERY_PARENT` (`nil, false, nil` for the scene root).
