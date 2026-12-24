@@ -293,6 +293,9 @@ func NewButton(parent *wenyi.Element, opts ButtonOptions) (*wenyi.Element, error
 	if err := validateComponentString(op, "label", opts.Label); err != nil {
 		return nil, err
 	}
+	if err := validateBaseOptions(op, opts.BaseOptions); err != nil {
+		return nil, err
+	}
 	recipe, base, err := resolveButtonRecipe(op, opts, false)
 	if err != nil {
 		return nil, err
@@ -322,9 +325,10 @@ func NewButton(parent *wenyi.Element, opts ButtonOptions) (*wenyi.Element, error
 
 // NewIconButton creates a native IconButton (WY_TYPE_ICON_BUTTON) with the
 // resolved plain icon-button recipe. Glyph is the visible text glyph unless a
-// live Texture is provided; Label is the accessible name (falling back to
-// Glyph). Texture is applied through WY_PROP_ICON and is validated by the
-// native core.
+// live Texture is provided; when Texture is non-nil it replaces visible glyph
+// rendering and Glyph is retained only as the accessible-name fallback when
+// Label is empty. Label is the accessible name (falling back to Glyph).
+// Texture is applied through WY_PROP_ICON and is validated by the native core.
 func NewIconButton(parent *wenyi.Element, opts ButtonOptions) (*wenyi.Element, error) {
 	const op = "components.NewIconButton"
 	if err := requireParent(parent, op); err != nil {
@@ -348,9 +352,14 @@ func NewIconButton(parent *wenyi.Element, opts ButtonOptions) (*wenyi.Element, e
 	if err := validateComponentString(op, "glyph", opts.Glyph); err != nil {
 		return nil, err
 	}
-	glyph := opts.Glyph
-	if opts.Texture == nil && glyph == "" {
-		glyph = opts.Label
+	if err := validateBaseOptions(op, opts.BaseOptions); err != nil {
+		return nil, err
+	}
+	renderGlyph := opts.Glyph
+	if opts.Texture != nil {
+		renderGlyph = ""
+	} else if renderGlyph == "" {
+		renderGlyph = opts.Label
 	}
 
 	recipe, base, err := resolveButtonRecipe(op, opts, true)
@@ -363,11 +372,11 @@ func NewIconButton(parent *wenyi.Element, opts ButtonOptions) (*wenyi.Element, e
 	if base.A11y.Name == "" {
 		base.A11y.Name = opts.Label
 		if base.A11y.Name == "" {
-			base.A11y.Name = glyph
+			base.A11y.Name = opts.Glyph
 		}
 	}
 
-	el, err := checkCreated(wenyi.NewIconButton(parent, glyph, recipe.Base, recipe.Text), op)
+	el, err := checkCreated(wenyi.NewIconButton(parent, renderGlyph, recipe.Base, recipe.Text), op)
 	if err != nil {
 		return nil, err
 	}

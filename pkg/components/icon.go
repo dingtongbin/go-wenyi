@@ -59,6 +59,9 @@ func NewIcon(parent *wenyi.Element, opts IconOptions) (*wenyi.Element, error) {
 	if size == 0 {
 		size = defaultIconSize
 	}
+	if err := validateBaseOptions(op, opts.BaseOptions); err != nil {
+		return nil, err
+	}
 
 	recipe := resolveBaseRecipe(opts.BaseOptions)
 	recipe.Base = recipe.Base.
@@ -113,7 +116,9 @@ func NewIcon(parent *wenyi.Element, opts IconOptions) (*wenyi.Element, error) {
 	}
 
 	if opts.Decorative {
-		if err := el.SetA11y(wenyi.A11yRoleNone, "", ""); err != nil {
+		if err := el.SetMany(map[wenyi.Property]wenyi.Value{
+			wenyi.PropA11yRole: wenyi.IntValue(int64(wenyi.A11yRoleNone)),
+		}); err != nil {
 			destroyAfterError(el)
 			return nil, err
 		}
@@ -130,7 +135,9 @@ func NewIcon(parent *wenyi.Element, opts IconOptions) (*wenyi.Element, error) {
 		if name == "" && opts.Glyph != "" {
 			name = opts.Glyph
 		}
-		if err := el.SetA11y(role, name, opts.A11y.Description); err != nil {
+		if err := applyA11yOptions(el, A11yOptions{
+			Role: role, Name: name, Description: opts.A11y.Description,
+		}); err != nil {
 			destroyAfterError(el)
 			return nil, err
 		}
@@ -151,6 +158,12 @@ func IconFromSystem(parent *wenyi.Element, app *wenyi.App, kind wenyi.SystemIcon
 	}
 	if app == nil {
 		return nil, errorf(op, wenyi.StatusInvalidArgument, "app is nil")
+	}
+	if err := validateBaseOptions(op, opts.BaseOptions); err != nil {
+		return nil, err
+	}
+	if err := validateComponentString(op, "glyph", opts.Glyph); err != nil {
+		return nil, err
 	}
 	icon, err := wenyi.LoadSystemIcon(kind)
 	if err != nil {

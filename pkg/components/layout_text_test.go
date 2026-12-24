@@ -375,8 +375,8 @@ func TestTextAndLabelConstructors(t *testing.T) {
 		t.Fatalf("plain text = %q selectable=%v", plainText.Text(), plainText.Selectable())
 	}
 	plainA11y, err := plainText.A11y()
-	if err != nil || plainA11y.Role != wenyi.A11yRoleLabel {
-		t.Fatalf("plain text a11y = %+v err=%v, want default label role", plainA11y, err)
+	if err != nil || plainA11y.Role != wenyi.A11yRoleLabel || plainA11y.Name != "plain" {
+		t.Fatalf("plain text a11y = %+v err=%v, want default label role and text-name fallback", plainA11y, err)
 	}
 
 	label, err := NewLabel(root, TextOptions{
@@ -416,8 +416,8 @@ func TestTextAndLabelConstructors(t *testing.T) {
 		t.Fatalf("NewLabel override role: %v", err)
 	}
 	overrideA11y, err := overrideRole.A11y()
-	if err != nil || overrideA11y.Role != wenyi.A11yRoleGeneric {
-		t.Fatalf("NewLabel override role = %+v err=%v", overrideA11y, err)
+	if err != nil || overrideA11y.Role != wenyi.A11yRoleGeneric || overrideA11y.Name != "Generic label" {
+		t.Fatalf("NewLabel override role = %+v err=%v, want generic role with text-name fallback", overrideA11y, err)
 	}
 
 	if err := window.Commit(true); err != nil {

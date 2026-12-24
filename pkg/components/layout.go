@@ -82,6 +82,9 @@ func NewStack(parent *wenyi.Element, opts StackOptions) (*wenyi.Element, error) 
 	if !validJustify(opts.Justify) {
 		return nil, errorf(op, wenyi.StatusInvalidArgument, "stack justification is invalid")
 	}
+	if err := validateBaseOptions(op, opts.BaseOptions); err != nil {
+		return nil, err
+	}
 
 	recipe := resolveBaseRecipe(opts.BaseOptions)
 	style := recipe.Base
@@ -125,6 +128,9 @@ func NewBox(parent *wenyi.Element, opts BaseOptions) (*wenyi.Element, error) {
 	if err := requireParent(parent, op); err != nil {
 		return nil, err
 	}
+	if err := validateBaseOptions(op, opts); err != nil {
+		return nil, err
+	}
 	recipe := resolveBaseRecipe(opts)
 	el, err := checkCreated(wenyi.NewContainer(parent, recipe.Base), op)
 	if err != nil {
@@ -142,6 +148,9 @@ func NewBox(parent *wenyi.Element, opts BaseOptions) (*wenyi.Element, error) {
 func NewRow(parent *wenyi.Element, opts BaseOptions) (*wenyi.Element, error) {
 	const op = "components.NewRow"
 	if err := requireParent(parent, op); err != nil {
+		return nil, err
+	}
+	if err := validateBaseOptions(op, opts); err != nil {
 		return nil, err
 	}
 	recipe := resolveBaseRecipe(opts)
@@ -162,6 +171,9 @@ func NewRow(parent *wenyi.Element, opts BaseOptions) (*wenyi.Element, error) {
 func NewColumn(parent *wenyi.Element, opts BaseOptions) (*wenyi.Element, error) {
 	const op = "components.NewColumn"
 	if err := requireParent(parent, op); err != nil {
+		return nil, err
+	}
+	if err := validateBaseOptions(op, opts); err != nil {
 		return nil, err
 	}
 	recipe := resolveBaseRecipe(opts)
@@ -187,6 +199,9 @@ func NewSpacer(parent *wenyi.Element, size float32, vertical bool, opts BaseOpti
 	if !validFiniteNonNegative(size) {
 		return nil, errorf(op, wenyi.StatusInvalidArgument, "spacer size must be finite and non-negative")
 	}
+	if err := validateBaseOptions(op, opts); err != nil {
+		return nil, err
+	}
 	recipe := resolveBaseRecipe(opts)
 	el, err := checkCreated(wenyi.NewSpacer(parent, size, vertical, recipe.Base), op)
 	if err != nil {
@@ -210,6 +225,9 @@ func NewDivider(parent *wenyi.Element, vertical bool, thickness float32, color w
 	}
 	if !validFiniteNonNegative(thickness) {
 		return nil, errorf(op, wenyi.StatusInvalidArgument, "divider thickness must be finite and non-negative")
+	}
+	if err := validateBaseOptions(op, opts); err != nil {
+		return nil, err
 	}
 	recipe := resolveBaseRecipe(opts)
 	el, err := checkCreated(wenyi.NewDivider(parent, vertical, thickness, color, recipe.Base), op)
@@ -236,6 +254,9 @@ func NewScrollArea(parent *wenyi.Element, vertical bool, opts BaseOptions) (*wen
 	if err := requireParent(parent, op); err != nil {
 		return nil, err
 	}
+	if err := validateBaseOptions(op, opts); err != nil {
+		return nil, err
+	}
 	recipe := resolveBaseRecipe(opts)
 	el, err := checkCreated(wenyi.NewScrollArea(parent, 0, vertical, recipe.Base), op)
 	if err != nil {
@@ -254,6 +275,9 @@ func NewScrollArea(parent *wenyi.Element, vertical bool, opts BaseOptions) (*wen
 func NewScrollBar(parent *wenyi.Element, vertical bool, opts BaseOptions) (*wenyi.Element, error) {
 	const op = "components.NewScrollBar"
 	if err := requireParent(parent, op); err != nil {
+		return nil, err
+	}
+	if err := validateBaseOptions(op, opts); err != nil {
 		return nil, err
 	}
 	recipe := resolveBaseRecipe(opts)

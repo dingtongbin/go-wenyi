@@ -12,7 +12,9 @@ import (
 // A11yOptions is explicit accessibility metadata for a plain component. Role
 // zero means preserve the component's native default role when name or
 // description is supplied; when all fields are zero Apply leaves accessibility
-// metadata untouched.
+// metadata untouched. Empty Name or Description values leave the existing
+// native value (including text-name fallback) untouched; non-empty values are
+// set through public properties after UTF-8/NUL validation.
 type A11yOptions struct {
 	Role        wenyi.A11yRole
 	Name        string
@@ -34,14 +36,42 @@ type BaseOptions struct {
 	Palette   *Palette
 }
 
+func validateA11yRole(op string, role wenyi.A11yRole) error {
+	if role < 0 || role > wenyi.A11yRoleMenuItem {
+		return errorf(op, wenyi.StatusInvalidArgument, "accessibility role is invalid")
+	}
+	return nil
+}
+
+func validateA11yOptions(op string, opts A11yOptions) error {
+	if err := validateA11yRole(op, opts.Role); err != nil {
+		return err
+	}
+	if err := validateComponentString(op, "accessibility name", opts.Name); err != nil {
+		return err
+	}
+	return validateComponentString(op, "accessibility description", opts.Description)
+}
+
+func validateBaseOptions(op string, base BaseOptions) error {
+	if err := validateComponentString(op, "debug name", base.DebugName); err != nil {
+		return err
+	}
+	return validateA11yOptions(op, base.A11y)
+}
+
 // Apply validates el and applies explicit styling, state styles, text style,
 // debug name and accessibility metadata from base. It returns structured
 // *wenyi.Error values for invalid elements and native failures and never
 // panics. Zero state styles install nothing; Base/Text follow the Recipe and
-// override rules documented on BaseOptions.
+// override rules documented on BaseOptions. All option strings and roles are
+// validated before native state is mutated.
 func Apply(el *wenyi.Element, base BaseOptions) error {
 	const op = "components.Apply"
 	if err := requireElement(el, op); err != nil {
+		return err
+	}
+	if err := validateBaseOptions(op, base); err != nil {
 		return err
 	}
 	recipe := resolveBaseRecipe(base)
@@ -124,21 +154,29 @@ func applyStateStyles(el *wenyi.Element, states StateStyles) error {
 }
 
 func applyA11yOptions(el *wenyi.Element, opts A11yOptions) error {
-	if opts.Role == 0 && opts.Name == "" && opts.Description == "" {
+	if err := validateA11yOptions("components.Apply", opts); err != nil {
+		return err
+	}
+	props := make(map[wenyi.Property]wenyi.Value, 3)
+	if opts.Role != 0 {
+		props[wenyi.PropA11yRole] = wenyi.IntValue(int64(opts.Role))
+	}
+	if opts.Name != "" {
+		props[wenyi.PropA11yName] = wenyi.StringValue(opts.Name)
+	}
+	if opts.Description != "" {
+		props[wenyi.PropA11yDescription] = wenyi.StringValue(opts.Description)
+	}
+	if len(props) == 0 {
 		return nil
 	}
-	role := opts.Role
-	if role == 0 {
-		info, err := el.A11y()
-		if err != nil {
-			return err
-		}
-		role = info.Role
-	}
-	return el.SetA11y(role, opts.Name, opts.Description)
+	return el.SetMany(props)
 }
 
 func applyResolvedRecipe(el *wenyi.Element, recipe Recipe, base BaseOptions) error {
+	if err := validateBaseOptions("components.Apply", base); err != nil {
+		return err
+	}
 	if err := el.SetStyle(recipe.Base); err != nil {
 		return err
 	}

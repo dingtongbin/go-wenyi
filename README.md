@@ -1311,7 +1311,10 @@ timers or second runtime. It imports only the standard library and `pkg/wenyi`.
   defaults, and `Style`/`TextStyle` override the resolved recipe.
 - **Accessibility helpers**: `SetA11y`, `SetLabelledBy`, `SetDescribedBy` and
   `SetHasPopup` wrap the public T2.1 relation/flag APIs with validation and
-  structured errors; no shadow state.
+  structured errors; no shadow state. Non-empty explicit name/description
+  values are applied through public properties so empty options preserve the
+  native text-name fallback, and `SetHasPopup` prevalidates self/foreign
+  targets before mutating flags or relations.
 - **Controlled adapters**: `Binding[T]` (`Read`, `Write`, optional `Validate`,
   `Value`, `Set`) and `BindNative(el, prop, encode, decode)` are thin
   controlled-value adapters with no cached value or refresh loop.
@@ -1319,7 +1322,8 @@ timers or second runtime. It imports only the standard library and `pkg/wenyi`.
   `StackOptions` gap/padding/align/justify/clip mapped to native style fields),
   `NewBox`, `NewRow`, `NewColumn`, `NewSpacer`, `NewDivider`, `NewScrollArea`,
   `NewScrollBar`; `NewText` and `NewLabel` (native Text, optional selectable,
-  Label role by default); `NewIcon` builds a square plain container holding a
+  Label role by default, label text as native accessible-name fallback);
+  `NewIcon` builds a square plain container holding a
   tested texture `Image` (with `Fit`/`Size`) or a hidden-from-a11y glyph `Text`
   and handles `Decorative` visibility. `IconFromSystem` optionally decodes a
   stock system icon via `LoadSystemIcon` + `App.NewTexture` (app-owned texture).
@@ -1329,8 +1333,10 @@ timers or second runtime. It imports only the standard library and `pkg/wenyi`.
   explicit `Label`/`Glyph`/`Texture`, `Disabled`, and `BaseOptions`.
   `NewButton`/`NewIconButton` map to native Button/IconButton and apply fully
   materialized native state styles; `NewIconButton` uses `WY_PROP_ICON` for
-  textures. All constructors return `(*wenyi.Element, error)` with structured
-  validation/native errors and clean up partial nodes on failure.
+  textures, which replace visible glyph rendering while `Glyph` remains the
+  accessible-name fallback when `Label` is empty. All constructors return
+  `(*wenyi.Element, error)` with pre-mutation string/role validation,
+  structured native errors, and cleanup of partial nodes on failure.
 
 ### T1 overlay, composite, presence, slot and a11y mechanisms
 

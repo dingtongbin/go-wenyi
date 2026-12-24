@@ -40,6 +40,9 @@ func newPlainText(parent *wenyi.Element, opts TextOptions, label bool) (*wenyi.E
 	if err := validateComponentString(op, "text", opts.Text); err != nil {
 		return nil, err
 	}
+	if err := validateBaseOptions(op, opts.BaseOptions); err != nil {
+		return nil, err
+	}
 	if label && opts.BaseOptions.A11y.Role == 0 {
 		opts.BaseOptions.A11y.Role = wenyi.A11yRoleLabel
 	}

@@ -24,7 +24,11 @@ All notable user-visible changes are documented here.
   bindings/fresh native reads, native stack layout/style mapping, button
   variants/sizes/focus/hover/pressed/disabled/activation events, icon
   glyph/texture/decorative behavior, system icon loading, and rendered pixel
-  smoke checks. No existing demo, ABI header/lock, or dependency changed.
+  smoke checks. T2.2a-fix1 preserves native accessible-name fallback for
+  default labels/role-only updates, makes `SetHasPopup` validate self/foreign
+  targets before mutation, renders only `Texture` when both `Texture` and
+  `Glyph` are supplied, and prevalidates debug/accessibility option strings
+  atomically. No existing demo, ABI header/lock, or dependency changed.
 
 - Additive T1 ABI sync with wenyi main `1c4a288` (issue #70): mirrored every
   T1 public header addition in `internal/cabi`: `WY_A11Y_HAS_POPUP`/`MODAL`/
