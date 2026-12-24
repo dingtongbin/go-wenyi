@@ -85,6 +85,32 @@ All notable user-visible changes are documented here.
   Toast Trigger/Tooltip Anchor handles; no demos, ABI headers/lock,
   dependencies, theme, package globals, Go timers or second runtime changed.
 
+- Added the thin mechanism controller package `pkg/controller` (T2.3a) over
+  `pkg/wenyi`: `Overlay` (`NewOverlay`) wraps live overlay components for
+  show/hide/dismiss with explicit native dismiss reasons, vetoable
+  dismissal events, layer/placement/last-reason/inert queries, native
+  property setters/getters (anchor, trigger, placement, offsets, collision
+  padding, arrow size, match-anchor width, RTL, z-index, close-on-escape/
+  backdrop/focus-loss, scroll lock, modal, focus trap, return focus/fallback)
+  and lifecycle subscriptions; `Trigger` (`NewTrigger`) pairs live same-scene
+  non-self overlay/trigger elements for native attach/detach/handle/state/
+  change-event delegation; `Focus` (`NewFocus`) wraps FocusScope for live
+  composite state/item queries, configuration setters/getters, active/nav/
+  typeahead/selection actions and active/selection subscriptions; `Presence`
+  (`NewPresence`) wraps live components for native presence state/phase, show/
+  hide, enter/exit/hide-on-exit getters/setters, atomic `Configure`, and phase/
+  completed subscriptions driven only by native frames. Controllers hold no
+  cached open/order/placement/active/selection/phase state, timers, tickers,
+  frame loops, click/focus registries, package globals or second runtime; all
+  subscriptions are caller-managed and idempotently closed. Real-DLL tests
+  cover properties/native validation, dismiss veto/reasons, layer/placement,
+  layer flags, headless/native multi-window same-App cross-scene rejection,
+  trigger pointer toggle and replacement/destruction, composite navigation/
+  selection/disabled-hidden validation, presence deterministic `App.Frame`
+  transitions and hide-on-exit behavior, subscription cleanup, wrong-thread/
+  stale/nil errors; no demos, ABI headers/lock, dependencies, theme or
+  `pkg/wenyi` public API changed.
+
 - Additive T1 ABI sync with wenyi main `1c4a288` (issue #70): mirrored every
   T1 public header addition in `internal/cabi`: `WY_A11Y_HAS_POPUP`/`MODAL`/
   `REQUIRED`/`INVALID`; overlay dismiss reasons/policies, placement/layer
