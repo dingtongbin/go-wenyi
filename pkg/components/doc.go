@@ -22,8 +22,11 @@
 // and NewTooltip return (*Toast, error) / (*Tooltip, error) wrapping the
 // native element. The controlled form constructors NewInput, NewTextArea,
 // NewCheckbox, NewToggle and NewSlider return (*ControlledElement, error), and
-// NewRadioGroup returns (*RadioGroup, error). ControlledElement embeds
-// *wenyi.Element; ControlledElement and RadioGroup expose deterministic
+// NewRadioGroup returns (*RadioGroup, error). NewMenu returns (*Menu, error),
+// NewSelect returns (*Select, error) and NewCombobox returns (*Combobox, error)
+// as ownership wrappers with deterministic Destroy cleanup; they are thin
+// views over native components and controller mechanisms. ControlledElement
+// embeds *wenyi.Element; ControlledElement and RadioGroup expose deterministic
 // Close/Destroy cleanup (see Controlled values below). Errors remain structured
 // *wenyi.Error values. Element wrappers are non-owning views invalidated by
 // Window.Close or App.Close just like pkg/wenyi wrappers.
@@ -126,5 +129,61 @@
 //
 // Popup, Dialog, Popover and Sheet hold no hidden subscriptions or resources;
 // all convenience event methods return caller-managed *wenyi.Subscription
-// values. Menu, Select and Combobox remain pending next-slice work.
+// values.
+//
+// # Option base components (T2.2e)
+//
+// Menu is a thin plain wrapper over the native ContextMenu host (Root) and
+// controller.Overlay. MenuOptions carries Items (Label/Value/Disabled/
+// Separator), optional Trigger (native right-click ContextMenu target) and
+// Anchor (programmatic Show opens through native OpenAt below the anchor layout
+// rect plus OffsetX/OffsetY), ScrollLock, CloseOnFocusLoss, OverlayZ,
+// ReturnFocusFallback, ItemHeight, OnSelect, Recipe/BaseOptions (default
+// PlainMenuRecipe). Native ContextMenu owns Menu/MenuItem roles, keyboard
+// navigation, disabled/separator skipping, Escape/outside dismissal, viewport
+// clamping and activation events; unsupported left-click trigger, configurable
+// placement/close/modal/focus-trap options are not fabricated in Go. Open/
+// Show/OpenAt/Hide/Close/Dismiss/DismissWithReason delegate to native actions;
+// SetItems validates/copies atomically up to the native 1024-row limit;
+// OnSelect returns caller-managed subscriptions and MenuOptions.OnSelect uses a
+// helper subscription released by Destroy.
+//
+// Select composes a native Button trigger, native Popup overlay and native
+// List body under a Container root. SelectOptions carries Options, initial
+// Value or SelectedIndex (Controlled Binding[string] overrides both), Placeholder,
+// disabled state, Popup placement/offset/collision/arrow/match-width/RTL/z/
+// close/focus/scroll/modal/return-focus options, list height/item height,
+// OnChange/OnError, Recipe/BaseOptions for the button, and Root/Overlay/List
+// BaseOptions; defaults are PlainSelectRecipe and PlainOptionListRecipe. Native
+// List selection/activation events update the native Button label/accessibility
+// name fallback, write Binding values and dismiss the Popup; disabled options
+// are skipped by pointer/keyboard and rejected by programmatic SelectIndex/
+// SelectValue. Duplicate effective option values are allowed: initial
+// Value/Controlled resolution and SelectValue prefer the first enabled match
+// and return StatusInvalidState only when matching options exist but all are
+// disabled (missing initial values remain StatusInvalidArgument and missing
+// SelectValue lookups remain StatusNotFound). No Go outside/keyboard/positioning
+// or selection state is cached.
+//
+// Combobox composes a native Input trigger, native Popup overlay and native
+// List/DataProvider body. ComboboxOptions carries Options, initial Value/Text,
+// Placeholder, disabled state, the same Popup options, list height/item height,
+// Controlled/OnChange/OnError, Input Recipe/BaseOptions and Root/Overlay/List
+// BaseOptions; defaults are PlainComboboxRecipe and PlainOptionListRecipe. The
+// List DataProvider derives case-insensitive Label/Value substring matches on
+// demand from live Input.Text() with no Go text cache; native Input text events
+// refresh rows and show/hide the Popup for matches/no matches. Selecting a row
+// updates native Input text to the Label, writes the selected effective value
+// through Binding/OnChange and dismisses the Popup; free typing only filters
+// and is not written to the binding. Duplicate effective values and Labels are
+// allowed: initial Value/Controlled lookup, SelectValue and SelectedValue
+// prefer the first enabled match and return StatusInvalidState only when
+// matching options exist but all are disabled (unmatched initial Value remains
+// free-form display and missing SelectValue remains StatusNotFound); filtered
+// SelectIndex rejects disabled rows. No combobox/listbox role is fabricated:
+// Input keeps native TextInput, Popup Group and List List/ListItem roles with
+// native trigger HasPopup/Controls/Expanded relations. Menu, Select and
+// Combobox helper subscriptions and subtrees are released deterministically by
+// Destroy; nil wrappers return structured errors and typed options validate
+// before node creation with partial cleanup on failure.
 package components

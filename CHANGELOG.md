@@ -107,8 +107,46 @@ All notable user-visible changes are documented here.
   a11y/relations, arbitrary content hosts, trigger/policy/veto events, layer/
   placement/flags, Sheet side geometry/defaults, subscriptions, pixels and
   independent instances; no demos, ABI headers/lock, dependencies, theme,
-  pkg/wenyi or pkg/controller API changes. Menu/Select/Combobox and T2.3b
-  examples remain pending.
+  pkg/wenyi or pkg/controller API changes.
+
+- Fixed T2.2e duplicate effective-value lookups in `pkg/components` Select and
+  Combobox: initial Value/Controlled resolution, SelectValue, SelectedValue
+  and filtered selection now scan all matching options, prefer the first enabled
+  match, and return StatusInvalidState only when matches exist but all are
+  disabled (missing statuses remain documented); added duplicate-value
+  regressions (disabled-first+enabled-second and enabled-first selection with
+  explicit Value and Label-fallback duplicates, all-disabled errors, typing/
+  filtering/selection) and Select/Combobox Modal/FocusTrap native
+  OverlayLayerFlagModal/OverlayLayerFlagFocusTrap/policy flag coverage.
+- Added T2.2e plain option base components to `pkg/components` using
+  `pkg/wenyi` and `pkg/controller`: `MenuItem`/`MenuOptions`/`PlainMenuRecipe`/
+  `Menu`/`NewMenu` wrap native ContextMenu + controller.Overlay with native
+  Menu/MenuItem roles and keyboard navigation, disabled/separator rows,
+  right-click Trigger attachment, optional Anchor OpenAt Show/Open,
+  Show/OpenAt/Hide/Close/Open/Dismiss/DismissWithReason, atomic SetItems up to
+  the native 1024-row limit, and caller-managed or helper OnSelect activation
+  callbacks; `SelectOption`/`SelectOptions`/
+  `PlainSelectRecipe`/`PlainOptionListRecipe`/`Select`/`NewSelect` compose
+  native Button trigger + Popup + List with initial Value/SelectedIndex,
+  Controlled Binding[string]/OnChange/OnError, disabled option skip and native
+  selection updates/dismissal; `ComboboxOption`/`ComboboxOptions`/
+  `PlainComboboxRecipe`/`Combobox`/`NewCombobox` compose native Input trigger +
+  Popup + List/DataProvider with live Input.Text()-derived filtering (no Go text
+  cache), Popup show/hide for matches/no matches, selection updating native
+  Input text/value and dismissal, free-text filtering not writing the binding,
+  Text/SelectedValue/SelectIndex/SelectValue helpers. All constructors validate
+  options/strings/bounds/controlled initial state/same-scene targets before node
+  creation, clean partial nodes on failure and Destroy releases helper
+  subscriptions/subtrees deterministically. Native limits documented: ContextMenu
+  has no left-click trigger, configurable placement/close/modal/focus-trap or
+  popup-option properties; no combobox/listbox a11y role or native combobox
+  keyboard active-descendant model exists; free typing does not write the
+  controlled binding. Real-DLL headless tests cover validation/cleanup, recipes/
+  state styles/a11y/relations, roles/keyboard/disabled/separators, overlay
+  placement/flags/pixels, controlled callbacks/error routing, filtering/selection,
+  independent instances and Destroy/idempotence; no demos, ABI headers/lock,
+  dependencies, theme, globals, timers or pkg/wenyi/pkg/controller changes.
+  T2.3b examples remain pending.
 
 - Added the thin mechanism controller package `pkg/controller` (T2.3a) over
   `pkg/wenyi`: `Overlay` (`NewOverlay`) wraps live overlay components for

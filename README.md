@@ -13,10 +13,10 @@ headers and no second UI runtime.
   `github.com/dingtongbin/go-wenyi/pkg/wenyi`)
 - Plain base component package: `components` (`pkg/components/`, imported as
   `github.com/dingtongbin/go-wenyi/pkg/components`) - source-owned plain
-  layouts, Text/Label, Icon/Button recipes, form/data/feedback controls and
-  Popup/Dialog/Popover/Sheet overlay compounds over the public `pkg/wenyi` +
-  `pkg/controller` APIs; explicit Palette/Recipe/StateStyles values only, no
-  theme and no second runtime
+  layouts, Text/Label, Icon/Button recipes, form/data/feedback controls,
+  Popup/Dialog/Popover/Sheet overlay compounds and Menu/Select/Combobox option
+  base components over the public `pkg/wenyi` + `pkg/controller` APIs; explicit
+  Palette/Recipe/StateStyles values only, no theme and no second runtime
 - Thin mechanism controllers: `controller` (`pkg/controller/`, imported as
   `github.com/dingtongbin/go-wenyi/pkg/controller`) - non-owning overlay/
   trigger/focus-composite/presence controllers over live native mechanisms
@@ -266,6 +266,8 @@ buffers are copied before returning to Go.
 │   ├── data.go, toast.go, tooltip.go  Table, Toast, Tooltip wrappers and recipes
 │   ├── popup.go, dialog.go            Popup and Dialog overlays over controller.Overlay/native Popup
 │   ├── popover.go, sheet.go           Popover and edge-mapped Sheet compounds
+│   ├── menu.go, select.go             ContextMenu-backed Menu and Button/Popup/List Select base
+│   ├── combobox.go                    Input/Popup/filtered-List Combobox base
 │   └── *_test.go                      real-DLL headless constructor/style/a11y/binding/layout/overlay/render tests
 ├── config/                            Go-side config service (schema/layers/reload/watch/bind over native Store)
 ├── i18n/                              Go-side i18n service (locales/catalogs/plural/format over native Store)
@@ -1491,9 +1493,52 @@ imports only the standard library, `pkg/wenyi` and `pkg/controller`.
   resolves the final rect; no custom placement math, slide transform, presence
   animation or timer exists. All overlay compounds validate before creation,
   destroy partial nodes on failure, retain no hidden subscriptions/timers/open
-  state, and use native Popup roles/props/events. Menu/Select/Combobox remain
-  pending next-slice work; no demos, ABI header/lock, dependencies, theme or
-  platform runtime were added.
+  state, and use native Popup roles/props/events.
+
+- **Option base components (T2.2e)**: `Menu` wraps the native ContextMenu host
+  (`Root`/`controller.Overlay`) with `MenuItem` (`Label`/`Value`/`Disabled`/
+  `Separator`), `MenuOptions` (`Items`, optional native right-click `Trigger`
+  and programmatic `Anchor` + offsets, `ScrollLock`, `CloseOnFocusLoss`,
+  `OverlayZ`, `ReturnFocusFallback`, `ItemHeight`, `OnSelect`, `Recipe`/
+  `BaseOptions`) and `PlainMenuRecipe`. Native ContextMenu owns Menu/MenuItem
+  accessibility roles, keyboard navigation, disabled/separator skipping,
+  Escape/outside dismissal, pointer/OpenAt placement/clamping and activation
+  events; `Show`/`Open`/`OpenAt`/`Hide`/`Close`/`Dismiss`/`SetItems`/`OnSelect`
+  are thin native wrappers and up to 1024 rows are accepted. Because the native
+  ContextMenu contract has no left-click trigger property, configurable
+  placement/close/modal/focus-trap flags, those Popup-only options are not
+  fabricated in Go; `MenuOptions.OnSelect` uses a helper subscription released
+  by `Destroy` and `Menu.OnSelect` returns caller-managed subscriptions.
+  `SelectOptions`/`PlainSelectRecipe`/`PlainOptionListRecipe`/`Select`/
+  `NewSelect` compose native Button trigger + Popup + List under a Container
+  root, with initial `Value` or `SelectedIndex`, optional `Controlled
+  Binding[string]`/`OnChange`/`OnError`, disabled option skipping, native
+  selection metrics/label updates, Popup overlay options and explicit
+  trigger/root/overlay/list styling. Duplicate effective option values are
+  allowed: initial Value/Controlled lookup and SelectValue prefer the first
+  enabled match and return StatusInvalidState only when matching options exist
+  but all are disabled (missing initial values remain StatusInvalidArgument and
+  missing SelectValue lookups remain StatusNotFound); default Modal/FocusTrap
+  false and explicit Modal/FocusTrap true map to native OverlayLayer flags.
+  `ComboboxOptions`/`PlainComboboxRecipe`/
+  `PlainOptionListRecipe`/`Combobox`/`NewCombobox` compose native Input trigger
+  + Popup + List/DataProvider, filter options on demand from live native
+  `Input.Text()` (case-insensitive Label/Value substring; no Go text state),
+  show/hide the Popup for matches/no matches, update native Input text and
+  controlled value on selection, expose `Text`/`SelectedValue`/`SelectIndex`/
+  `SelectValue`, and keep Input/Popup/List native roles (no fabricated
+  combobox/listbox role). Duplicate effective values/Labels follow the same
+  first-enabled-match rule across initial Value/Controlled display,
+  SelectValue, SelectedValue and filtered SelectIndex, with all-disabled
+  matches returning StatusInvalidState (unmatched initial Value stays free-form,
+  missing SelectValue stays StatusNotFound), and Modal/FocusTrap map to native
+  layer flags. `Destroy` releases helper subscriptions and subtrees
+  deterministically; all constructors validate options, strings, bounds,
+  controlled initial state and same-scene related targets before node creation
+  and clean up partial nodes on failure. Native limits (no native combobox
+  keyboard typeahead/active-descendant model, no free-text binding write,
+  ContextMenu menu-role limitations) are documented in package docs and tests.
+  No demos, ABI header/lock, dependencies, theme or Go timers were added.
 
 ### Thin mechanism controllers (pkg/controller)
 
@@ -2566,6 +2611,43 @@ Coverage includes:
   nil wrapper errors, subscription cleanup/idempotence, closed-window stale
   errors and rendered pixel smoke checks; no Go timers, open-state caches or
   global state;
+- option base components (`pkg/components` T2.2e): real-DLL headless tests cover
+  Menu/Select/Combobox constructor validation (nil/stale parents, invalid strings/
+  roles/recipes/bounds, same-App cross-window colliding handles, foreign-App/
+  stale related targets, invalid styles), zero leaked parent nodes and unchanged
+  target a11y on failure, Menu ContextMenu role/default recipe/recipe state
+  styles/a11y/metadata/row heights, right-click trigger attachment and pointer
+  opening, keyboard Down/Up/Enter navigation skipping disabled/separator rows,
+  disabled/separator pointer skipping, anchor OpenAt placement and surface
+  pixel, Show/Hide/Close/Dismiss/DismissWithReason veto/reason events, atomic
+  SetItems validation/update/1024-row limit and OnSelect callbacks/caller-managed
+  subscriptions/Destroy cleanup; Select Button+Popup+List shape/default recipe/
+  custom trigger/root/overlay/list recipes/state styles, native trigger/a11y
+  relations, initial Value/SelectedIndex/Controlled read, trigger click open,
+  placement/layer/scroll-lock flags/list geometry/surface pixel, disabled row
+  skip, native selection updating label/accessible name/controlled
+  Binding/OnChange and dismissing with Programmatic reason, backdrop/Escape
+  dismissal, veto/reason validation, Close/Hide/Dismiss wrappers, programmatic
+  SelectIndex/SelectValue including fallback Label and disabled/out-of-range/
+  missing errors, Binding write error and OnChange panic routing, disabled
+  trigger click, independent instances and nil wrapper/Destroy cleanup;
+  duplicate effective-value coverage (disabled-first+enabled-second,
+  enabled-first, mixed Label/Value fallback, all-disabled errors, initial
+  Value/Controlled, SelectValue, SelectIndex, Combobox initial/SelectedValue/
+  SelectValue/typing/filtering/selection), plus Select/Combobox Modal/FocusTrap
+  true/false OverlayLayer modal/focus-trap/scroll/topmost flags and dismiss
+  policy assertions; Combobox Input+Popup+DataProvider-List shape/custom recipes/root/overlay/list
+  defaults and state styles, trigger/a11y relations/return-focus handles,
+  Input clear/click open, placement/layer/list geometry/surface pixel, live
+  Input text filtering (empty query shows all, substring "fa"/"fo"/zero-match
+  refresh and Popup show/hide), disabled filtered row skip, selection updating
+  native Input text/controlled value/OnChange and dismissing, free-form typing
+  not writing the binding, programmatic SelectValue/SelectIndex on filtered rows
+  with disabled/missing/out-of-range errors, write error/OnChange panic routing,
+  Escape/outside/veto/dismiss/Close/Hide wrappers, disabled and empty-options
+  behavior, trigger toggle, independent instances, helper subscription cleanup/
+  idempotent Destroy and nil wrapper errors; no Go timers, outside/keyboard
+  registries, position/text/selection caches or global state;
 - thin mechanism controllers (`pkg/controller`): real-DLL tests (headless plus
   a hidden native two-window scene regression) cover overlay constructor/
   property validation and native errors, atomic offset validation, same-scene
