@@ -23,9 +23,9 @@ All notable user-visible changes are documented here.
   slot/a11y element helpers with owner-thread `StatusWrongThread` preflights,
   `EventResult`/`SubscribeResult` for vetoing dismiss requests, and public
   `Query*` constants (including the synced text/IME IDs). Updated
-  `Element.Slots()` to report nil `Child` for valid empty dynamic slots and
-  updated the ContextMenu lifecycle expectation for the new dismiss-request
-  event. Focused constants/layout tests and real-DLL behavior tests cover
+  `Element.Slots()` to report nil `Child` for valid empty dynamic slots (nonzero
+  invalid/stale child handles still error) and updated the ContextMenu lifecycle
+  expectation for the new dismiss-request event. Focused constants/layout tests and real-DLL behavior tests cover
   overlay trigger attach/detach and layer/placement queries, dismissal
   reason/veto, composite state/item/selection/active actions and events,
   presence timed/immediate transitions and events, dynamic slot attach/detach/

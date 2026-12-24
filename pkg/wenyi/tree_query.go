@@ -175,7 +175,11 @@ type Slot struct {
 	SlotID uint32
 	Flags  uint32
 	Name   string
-	Child  *Element
+	// Child is a safe wrapper for the live child component handle. It is nil
+	// for a valid empty slot (native child handle 0, including empty dynamic
+	// slots). A nonzero invalid or stale child handle causes Slots to return an
+	// error instead of a Slot.
+	Child *Element
 }
 
 // wrapElementHandle builds a safe non-owning Element wrapper for a live
@@ -498,7 +502,9 @@ func (e *Element) A11y() (A11yInfo, error) {
 }
 
 // Slots returns the named child slots from WY_QUERY_SLOTS with wrapped child
-// elements.
+// elements. A valid empty slot whose native child handle is 0 (including an
+// empty dynamic slot) is returned with Child nil; a nonzero invalid or stale
+// child handle returns an error.
 func (e *Element) Slots() ([]Slot, error) {
 	const op = "Element.Slots"
 	if err := e.require(op); err != nil {

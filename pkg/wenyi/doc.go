@@ -173,8 +173,10 @@
 //
 // OverlayPlacement, OverlayLayer and OverlayDismissReason decode and configure
 // the overlay layer stack, Popup placement, trigger attachment, dismiss reason
-// and vetoable dismissal events via Element.OverlayPlacement, OverlayLayer,
-// SetTrigger/AttachTrigger/DetachTrigger, DismissWithReason,
+// and vetoable dismissal events via Element.OverlayPlacement, OverlayLayer
+// (non-Popup placement and non-overlay layer queries return StatusNotFound),
+// SetTrigger/
+// AttachTrigger/DetachTrigger, DismissWithReason,
 // OnDismissRequested and SubscribeResult (EventContinue/EventStop).
 // CompositeState, CompositeItem, CompositeOrientation, CompositeSelectionMode
 // and CompositeItem* expose FocusScope composite/roving-focus/selection
@@ -182,7 +184,9 @@
 // PresencePhase wrap the generic component presence lifecycle, and
 // PresenceShow/PresenceHide with App.Frame(dt) drive timed transitions.
 // Element.SlotAttach/SlotDetach/SlotClear with OnSlotChanged wrap dynamic slot
-// composition; Slots reports a nil Child for a valid empty slot. A11yRelations
+// composition; Slots reports a nil Child for a valid empty slot and still
+// returns an invalid-handle error for nonzero invalid/stale child handles.
+// A11yRelations
 // plus SetA11yLabelledBy, SetA11yDescribedBy, SetA11yControls, SetA11yOwns,
 // SetA11yActiveDescendant, SetInvalid/Invalid, SetRequired/Required,
 // SetA11yFlags/A11yFlags, OnInvalidChanged and A11yInfo.HasFlag cover generic

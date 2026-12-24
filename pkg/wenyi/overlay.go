@@ -122,8 +122,9 @@ func overlayPlacementFromC(raw cabi.OverlayPlacement) OverlayPlacement {
 }
 
 // OverlayLayer is the decoded wy_overlay_layer record returned by
-// Element.OverlayLayer. Closed or non-layer components report zero open flags
-// and Rank -1.
+// Element.OverlayLayer. Closed overlay components report zero open flags and
+// Rank -1; non-overlay components do not have this query in their type contract
+// and return StatusNotFound instead of a record.
 type OverlayLayer struct {
 	Flags               uint32
 	TypeID              uint32
@@ -158,8 +159,9 @@ func overlayLayerFromC(raw cabi.OverlayLayer) OverlayLayer {
 
 // OverlayLayer returns the component's live overlay layer record through
 // WY_QUERY_OVERLAY_LAYER. It is supported on overlay components (Tooltip,
-// Modal, Notification, ContextMenu and Popup); non-overlay components report
-// their closed/non-layer state.
+// Modal, Notification, ContextMenu and Popup). Closed overlay components report
+// zero open flags and Rank -1; non-overlay components return StatusNotFound
+// because the query is not part of their type contract.
 func (e *Element) OverlayLayer() (OverlayLayer, error) {
 	const op = "Element.OverlayLayer"
 	var out OverlayLayer
@@ -183,7 +185,8 @@ func (e *Element) OverlayLayer() (OverlayLayer, error) {
 
 // OverlayPlacement returns the Popup's last placement solve through
 // WY_QUERY_OVERLAY_PLACEMENT. It is supported only on Popup components;
-// other component types return StatusUnsupported.
+// other component types return StatusNotFound because the query is not part of
+// their type contract.
 func (e *Element) OverlayPlacement() (OverlayPlacement, error) {
 	const op = "Element.OverlayPlacement"
 	var out OverlayPlacement

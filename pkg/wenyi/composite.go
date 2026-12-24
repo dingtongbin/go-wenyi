@@ -267,8 +267,11 @@ func (e *Element) CompositePageStride() int64 {
 	return v
 }
 
-// SetCompositeActiveIndex sets WY_PROP_COMPOSITE_ACTIVE_INDEX. Negative
-// clears the active item; native validation must accept the index.
+// SetCompositeActiveIndex sets WY_PROP_COMPOSITE_ACTIVE_INDEX. The value -1
+// clears the active item ("none"); a live enabled, visible item index sets it
+// active. Other negative or out-of-range values are rejected by native
+// validation with StatusInvalidArgument; disabled or hidden item indices return
+// StatusInvalidState.
 func (e *Element) SetCompositeActiveIndex(v int64) error {
 	return e.setOwnedI64Prop(cabi.PropCompositeActiveIndex, v, "Element.SetCompositeActiveIndex")
 }

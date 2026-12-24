@@ -1297,7 +1297,9 @@ core veto path.
   `OverlayDismissPolicy*`, `OverlayPlacementFlag*` and `OverlayLayerFlag*`
   mirror the T1 constants. `OverlayPlacement` / `OverlayLayer` decode
   `WY_QUERY_OVERLAY_PLACEMENT` / `WY_QUERY_OVERLAY_LAYER` via
-  `Element.OverlayPlacement()` / `OverlayLayer()`. Typed property helpers cover
+  `Element.OverlayPlacement()` / `OverlayLayer()`; non-Popup placements and
+  non-overlay layer queries return `StatusNotFound` because those queries are
+  not in the component's type contract. Typed property helpers cover
   `SetCollisionPadding`/`CollisionPadding`, `SetArrowSize`/`ArrowSize`,
   `SetMatchAnchorWidth`/`MatchAnchorWidth`, `SetOverlayRTL`/`OverlayRTL`,
   `SetOverlayZ`/`OverlayZ`, `SetCloseOnFocusLoss`/`CloseOnFocusLoss`,
@@ -1331,7 +1333,8 @@ core veto path.
 - **Dynamic slots**: `SlotAttach(slotID, child, name)`, `SlotDetach(slotID)`,
   `SlotClear()` and `OnSlotChanged(func(slotID uint32, index int32))` wrap the
   dynamic slot actions/event. `Slots()` reports nil `Child` for valid empty
-  slots (handle 0) instead of failing.
+  slots (handle 0) instead of failing; nonzero invalid or stale child handles
+  still return an invalid-handle error.
 - **A11y relations and validation**: `A11yRelations` decodes
   `WY_QUERY_A11Y_RELATIONS` via `A11yRelations()`. `SetA11yLabelledBy`,
   `SetA11yDescribedBy`, `SetA11yControls`, `SetA11yOwns`,
@@ -1531,7 +1534,8 @@ context message):
   `WY_QUERY_A11Y` (`Role`, `Flags` with `A11yFlag*` bits, `Name`,
   `Description`, `ValueMin`/`ValueMax`/`ValueNow`, `InputScope`);
   `(*Element).Slots() ([]Slot, error)` wraps `WY_QUERY_SLOTS` with wrapped
-  `Child` elements and copied slot names.
+  `Child` elements (nil for valid empty slots with native child handle 0) and
+  copied slot names.
 - `(*Element).StyleState() (State, error)` wraps `WY_QUERY_STYLE_STATE` and
   returns the applied component style state (`StateNormal`, `StateHover`,
   `StatePressed`, `StateDisabled`, `StateFocus`, `StateSelected`,

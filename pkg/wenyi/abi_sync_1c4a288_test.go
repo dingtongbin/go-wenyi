@@ -417,6 +417,19 @@ func TestOverlayLayerPlacementTriggerAndDismiss(t *testing.T) {
 	if initialLayer.Rank != -1 || initialLayer.Flags&OverlayLayerFlagOpen != 0 {
 		t.Fatalf("initial overlay layer = %+v, want closed rank -1", initialLayer)
 	}
+	// Non-overlay components do not carry WY_QUERY_OVERLAY_LAYER in their
+	// type contract, so the native query resolver returns StatusNotFound
+	// before reaching the overlay-layer error branch.
+	if _, err := anchor.OverlayLayer(); err == nil {
+		t.Fatal("anchor.OverlayLayer should fail for a non-overlay component")
+	} else {
+		requireErrorStatusOp(t, err, StatusNotFound, "Element.OverlayLayer")
+	}
+	if _, err := anchor.OverlayPlacement(); err == nil {
+		t.Fatal("anchor.OverlayPlacement should fail for a non-Popup component")
+	} else {
+		requireErrorStatusOp(t, err, StatusNotFound, "Element.OverlayPlacement")
+	}
 
 	if popup.CollisionPadding() != 0 || popup.ArrowSize() != 0 || popup.MatchAnchorWidth() ||
 		popup.OverlayRTL() || popup.OverlayZ() != 0 || popup.CloseOnFocusLoss() ||
@@ -747,6 +760,7 @@ func TestCompositeScopeMechanism(t *testing.T) {
 	requireStatus(t, scope.SetCompositeSelectionMode(CompositeSelectionMode(9)), StatusInvalidArgument)
 	requireStatus(t, scope.SetCompositePageStride(0), StatusInvalidArgument)
 	requireStatus(t, scope.SetCompositeActiveIndex(-2), StatusInvalidArgument)
+	requireStatus(t, scope.SetCompositeActiveIndex(int64(len(items))), StatusInvalidArgument)
 	requireStatus(t, scope.SetCompositeActiveIndex(1), StatusInvalidState)
 	requireStatus(t, scope.SetCompositeActiveIndex(2), StatusInvalidState)
 	requireStatus(t, scope.CompositeSelect(0), StatusUnsupported)
@@ -932,6 +946,16 @@ func TestCompositeScopeMechanism(t *testing.T) {
 	}
 	if !sawSelectedOne {
 		t.Fatalf("selection events never reported selecting index 0: %+v", selectionEvents)
+	}
+	if err := scope.SetCompositeActiveIndex(-1); err != nil {
+		t.Fatalf("SetCompositeActiveIndex(-1): %v", err)
+	}
+	if scope.CompositeActiveIndex() != -1 {
+		t.Fatalf("CompositeActiveIndex after -1 = %d, want -1", scope.CompositeActiveIndex())
+	}
+	state, err = scope.CompositeState()
+	if err != nil || state.ActiveIndex != -1 || state.ActiveComponent != 0 || state.ActiveKey != 0 {
+		t.Fatalf("state after clearing active index = %+v err=%v", state, err)
 	}
 }
 
