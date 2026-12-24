@@ -84,3 +84,34 @@ func BindNative[T any](
 		},
 	}
 }
+
+// readControlledInitial validates a controlled binding and reads its value
+// once before a constructor creates native nodes. A binding without Write is
+// rejected up front so event-time writes cannot silently fail. Read callback
+// errors are returned unchanged.
+func readControlledInitial[T any](op string, binding *Binding[T]) (T, bool, error) {
+	var zero T
+	if binding == nil {
+		return zero, false, nil
+	}
+	if binding.Write == nil {
+		return zero, true, errorf(op, wenyi.StatusInvalidState, "controlled binding Write callback is nil")
+	}
+	value, err := binding.Value()
+	if err != nil {
+		return zero, true, err
+	}
+	return value, true, nil
+}
+
+// writeControlledValue routes a Binding.Set event write through optional
+// OnError. Errors are never cached and never trigger a read-back or feedback
+// loop; native component state remains authoritative.
+func writeControlledValue[T any](binding *Binding[T], value T, onError func(error)) {
+	if binding == nil {
+		return
+	}
+	if err := binding.Set(value); err != nil && onError != nil {
+		onError(err)
+	}
+}

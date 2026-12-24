@@ -3,6 +3,7 @@
 package components
 
 import (
+	"math"
 	"strings"
 	"unicode/utf8"
 
@@ -90,6 +91,14 @@ func requireElement(el *wenyi.Element, op string) error {
 }
 
 const maxComponentStringBytes = 64 << 20
+
+func validFiniteFloat64(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0)
+}
+
+func validFiniteNonNegativeFloat64(v float64) bool {
+	return validFiniteFloat64(v) && v >= 0
+}
 
 func validateComponentString(op, field, value string) error {
 	if len(value) > maxComponentStringBytes || strings.IndexByte(value, 0) >= 0 || !utf8.ValidString(value) {

@@ -34,6 +34,30 @@ All notable user-visible changes are documented here.
   glyph-only behavior remain unchanged. No existing demo, ABI header/lock, or
   dependency changed.
 
+- Added T2.2b plain form controls, feedback and composition to
+  `pkg/components`: `InputRecipe`/`PlainInputRecipe`/`PlainTextAreaRecipe`,
+  `InputOptions`/`TextAreaOptions`, `NewInput`/`NewTextArea` with explicit
+  recipes/state styles, native input properties, validation, accessibility
+  metadata and optional one-read/native-event-write `Binding[string]` with
+  `OnError` routing; `ChoiceRecipe`/`PlainChoiceRecipe`,
+  `CheckboxOptions`/`ToggleOptions`/`RadioOptions`/`RadioItem`/
+  `RadioGroupOptions`/`RadioGroup`, `NewCheckbox`/`NewToggle`/`NewRadio`/
+  `NewRadioGroup` with native Radio exclusivity and optional controlled
+  bool/selected-index bindings; `SliderRecipe`/`PlainSliderRecipe`,
+  `SliderOptions`, `NewSlider` with native Range bounds/step/value validation,
+  controlled float binding and explicit `StatusUnsupported` for vertical
+  orientation because the public Range contract has no vertical property;
+  `ProgressOptions`/`NewProgress`, `NewSpinner`, `NewBadge` with explicit
+  style/recipe options, roles, no Go timers/ticks and Badge text-name
+  accessibility fallback; `FieldOptions`/`Field`/`NewField`,
+  `AttachControl` (public reparenting plus native required/invalid flags and
+  `labelled_by`/`described_by` relations), `SetInvalid` error style/text, and
+  `FormOptions`/`Form`/`NewForm`/`AddField` plain layout composition. Real-DLL
+  headless tests cover constructors/roles/state styles/controlled bindings/
+  events/validation cleanup/native exclusivity/layout/relations/computed
+  styles/pixel smoke; no demos, ABI headers/lock, dependencies or second
+  runtime/theme changed.
+
 - Additive T1 ABI sync with wenyi main `1c4a288` (issue #70): mirrored every
   T1 public header addition in `internal/cabi`: `WY_A11Y_HAS_POPUP`/`MODAL`/
   `REQUIRED`/`INVALID`; overlay dismiss reasons/policies, placement/layer

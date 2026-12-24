@@ -11,16 +11,25 @@ import (
 )
 
 const (
+	testTypeButton     uint32 = 2
 	testTypeIconButton uint32 = 3
+	testTypeCheckbox   uint32 = 4
+	testTypeRadio      uint32 = 5
+	testTypeToggle     uint32 = 6
+	testTypeRange      uint32 = 7
+	testTypeInput      uint32 = 8
+	testTypeTextArea   uint32 = 9
 	testTypeScrollArea uint32 = 10
 	testTypeScrollBar  uint32 = 11
+	testTypeText       uint32 = 13
+	testTypeProgress   uint32 = 14
+	testTypeSpinner    uint32 = 15
+	testTypeBadge      uint32 = 16
+	testTypeDivider    uint32 = 17
+	testTypeSpacer     uint32 = 18
 	testTypeRow        uint32 = 23
 	testTypeColumn     uint32 = 24
 	testTypeContainer  uint32 = 25
-	testTypeButton     uint32 = 2
-	testTypeText       uint32 = 13
-	testTypeDivider    uint32 = 17
-	testTypeSpacer     uint32 = 18
 )
 
 func newTestWindow(t *testing.T) (*wenyi.App, *wenyi.Window, *wenyi.Element) {

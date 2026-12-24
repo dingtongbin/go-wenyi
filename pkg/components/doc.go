@@ -39,4 +39,17 @@
 // Validate). It caches no value and runs no refresh loop; callers keep state in
 // their application/native Store and pass bindings explicitly where needed.
 // Native component state remains authoritative for uncontrolled components.
+// Controlled constructors read their binding once at construction and write
+// through Binding.Set on committed native semantic events; callback errors are
+// routed to an optional OnError handler. Event subscriptions follow pkg/wenyi
+// ownership: the App tracks them and releases them when the App or scene
+// closes, while native target destruction deactivates the native subscription.
+//
+// # Plain controls and composition
+//
+// Input, TextArea, Checkbox, Toggle, Radio, RadioGroup, Slider and feedback
+// constructors map only public native component properties, relations and
+// layout containers. Field and Form are plain layout compositions with native
+// semantic accessibility relations; they add no validation rule engine, form
+// runtime, timer loop or second state graph.
 package components
