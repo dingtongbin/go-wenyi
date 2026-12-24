@@ -609,7 +609,7 @@ func TestContextMenuItemsAttachActivateAndDismiss(t *testing.T) {
 	if menu.Open() || dismissed != 1 {
 		t.Fatalf("Escape: open=%v dismissed=%d, want closed/1", menu.Open(), dismissed)
 	}
-	wantDismissEvents := []uint32{EventDismissed, EventClosed, EventHidden}
+	wantDismissEvents := []uint32{EventDismissRequested, EventDismissed, EventClosed, EventHidden}
 	if len(lifecycle) != len(wantDismissEvents) {
 		t.Fatalf("dismiss lifecycle events = %#x, want %#x", lifecycle, wantDismissEvents)
 	}

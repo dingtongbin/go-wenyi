@@ -46,70 +46,89 @@ const (
 
 // Key component event IDs (wenyi_components.h).
 const (
-	EventPointerDown             uint32 = cabi.ComponentEventPointerDown
-	EventPointerUp               uint32 = cabi.ComponentEventPointerUp
-	EventPointerMove             uint32 = cabi.ComponentEventPointerMove
-	EventPointerEnter            uint32 = cabi.ComponentEventPointerEnter
-	EventPointerLeave            uint32 = cabi.ComponentEventPointerLeave
-	EventPointerCancel           uint32 = cabi.ComponentEventPointerCancel
-	EventWheel                   uint32 = cabi.ComponentEventWheel
-	EventGesture                 uint32 = cabi.ComponentEventGesture
-	EventKeyDown                 uint32 = cabi.ComponentEventKeyDown
-	EventKeyUp                   uint32 = cabi.ComponentEventKeyUp
-	EventTextInput               uint32 = cabi.ComponentEventTextInput
-	EventTextEditing             uint32 = cabi.ComponentEventTextEditing
-	EventTextCandidates          uint32 = cabi.ComponentEventTextCandidates
-	EventFileDrop                uint32 = cabi.ComponentEventFileDrop
-	EventDragEnter               uint32 = cabi.ComponentEventDragEnter
-	EventDragOver                uint32 = cabi.ComponentEventDragOver
-	EventDragLeave               uint32 = cabi.ComponentEventDragLeave
-	EventTermOutput              uint32 = cabi.ComponentEventTermOutput
-	EventTermTitleChanged        uint32 = cabi.ComponentEventTermTitleChanged
-	EventTermBell                uint32 = cabi.ComponentEventTermBell
-	EventTermClipboard           uint32 = cabi.ComponentEventTermClipboard
-	EventTermResize              uint32 = cabi.ComponentEventTermResize
-	EventTermLinkActivated       uint32 = cabi.ComponentEventTermLinkActivated
-	EventTermSearchChanged       uint32 = cabi.ComponentEventTermSearchChanged
-	EventCameraChanged           uint32 = cabi.ComponentEventCameraChanged
-	EventTransformChanged        uint32 = cabi.ComponentEventTransformChanged
-	EventPicked                  uint32 = cabi.ComponentEventPicked
-	EventView3DCameraChanged     uint32 = cabi.ComponentEventCameraChanged
-	EventView3DTransformChanged  uint32 = cabi.ComponentEventTransformChanged
-	EventView3DPicked            uint32 = cabi.ComponentEventPicked
-	EventMediaStateChanged       uint32 = cabi.ComponentEventMediaStateChanged
-	EventMediaMetadataChanged    uint32 = cabi.ComponentEventMediaMetadataChanged
-	EventMediaPositionChanged    uint32 = cabi.ComponentEventMediaPositionChanged
-	EventMediaEnded              uint32 = cabi.ComponentEventMediaEnded
-	EventMediaError              uint32 = cabi.ComponentEventMediaError
-	EventMediaBuffering          uint32 = cabi.ComponentEventMediaBuffering
-	EventMediaBackendUnavailable uint32 = cabi.ComponentEventMediaBackendUnavailable
-	EventActivated               uint32 = cabi.EventActivated
-	EventToggled                 uint32 = cabi.EventToggled
-	EventValueChanged            uint32 = cabi.EventValueChanged
-	EventSelectionChanged        uint32 = cabi.EventSelectionChanged
-	EventCheckedChanged          uint32 = cabi.EventCheckedChanged
-	EventOpened                  uint32 = cabi.EventOpened
-	EventClosed                  uint32 = cabi.EventClosed
-	EventDismissed               uint32 = cabi.EventDismissed
-	EventSubmitted               uint32 = cabi.EventSubmitted
-	EventHoverChanged            uint32 = cabi.EventHoverChanged
-	EventPressedChanged          uint32 = cabi.EventPressedChanged
-	EventFocusChanged            uint32 = cabi.EventFocusChanged
-	EventScrolled                uint32 = cabi.EventScrolled
-	EventItemActivated           uint32 = cabi.EventItemActivated
-	EventItemSelected            uint32 = cabi.EventItemSelected
-	EventDataChanged             uint32 = cabi.EventDataChanged
-	EventVisibilityChanged       uint32 = cabi.EventVisibilityChanged
-	EventEnabledChanged          uint32 = cabi.EventEnabledChanged
-	EventA11yAction              uint32 = cabi.ComponentEventA11yAction
-	EventConfirmed               uint32 = cabi.EventConfirmed
-	EventCanceled                uint32 = cabi.EventCanceled
-	EventShown                   uint32 = cabi.EventShown
-	EventHidden                  uint32 = cabi.EventHidden
-	EventAnimationCompleted      uint32 = cabi.ComponentEventAnimationCompleted
-	EventExpandedChanged         uint32 = cabi.EventExpandedChanged
-	EventIndeterminateChanged    uint32 = cabi.EventIndeterminateChanged
-	EventLayoutChanged           uint32 = cabi.EventLayoutChanged
+	EventPointerDown               uint32 = cabi.ComponentEventPointerDown
+	EventPointerUp                 uint32 = cabi.ComponentEventPointerUp
+	EventPointerMove               uint32 = cabi.ComponentEventPointerMove
+	EventPointerEnter              uint32 = cabi.ComponentEventPointerEnter
+	EventPointerLeave              uint32 = cabi.ComponentEventPointerLeave
+	EventPointerCancel             uint32 = cabi.ComponentEventPointerCancel
+	EventWheel                     uint32 = cabi.ComponentEventWheel
+	EventGesture                   uint32 = cabi.ComponentEventGesture
+	EventKeyDown                   uint32 = cabi.ComponentEventKeyDown
+	EventKeyUp                     uint32 = cabi.ComponentEventKeyUp
+	EventTextInput                 uint32 = cabi.ComponentEventTextInput
+	EventTextEditing               uint32 = cabi.ComponentEventTextEditing
+	EventTextCandidates            uint32 = cabi.ComponentEventTextCandidates
+	EventFileDrop                  uint32 = cabi.ComponentEventFileDrop
+	EventDragEnter                 uint32 = cabi.ComponentEventDragEnter
+	EventDragOver                  uint32 = cabi.ComponentEventDragOver
+	EventDragLeave                 uint32 = cabi.ComponentEventDragLeave
+	EventTermOutput                uint32 = cabi.ComponentEventTermOutput
+	EventTermTitleChanged          uint32 = cabi.ComponentEventTermTitleChanged
+	EventTermBell                  uint32 = cabi.ComponentEventTermBell
+	EventTermClipboard             uint32 = cabi.ComponentEventTermClipboard
+	EventTermResize                uint32 = cabi.ComponentEventTermResize
+	EventTermLinkActivated         uint32 = cabi.ComponentEventTermLinkActivated
+	EventTermSearchChanged         uint32 = cabi.ComponentEventTermSearchChanged
+	EventCameraChanged             uint32 = cabi.ComponentEventCameraChanged
+	EventTransformChanged          uint32 = cabi.ComponentEventTransformChanged
+	EventPicked                    uint32 = cabi.ComponentEventPicked
+	EventView3DCameraChanged       uint32 = cabi.ComponentEventCameraChanged
+	EventView3DTransformChanged    uint32 = cabi.ComponentEventTransformChanged
+	EventView3DPicked              uint32 = cabi.ComponentEventPicked
+	EventMediaStateChanged         uint32 = cabi.ComponentEventMediaStateChanged
+	EventMediaMetadataChanged      uint32 = cabi.ComponentEventMediaMetadataChanged
+	EventMediaPositionChanged      uint32 = cabi.ComponentEventMediaPositionChanged
+	EventMediaEnded                uint32 = cabi.ComponentEventMediaEnded
+	EventMediaError                uint32 = cabi.ComponentEventMediaError
+	EventMediaBuffering            uint32 = cabi.ComponentEventMediaBuffering
+	EventMediaBackendUnavailable   uint32 = cabi.ComponentEventMediaBackendUnavailable
+	EventActivated                 uint32 = cabi.EventActivated
+	EventToggled                   uint32 = cabi.EventToggled
+	EventValueChanged              uint32 = cabi.EventValueChanged
+	EventSelectionChanged          uint32 = cabi.EventSelectionChanged
+	EventCheckedChanged            uint32 = cabi.EventCheckedChanged
+	EventOpened                    uint32 = cabi.EventOpened
+	EventClosed                    uint32 = cabi.EventClosed
+	EventDismissed                 uint32 = cabi.EventDismissed
+	EventSubmitted                 uint32 = cabi.EventSubmitted
+	EventHoverChanged              uint32 = cabi.EventHoverChanged
+	EventPressedChanged            uint32 = cabi.EventPressedChanged
+	EventFocusChanged              uint32 = cabi.EventFocusChanged
+	EventScrolled                  uint32 = cabi.EventScrolled
+	EventItemActivated             uint32 = cabi.EventItemActivated
+	EventItemSelected              uint32 = cabi.EventItemSelected
+	EventDataChanged               uint32 = cabi.EventDataChanged
+	EventVisibilityChanged         uint32 = cabi.EventVisibilityChanged
+	EventEnabledChanged            uint32 = cabi.EventEnabledChanged
+	EventA11yAction                uint32 = cabi.ComponentEventA11yAction
+	EventConfirmed                 uint32 = cabi.EventConfirmed
+	EventCanceled                  uint32 = cabi.EventCanceled
+	EventShown                     uint32 = cabi.EventShown
+	EventHidden                    uint32 = cabi.EventHidden
+	EventAnimationCompleted        uint32 = cabi.ComponentEventAnimationCompleted
+	EventExpandedChanged           uint32 = cabi.EventExpandedChanged
+	EventIndeterminateChanged      uint32 = cabi.EventIndeterminateChanged
+	EventLayoutChanged             uint32 = cabi.EventLayoutChanged
+	EventDismissRequested          uint32 = cabi.EventDismissRequested
+	EventTriggerChanged            uint32 = cabi.EventTriggerChanged
+	EventCompositeActiveChanged    uint32 = cabi.EventCompositeActiveChanged
+	EventCompositeSelectionChanged uint32 = cabi.EventCompositeSelectionChanged
+	EventPresencePhaseChanged      uint32 = cabi.EventPresencePhaseChanged
+	EventPresenceEnterCompleted    uint32 = cabi.EventPresenceEnterCompleted
+	EventPresenceExitCompleted     uint32 = cabi.EventPresenceExitCompleted
+	EventSlotChanged               uint32 = cabi.EventSlotChanged
+	EventInvalidChanged            uint32 = cabi.EventInvalidChanged
+)
+
+// EventResult is a component event callback decision. Callbacks return
+// EventStop to prevent the default action (for example to veto an overlay
+// dismissal) or stop propagation; EventContinue allows normal handling.
+type EventResult int32
+
+const (
+	EventContinue EventResult = EventResult(cabi.EventContinue)
+	EventStop     EventResult = EventResult(cabi.EventStop)
 )
 
 // Component event flags (WY_COMPONENT_EVENT_FLAG_*).
@@ -275,14 +294,34 @@ func (a *App) releaseSubscriptionsForScene(scene *sceneRef) {
 // Subscribe registers a raw component event subscription. A class mask of 0
 // matches nothing; eventID 0 matches every event in the selected classes.
 func (e *Element) Subscribe(classMask uint64, eventID uint32, fn func(Event)) (*Subscription, error) {
-	if e == nil || !e.Valid() {
-		return nil, invalidHandleError("Element.Subscribe")
+	return e.subscribeRaw(classMask, eventID, fn, nil, "Element.Subscribe")
+}
+
+// SubscribeResult registers a raw component event subscription whose callback
+// returns EventStop to prevent the default action/stop propagation or
+// EventContinue to continue normal handling.
+func (e *Element) SubscribeResult(classMask uint64, eventID uint32, fn func(Event) EventResult) (*Subscription, error) {
+	const op = "Element.SubscribeResult"
+	if err := e.requireOwned(op); err != nil {
+		return nil, err
 	}
-	if fn == nil {
-		return nil, &Error{Op: "Element.Subscribe", Status: StatusInvalidArgument, Message: "callback must not be nil"}
+	return e.subscribeRaw(classMask, eventID, nil, fn, op)
+}
+
+func (e *Element) subscribeRaw(classMask uint64, eventID uint32, handle func(Event), decide func(Event) EventResult, op string) (*Subscription, error) {
+	if e == nil || !e.Valid() {
+		return nil, invalidHandleError(op)
+	}
+	if handle == nil && decide == nil {
+		return nil, &Error{Op: op, Status: StatusInvalidArgument, Message: "callback must not be nil"}
 	}
 	ensureCallbacks()
-	callbackID := componentCallbacks.add(fn)
+	var callbackID uintptr
+	if decide != nil {
+		callbackID = componentCallbacks.addResult(decide)
+	} else {
+		callbackID = componentCallbacks.add(handle)
+	}
 	var subID uint64
 	status := e.app.api.ComponentSubscribe(e.ctx, e.handle, classMask, eventID, componentEventCB, callbackID, &subID)
 	runtime.KeepAlive(&subID)
@@ -291,7 +330,7 @@ func (e *Element) Subscribe(classMask uint64, eventID uint32, fn func(Event)) (*
 		if status == cabi.OK {
 			status = cabi.ErrInvalidState
 		}
-		return nil, contextError(e.ctx, "Element.Subscribe", status)
+		return nil, contextError(e.ctx, op, status)
 	}
 	sub := &Subscription{
 		app:    e.app,

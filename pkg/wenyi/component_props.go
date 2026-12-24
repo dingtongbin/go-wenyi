@@ -28,6 +28,87 @@ func (e *Element) requireOwned(op string) error {
 	return e.require(op)
 }
 
+// Owned low-level helpers preserve the structured StatusWrongThread pre-check
+// for newer component wrappers without changing the historical error paths of
+// the original Element helpers.
+func (e *Element) setOwnedBoolProp(prop uint32, v bool, op string) error {
+	if err := e.requireOwned(op); err != nil {
+		return err
+	}
+	return e.setBoolProp(prop, v, op)
+}
+
+func (e *Element) setOwnedF64Prop(prop uint32, v float64, op string) error {
+	if err := e.requireOwned(op); err != nil {
+		return err
+	}
+	return e.setF64Prop(prop, v, op)
+}
+
+func (e *Element) setOwnedI64Prop(prop uint32, v int64, op string) error {
+	if err := e.requireOwned(op); err != nil {
+		return err
+	}
+	return e.setI64Prop(prop, v, op)
+}
+
+func (e *Element) setOwnedU64Prop(prop uint32, v uint64, op string) error {
+	if err := e.requireOwned(op); err != nil {
+		return err
+	}
+	value := cabi.Value{StructSize: cabi.SizeofValue, Kind: cabi.ValueU64, U64: v}
+	return e.setPropValue(prop, &value, op)
+}
+
+func (e *Element) setOwnedHandleProp(prop uint32, handle uint64, op string) error {
+	if err := e.requireOwned(op); err != nil {
+		return err
+	}
+	return e.setHandleProp(prop, handle, op)
+}
+
+func (e *Element) invokeOwned(op string, action uint32, args ...cabi.Value) (cabi.Value, error) {
+	if err := e.requireOwned(op); err != nil {
+		return cabi.Value{}, err
+	}
+	return e.invoke(action, args...)
+}
+
+func (e *Element) invokeOwnedNoArgs(op string, action uint32) error {
+	_, err := e.invokeOwned(op, action)
+	return err
+}
+
+func (e *Element) invokeOwnedI64(op string, action uint32, v int64) error {
+	arg := cabi.MakeI64(v)
+	_, err := e.invokeOwned(op, action, arg)
+	return err
+}
+
+func (e *Element) invokeOwnedHandle(op string, action uint32, handle uint64) error {
+	arg := cabi.MakeHandle(handle)
+	_, err := e.invokeOwned(op, action, arg)
+	return err
+}
+
+func (e *Element) invokeOwnedStr(op string, action uint32, text string) error {
+	if err := e.requireOwned(op); err != nil {
+		return err
+	}
+	ptr, buf := cstr(text)
+	arg := cabi.MakeStr(ptr, uint32(len(text)))
+	_, err := e.invoke(action, arg)
+	runtime.KeepAlive(buf)
+	return err
+}
+
+func (e *Element) queryOwned(op string, queryID uint32, args []cabi.Value, fn func(*cabi.QueryItem) int) error {
+	if err := e.requireOwned(op); err != nil {
+		return err
+	}
+	return e.queryOp(op, queryID, args, fn)
+}
+
 // encodeComponentProps converts a property map into sorted wy_prop records and
 // keeps every encoded string/opaque buffer alive across the native call.
 func encodeComponentProps(props map[Property]Value) ([]cabi.Prop, [][]byte) {

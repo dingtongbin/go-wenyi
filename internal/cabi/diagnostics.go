@@ -50,6 +50,10 @@ const (
 	DiagCoreThreads     uint32 = 15
 	DiagCoreErrors      uint32 = 16
 	DiagCoreAutomation  uint32 = 17
+	// Overlay layer stack, open/z order, placement, focus restore and dismissal.
+	DiagCoreOverlay uint32 = 18
+	// Frame-need reasons, active time-based motion and reduced motion.
+	DiagCoreMotion uint32 = 19
 )
 
 // Runtime diagnostics snapshot categories (wy_diag_runtime_category).

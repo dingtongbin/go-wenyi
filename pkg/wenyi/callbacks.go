@@ -220,20 +220,33 @@ func (e Event) IsPen() bool { return e.PointerType == PointerTypePen }
 // componentCallbackRegistry maps small integer callback ids to Go closures. A
 // single process-wide purego callback thunk dispatches through this table, so
 // the fixed Windows callback slot table is never exhausted by subscriptions.
+type componentCallback struct {
+	handle func(Event)
+	decide func(Event) EventResult
+}
+
 type componentCallbackRegistry struct {
 	mu    sync.RWMutex
 	next  uintptr
-	funcs map[uintptr]func(Event)
+	funcs map[uintptr]componentCallback
 }
 
-var componentCallbacks = &componentCallbackRegistry{next: 1, funcs: make(map[uintptr]func(Event))}
+var componentCallbacks = &componentCallbackRegistry{next: 1, funcs: make(map[uintptr]componentCallback)}
 
 func (r *componentCallbackRegistry) add(fn func(Event)) uintptr {
+	return r.addCallback(componentCallback{handle: fn})
+}
+
+func (r *componentCallbackRegistry) addResult(fn func(Event) EventResult) uintptr {
+	return r.addCallback(componentCallback{decide: fn})
+}
+
+func (r *componentCallbackRegistry) addCallback(cb componentCallback) uintptr {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	id := r.next
 	r.next++
-	r.funcs[id] = fn
+	r.funcs[id] = cb
 	return id
 }
 
@@ -246,11 +259,11 @@ func (r *componentCallbackRegistry) remove(id uintptr) {
 	r.mu.Unlock()
 }
 
-func (r *componentCallbackRegistry) get(id uintptr) (func(Event), bool) {
+func (r *componentCallbackRegistry) get(id uintptr) (componentCallback, bool) {
 	r.mu.RLock()
-	fn, ok := r.funcs[id]
+	cb, ok := r.funcs[id]
 	r.mu.RUnlock()
-	return fn, ok
+	return cb, ok
 }
 
 type queryCallbackRegistry struct {
@@ -350,19 +363,25 @@ func ensureCallbacks() {
 // 1 (stop). Panics are contained so they never cross the C boundary.
 func componentEventThunk(user uintptr, raw *cabi.ComponentEvent) (result int) {
 	if raw == nil {
-		return 1
+		return cabi.EventStop
 	}
-	plugin, ok := componentCallbacks.get(user)
+	cb, ok := componentCallbacks.get(user)
 	if !ok {
-		return 1
+		return cabi.EventStop
 	}
-	result = 0
+	result = cabi.EventContinue
 	defer func() {
 		if recover() != nil {
-			result = 1
+			result = cabi.EventStop
 		}
 	}()
-	plugin(decodeEvent(raw))
+	ev := decodeEvent(raw)
+	if cb.decide != nil {
+		return int(cb.decide(ev))
+	}
+	if cb.handle != nil {
+		cb.handle(ev)
+	}
 	return result
 }
 

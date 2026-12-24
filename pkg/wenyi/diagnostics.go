@@ -48,6 +48,8 @@ const (
 	DiagCoreThreads     DiagCoreCategory = DiagCoreCategory(cabi.DiagCoreThreads)
 	DiagCoreErrors      DiagCoreCategory = DiagCoreCategory(cabi.DiagCoreErrors)
 	DiagCoreAutomation  DiagCoreCategory = DiagCoreCategory(cabi.DiagCoreAutomation)
+	DiagCoreOverlay     DiagCoreCategory = DiagCoreCategory(cabi.DiagCoreOverlay)
+	DiagCoreMotion      DiagCoreCategory = DiagCoreCategory(cabi.DiagCoreMotion)
 )
 
 // DiagRuntimeCategory selects one application-runtime snapshot category
