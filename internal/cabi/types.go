@@ -544,6 +544,15 @@ const (
 	EventExpandedChanged             uint32 = 0x0119
 	EventIndeterminateChanged        uint32 = 0x011A
 	EventLayoutChanged               uint32 = 0x011B
+	EventDismissRequested            uint32 = 0x011C
+	EventTriggerChanged              uint32 = 0x011D
+	EventCompositeActiveChanged      uint32 = 0x011E
+	EventCompositeSelectionChanged   uint32 = 0x011F
+	EventPresencePhaseChanged        uint32 = 0x0120
+	EventPresenceEnterCompleted      uint32 = 0x0121
+	EventPresenceExitCompleted       uint32 = 0x0122
+	EventSlotChanged                 uint32 = 0x0123
+	EventInvalidChanged              uint32 = 0x0124
 )
 
 // Component event flags.
@@ -600,6 +609,90 @@ const (
 	PopupPlacementLeftStart   int32 = 6
 	PopupPlacementLeftEnd     int32 = 7
 	PopupPlacementCenter      int32 = 8
+)
+
+// Overlay dismissal reasons carried in WY_EVENT_DISMISS_REQUESTED /
+// WY_EVENT_DISMISSED payload.i64 and WY_PROP_LAST_DISMISS_REASON
+// (WY_OVERLAY_DISMISS_REASON_*).
+const (
+	OverlayDismissReasonNone             int32 = 0
+	OverlayDismissReasonProgrammatic     int32 = 1
+	OverlayDismissReasonEscape           int32 = 2
+	OverlayDismissReasonOutsidePointer   int32 = 3
+	OverlayDismissReasonTriggerToggle    int32 = 4
+	OverlayDismissReasonFocusLoss        int32 = 5
+	OverlayDismissReasonAncestorClose    int32 = 6
+	OverlayDismissReasonDestroy          int32 = 7
+	OverlayDismissReasonAnchorDestroyed  int32 = 8
+	OverlayDismissReasonTriggerDestroyed int32 = 9
+)
+
+// Overlay dismissal policy bits (WY_OVERLAY_DISMISS_POLICY_*).
+const (
+	OverlayDismissPolicyEscape         uint32 = 1 << 0
+	OverlayDismissPolicyOutsidePointer uint32 = 1 << 1
+	OverlayDismissPolicyFocusLoss      uint32 = 1 << 2
+	OverlayDismissPolicyAncestorClose  uint32 = 1 << 3
+)
+
+// Overlay placement result bits (WY_OVERLAY_PLACEMENT_FLAG_*).
+const (
+	OverlayPlacementFlagFlippedX    uint32 = 1 << 0
+	OverlayPlacementFlagFlippedY    uint32 = 1 << 1
+	OverlayPlacementFlagShiftedX    uint32 = 1 << 2
+	OverlayPlacementFlagShiftedY    uint32 = 1 << 3
+	OverlayPlacementFlagRTL         uint32 = 1 << 4
+	OverlayPlacementFlagMatchWidth  uint32 = 1 << 5
+	OverlayPlacementFlagArrow       uint32 = 1 << 6
+	OverlayPlacementFlagClamped     uint32 = 1 << 7
+	OverlayPlacementFlagAnchorPoint uint32 = 1 << 8
+)
+
+// Overlay layer flags (WY_OVERLAY_LAYER_FLAG_*).
+const (
+	OverlayLayerFlagOpen          uint32 = 1 << 0
+	OverlayLayerFlagModal         uint32 = 1 << 1
+	OverlayLayerFlagFocusTrap     uint32 = 1 << 2
+	OverlayLayerFlagScrollLock    uint32 = 1 << 3
+	OverlayLayerFlagTopmost       uint32 = 1 << 4
+	OverlayLayerFlagTopTrapping   uint32 = 1 << 5
+	OverlayLayerFlagTopScrollLock uint32 = 1 << 6
+	OverlayLayerFlagInert         uint32 = 1 << 7
+)
+
+// Composite orientation values (WY_COMPOSITE_ORIENTATION_*).
+const (
+	CompositeOrientationBoth       int32 = 0
+	CompositeOrientationHorizontal int32 = 1
+	CompositeOrientationVertical   int32 = 2
+)
+
+// Composite selection modes (WY_COMPOSITE_SELECTION_*).
+const (
+	CompositeSelectionNone     int32 = 0
+	CompositeSelectionSingle   int32 = 1
+	CompositeSelectionMultiple int32 = 2
+	CompositeSelectionRange    int32 = 3
+)
+
+// Composite item flags carried in wy_composite_item.flags
+// (WY_COMPOSITE_ITEM_*).
+const (
+	CompositeItemFocused     uint32 = 1 << 0
+	CompositeItemActive      uint32 = 1 << 1
+	CompositeItemSelected    uint32 = 1 << 2
+	CompositeItemDisabled    uint32 = 1 << 3
+	CompositeItemHidden      uint32 = 1 << 4
+	CompositeItemRangeAnchor uint32 = 1 << 5
+)
+
+// Presence phases carried in wy_presence_state.phase and
+// WY_EVENT_PRESENCE_PHASE_CHANGED payload.i64 (WY_PRESENCE_PHASE_*).
+const (
+	PresencePhaseHidden   int32 = 0
+	PresencePhaseEntering int32 = 1
+	PresencePhaseVisible  int32 = 2
+	PresencePhaseExiting  int32 = 3
 )
 
 // Property IDs (WY_PROP_*).
@@ -735,6 +828,17 @@ const (
 	PropConfirmLabel               uint32 = 0x0608
 	PropCancelLabel                uint32 = 0x0609
 	PropQueueMax                   uint32 = 0x060A
+	PropCollisionPadding           uint32 = 0x060C
+	PropArrowSize                  uint32 = 0x060D
+	PropMatchAnchorWidth           uint32 = 0x060E
+	PropOverlayRTL                 uint32 = 0x060F
+	PropOverlayZ                   uint32 = 0x0610
+	PropCloseOnFocusLoss           uint32 = 0x0611
+	PropScrollLock                 uint32 = 0x0612
+	PropReturnFocusFallback        uint32 = 0x0613
+	PropLastDismissReason          uint32 = 0x0614
+	PropOverlayInert               uint32 = 0x0615
+	PropTrigger                    uint32 = 0x0616
 	PropCaretRect                  uint32 = 0x0701
 	PropIMEArea                    uint32 = 0x0702
 	PropCompositionText            uint32 = 0x0703
@@ -743,11 +847,32 @@ const (
 	PropFocusScope                 uint32 = 0x0901
 	PropFocusableCount             uint32 = 0x0902
 	PropFocusIndex                 uint32 = 0x0903
+	PropCompositeOrientation       uint32 = 0x0904
+	PropCompositeLoop              uint32 = 0x0905
+	PropCompositeSelectionMode     uint32 = 0x0906
+	PropCompositeFollowFocus       uint32 = 0x0907
+	PropCompositeFollowSelection   uint32 = 0x0908
+	PropCompositeRTL               uint32 = 0x0909
+	PropCompositeTypeahead         uint32 = 0x090A
+	PropCompositePageStride        uint32 = 0x090B
+	PropCompositeActiveIndex       uint32 = 0x090C
+	PropCompositeItemKey           uint32 = 0x090D
 	PropA11yRole                   uint32 = 0x0B01
 	PropA11yName                   uint32 = 0x0B02
 	PropA11yDescription            uint32 = 0x0B03
 	PropA11yFlags                  uint32 = 0x0B04
 	PropA11yValueNow               uint32 = 0x0B05
+	PropA11yLabelledBy             uint32 = 0x0B06
+	PropA11yDescribedBy            uint32 = 0x0B07
+	PropA11yControls               uint32 = 0x0B08
+	PropA11yOwns                   uint32 = 0x0B09
+	PropA11yActiveDescendant       uint32 = 0x0B0A
+	PropInvalid                    uint32 = 0x0B0B
+	PropRequired                   uint32 = 0x0B0C
+	PropPresencePhase              uint32 = 0x0F01
+	PropPresenceEnterMS            uint32 = 0x0F02
+	PropPresenceExitMS             uint32 = 0x0F03
+	PropPresenceHideOnExit         uint32 = 0x0F04
 )
 
 // Term component property IDs (WY_PROP_TERM_*).
@@ -803,57 +928,73 @@ const (
 
 // Action IDs (WY_ACTION_*).
 const (
-	ActionFocus           uint32 = 0x0001
-	ActionBlur            uint32 = 0x0002
-	ActionActivate        uint32 = 0x0003
-	ActionToggle          uint32 = 0x0004
-	ActionSetValue        uint32 = 0x0005
-	ActionIncrement       uint32 = 0x0006
-	ActionDecrement       uint32 = 0x0007
-	ActionOpen            uint32 = 0x0008
-	ActionClose           uint32 = 0x0009
-	ActionDismiss         uint32 = 0x000A
-	ActionSubmit          uint32 = 0x000B
-	ActionCancel          uint32 = 0x000C
-	ActionConfirm         uint32 = 0x000D
-	ActionSelect          uint32 = 0x000E
-	ActionClearSelection  uint32 = 0x000F
-	ActionScrollTo        uint32 = 0x0010
-	ActionScrollBy        uint32 = 0x0011
-	ActionEnsureVisible   uint32 = 0x0012
-	ActionSelectIndex     uint32 = 0x0013
-	ActionCopy            uint32 = 0x0014
-	ActionCut             uint32 = 0x0015
-	ActionPaste           uint32 = 0x0016
-	ActionUndo            uint32 = 0x0017
-	ActionRedo            uint32 = 0x0018
-	ActionClear           uint32 = 0x0019
-	ActionRefresh         uint32 = 0x001B
-	ActionShow            uint32 = 0x001C
-	ActionHide            uint32 = 0x001D
-	ActionTick            uint32 = 0x001E
-	ActionBeginEdit       uint32 = 0x001F
-	ActionEndEdit         uint32 = 0x0020
-	ActionCommitText      uint32 = 0x0021
-	ActionSetSelection    uint32 = 0x0022
-	ActionSetCaret        uint32 = 0x0023
-	ActionFocusFirst      uint32 = 0x0024
-	ActionFocusLast       uint32 = 0x0025
-	ActionFocusNext       uint32 = 0x0026
-	ActionFocusPrev       uint32 = 0x0027
-	ActionAddFocusable    uint32 = 0x0028
-	ActionRemoveFocusable uint32 = 0x0029
-	ActionClearFocusables uint32 = 0x002A
-	ActionActivateScope   uint32 = 0x002B
-	ActionDeactivateScope uint32 = 0x002C
-	ActionAppendItem      uint32 = 0x002D
-	ActionRemoveItem      uint32 = 0x002E
-	ActionClearItems      uint32 = 0x002F
-	ActionSetItemCount    uint32 = 0x0030
-	ActionSetItemText     uint32 = 0x0031
-	ActionSetTextProvider uint32 = 0x0032
-	ActionAdvance         uint32 = 0x0037
-	ActionOpenAt          uint32 = 0x0038
+	ActionFocus              uint32 = 0x0001
+	ActionBlur               uint32 = 0x0002
+	ActionActivate           uint32 = 0x0003
+	ActionToggle             uint32 = 0x0004
+	ActionSetValue           uint32 = 0x0005
+	ActionIncrement          uint32 = 0x0006
+	ActionDecrement          uint32 = 0x0007
+	ActionOpen               uint32 = 0x0008
+	ActionClose              uint32 = 0x0009
+	ActionDismiss            uint32 = 0x000A
+	ActionSubmit             uint32 = 0x000B
+	ActionCancel             uint32 = 0x000C
+	ActionConfirm            uint32 = 0x000D
+	ActionSelect             uint32 = 0x000E
+	ActionClearSelection     uint32 = 0x000F
+	ActionScrollTo           uint32 = 0x0010
+	ActionScrollBy           uint32 = 0x0011
+	ActionEnsureVisible      uint32 = 0x0012
+	ActionSelectIndex        uint32 = 0x0013
+	ActionCopy               uint32 = 0x0014
+	ActionCut                uint32 = 0x0015
+	ActionPaste              uint32 = 0x0016
+	ActionUndo               uint32 = 0x0017
+	ActionRedo               uint32 = 0x0018
+	ActionClear              uint32 = 0x0019
+	ActionRefresh            uint32 = 0x001B
+	ActionShow               uint32 = 0x001C
+	ActionHide               uint32 = 0x001D
+	ActionTick               uint32 = 0x001E
+	ActionBeginEdit          uint32 = 0x001F
+	ActionEndEdit            uint32 = 0x0020
+	ActionCommitText         uint32 = 0x0021
+	ActionSetSelection       uint32 = 0x0022
+	ActionSetCaret           uint32 = 0x0023
+	ActionFocusFirst         uint32 = 0x0024
+	ActionFocusLast          uint32 = 0x0025
+	ActionFocusNext          uint32 = 0x0026
+	ActionFocusPrev          uint32 = 0x0027
+	ActionAddFocusable       uint32 = 0x0028
+	ActionRemoveFocusable    uint32 = 0x0029
+	ActionClearFocusables    uint32 = 0x002A
+	ActionActivateScope      uint32 = 0x002B
+	ActionDeactivateScope    uint32 = 0x002C
+	ActionAppendItem         uint32 = 0x002D
+	ActionRemoveItem         uint32 = 0x002E
+	ActionClearItems         uint32 = 0x002F
+	ActionSetItemCount       uint32 = 0x0030
+	ActionSetItemText        uint32 = 0x0031
+	ActionSetTextProvider    uint32 = 0x0032
+	ActionAdvance            uint32 = 0x0037
+	ActionOpenAt             uint32 = 0x0038
+	ActionDismissReason      uint32 = 0x0039
+	ActionAttachTrigger      uint32 = 0x003A
+	ActionDetachTrigger      uint32 = 0x003B
+	ActionCompositeSetActive uint32 = 0x003C
+	ActionCompositeHome      uint32 = 0x003D
+	ActionCompositeEnd       uint32 = 0x003E
+	ActionCompositePageUp    uint32 = 0x003F
+	ActionCompositePageDown  uint32 = 0x0040
+	ActionCompositeTypeahead uint32 = 0x0041
+	ActionCompositeSelect    uint32 = 0x0042
+	ActionCompositeSelectAll uint32 = 0x0043
+	ActionPresenceShow       uint32 = 0x0044
+	ActionPresenceHide       uint32 = 0x0045
+	ActionSlotAttach         uint32 = 0x0046
+	ActionSlotDetach         uint32 = 0x0047
+	ActionSlotClear          uint32 = 0x0048
 )
 
 // Term component action IDs (WY_ACTION_TERM_*).
@@ -886,13 +1027,28 @@ const (
 	ActionTermTakeOutput       uint32 = 0x041A
 )
 
-// Accessibility action values (wy_a11y_action).
+// Accessibility action and flag values (wy_a11y_action / WY_A11Y_*).
 const (
 	A11yActionFocus     int32 = 0
 	A11yActionActivate  int32 = 1
 	A11yActionIncrement int32 = 2
 	A11yActionDecrement int32 = 3
 	A11yActionSetValue  int32 = 4
+)
+
+// Accessibility flags (WY_A11Y_*).
+const (
+	A11yFlagDisabled  uint32 = 1 << 0
+	A11yFlagChecked   uint32 = 1 << 1
+	A11yFlagSelected  uint32 = 1 << 2
+	A11yFlagExpanded  uint32 = 1 << 3
+	A11yFlagFocusable uint32 = 1 << 4
+	A11yFlagHidden    uint32 = 1 << 5
+	A11yFlagSecure    uint32 = 1 << 6
+	A11yFlagHasPopup  uint32 = 1 << 7
+	A11yFlagModal     uint32 = 1 << 8
+	A11yFlagRequired  uint32 = 1 << 9
+	A11yFlagInvalid   uint32 = 1 << 10
 )
 
 // Accessibility roles from wenyi_components.h (WY_A11Y_ROLE_*).
@@ -1079,45 +1235,151 @@ type LineMetrics struct {
 	Reserved   [2]uint64
 }
 
+// OverlayPlacement is wy_overlay_placement (144 bytes).
+type OverlayPlacement struct {
+	StructSize         uint32
+	Flags              uint32
+	RequestedPlacement int32
+	ResolvedPlacement  int32
+	Anchor             uint64
+	Generation         uint32
+	Reserved0          uint32
+	Viewport           Rect
+	AnchorRect         Rect
+	Rect               Rect
+	ArrowRect          Rect
+	CollisionPadding   float32
+	ArrowSize          float32
+	Gap                float32
+	Reserved1          uint32
+	Reserved           [4]uint64
+}
+
+// OverlayLayer is wy_overlay_layer (112 bytes).
+type OverlayLayer struct {
+	StructSize          uint32
+	Flags               uint32
+	TypeID              uint32
+	LastDismissReason   uint32
+	DismissPolicy       uint32
+	ScrollLockDepth     uint32
+	Component           uint64
+	Anchor              uint64
+	ReturnFocus         uint64
+	ReturnFocusFallback uint64
+	Order               uint64
+	ZIndex              int64
+	Rank                int32
+	Reserved0           uint32
+	Reserved            [4]uint64
+}
+
+// CompositeState is wy_composite_state (104 bytes).
+type CompositeState struct {
+	StructSize      uint32
+	Flags           uint32
+	Orientation     int32
+	SelectionMode   int32
+	ActiveIndex     int64
+	FocusIndex      int64
+	ItemCount       int64
+	SelectedCount   int64
+	AnchorIndex     int64
+	ActiveComponent uint64
+	ActiveKey       uint64
+	Reserved        [4]uint64
+}
+
+// CompositeItem is wy_composite_item (64 bytes).
+type CompositeItem struct {
+	StructSize uint32
+	Flags      uint32
+	Index      int32
+	Reserved0  uint32
+	Component  uint64
+	Key        uint64
+	Reserved   [4]uint64
+}
+
+// PresenceState is wy_presence_state (80 bytes).
+type PresenceState struct {
+	StructSize    uint32
+	Flags         uint32
+	Phase         uint32
+	ReducedMotion uint32
+	ElapsedMS     float64
+	EnterMS       uint32
+	ExitMS        uint32
+	HideOnExit    uint32
+	Component     uint64
+	Reserved      [4]uint64
+}
+
+// A11yRelations is wy_a11y_relations (88 bytes).
+type A11yRelations struct {
+	StructSize       uint32
+	Flags            uint32
+	LabelledBy       uint64
+	DescribedBy      uint64
+	Controls         uint64
+	Owns             uint64
+	ActiveDescendant uint64
+	Required         uint32
+	Invalid          uint32
+	Reserved         [4]uint64
+}
+
 // Query record min sizes mirror WY_*_MIN_SIZE.
 var (
-	ScrollMetricsMinSize  = uint32(unsafe.Sizeof(ScrollMetrics{}))
-	VisibleRangeMinSize   = uint32(unsafe.Sizeof(VisibleRange{}))
-	TextInputStateMinSize = uint32(unsafe.Sizeof(TextInputState{}))
-	LineMetricsMinSize    = uint32(unsafe.Sizeof(LineMetrics{}))
+	ScrollMetricsMinSize    = uint32(unsafe.Sizeof(ScrollMetrics{}))
+	VisibleRangeMinSize     = uint32(unsafe.Sizeof(VisibleRange{}))
+	TextInputStateMinSize   = uint32(unsafe.Sizeof(TextInputState{}))
+	LineMetricsMinSize      = uint32(unsafe.Sizeof(LineMetrics{}))
+	OverlayPlacementMinSize = uint32(unsafe.Sizeof(OverlayPlacement{}))
+	OverlayLayerMinSize     = uint32(unsafe.Sizeof(OverlayLayer{}))
+	CompositeStateMinSize   = uint32(unsafe.Sizeof(CompositeState{}))
+	CompositeItemMinSize    = uint32(unsafe.Sizeof(CompositeItem{}))
+	PresenceStateMinSize    = uint32(unsafe.Sizeof(PresenceState{}))
+	A11yRelationsMinSize    = uint32(unsafe.Sizeof(A11yRelations{}))
 )
 
 // Query IDs (WY_QUERY_*).
 const (
-	QueryInfo           uint32 = 0x0001
-	QueryLayout         uint32 = 0x0002
-	QueryBounds         uint32 = 0x0003
-	QueryA11y           uint32 = 0x0004
-	QueryComputedStyle  uint32 = 0x0005
-	QueryStyle          uint32 = 0x0006
-	QueryChildren       uint32 = 0x0008
-	QueryParent         uint32 = 0x0009
-	QueryState          uint32 = 0x000A
-	QuerySlots          uint32 = 0x0010
-	QueryTextCaretAt    uint32 = 0x0101
-	QueryTextOffsetAt   uint32 = 0x0102
-	QueryCaretRect      uint32 = 0x0103
-	QuerySelectionRects uint32 = 0x0104
-	QueryLineCount      uint32 = 0x0105
-	QueryLineMetrics    uint32 = 0x0106
-	QueryTextMetrics    uint32 = 0x0107
-	QueryComposition    uint32 = 0x0301
-	QueryCandidates     uint32 = 0x0302
-	QueryIMEArea        uint32 = 0x0303
-	QueryTextInputState uint32 = 0x0304
-	QueryStyleState     uint32 = 0x0503
-	QueryItemCount      uint32 = 0x0201
-	QueryItemAt         uint32 = 0x0202
-	QueryVisibleRange   uint32 = 0x0203
-	QueryItemText       uint32 = 0x0204
-	QueryItemRect       uint32 = 0x0205
-	QueryScrollMetrics  uint32 = 0x0206
-	QueryDataProvider   uint32 = 0x0207
+	QueryInfo             uint32 = 0x0001
+	QueryLayout           uint32 = 0x0002
+	QueryBounds           uint32 = 0x0003
+	QueryA11y             uint32 = 0x0004
+	QueryComputedStyle    uint32 = 0x0005
+	QueryStyle            uint32 = 0x0006
+	QueryChildren         uint32 = 0x0008
+	QueryParent           uint32 = 0x0009
+	QueryState            uint32 = 0x000A
+	QuerySlots            uint32 = 0x0010
+	QueryTextCaretAt      uint32 = 0x0101
+	QueryTextOffsetAt     uint32 = 0x0102
+	QueryCaretRect        uint32 = 0x0103
+	QuerySelectionRects   uint32 = 0x0104
+	QueryLineCount        uint32 = 0x0105
+	QueryLineMetrics      uint32 = 0x0106
+	QueryTextMetrics      uint32 = 0x0107
+	QueryComposition      uint32 = 0x0301
+	QueryCandidates       uint32 = 0x0302
+	QueryIMEArea          uint32 = 0x0303
+	QueryTextInputState   uint32 = 0x0304
+	QueryStyleState       uint32 = 0x0503
+	QueryItemCount        uint32 = 0x0201
+	QueryItemAt           uint32 = 0x0202
+	QueryVisibleRange     uint32 = 0x0203
+	QueryItemText         uint32 = 0x0204
+	QueryItemRect         uint32 = 0x0205
+	QueryScrollMetrics    uint32 = 0x0206
+	QueryDataProvider     uint32 = 0x0207
+	QueryOverlayLayer     uint32 = 0x0A01
+	QueryOverlayPlacement uint32 = 0x0A02
+	QueryCompositeState   uint32 = 0x0A03
+	QueryCompositeItem    uint32 = 0x0A04
+	QueryPresence         uint32 = 0x0A05
+	QueryA11yRelations    uint32 = 0x0A06
 )
 
 // Term component query IDs (WY_QUERY_TERM_*).
@@ -1153,10 +1415,12 @@ const (
 	EventScroll        int32 = 12
 )
 
-// Query result callback return codes.
+// Query result callback return codes and component event callback decisions.
 const (
 	QueryContinue int = 0
 	QueryStop     int = 1
+	EventContinue int = 0
+	EventStop     int = 1
 )
 
 // Str is wy_str: explicit-length borrowed UTF-8 bytes.
@@ -2096,6 +2360,12 @@ var (
 	SizeofScrollMetrics       = uint32(unsafe.Sizeof(ScrollMetrics{}))
 	SizeofVisibleRange        = uint32(unsafe.Sizeof(VisibleRange{}))
 	SizeofTextInputState      = uint32(unsafe.Sizeof(TextInputState{}))
+	SizeofOverlayPlacement    = uint32(unsafe.Sizeof(OverlayPlacement{}))
+	SizeofOverlayLayer        = uint32(unsafe.Sizeof(OverlayLayer{}))
+	SizeofCompositeState      = uint32(unsafe.Sizeof(CompositeState{}))
+	SizeofCompositeItem       = uint32(unsafe.Sizeof(CompositeItem{}))
+	SizeofPresenceState       = uint32(unsafe.Sizeof(PresenceState{}))
+	SizeofA11yRelations       = uint32(unsafe.Sizeof(A11yRelations{}))
 	SizeofLineMetrics         = uint32(unsafe.Sizeof(LineMetrics{}))
 	SizeofAnimationKey        = uint32(unsafe.Sizeof(AnimationKey{}))
 	SizeofAnimationDesc       = uint32(unsafe.Sizeof(AnimationDesc{}))

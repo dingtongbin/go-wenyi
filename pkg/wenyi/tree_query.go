@@ -14,13 +14,17 @@ import (
 
 // A11y flag bits mirrored from WY_A11Y_* in include/wenyi/wenyi.h.
 const (
-	A11yFlagDisabled  uint32 = 1 << 0
-	A11yFlagChecked   uint32 = 1 << 1
-	A11yFlagSelected  uint32 = 1 << 2
-	A11yFlagExpanded  uint32 = 1 << 3
-	A11yFlagFocusable uint32 = 1 << 4
-	A11yFlagHidden    uint32 = 1 << 5
-	A11yFlagSecure    uint32 = 1 << 6
+	A11yFlagDisabled  uint32 = cabi.A11yFlagDisabled
+	A11yFlagChecked   uint32 = cabi.A11yFlagChecked
+	A11yFlagSelected  uint32 = cabi.A11yFlagSelected
+	A11yFlagExpanded  uint32 = cabi.A11yFlagExpanded
+	A11yFlagFocusable uint32 = cabi.A11yFlagFocusable
+	A11yFlagHidden    uint32 = cabi.A11yFlagHidden
+	A11yFlagSecure    uint32 = cabi.A11yFlagSecure
+	A11yFlagHasPopup  uint32 = cabi.A11yFlagHasPopup
+	A11yFlagModal     uint32 = cabi.A11yFlagModal
+	A11yFlagRequired  uint32 = cabi.A11yFlagRequired
+	A11yFlagInvalid   uint32 = cabi.A11yFlagInvalid
 )
 
 // A11yInfo is the decoded accessibility snapshot returned by WY_QUERY_A11Y.
@@ -524,9 +528,13 @@ func (e *Element) Slots() ([]Slot, error) {
 	}
 	slots := make([]Slot, 0, len(raws))
 	for _, raw := range raws {
-		child, err := wrapElementHandle(e.app, e.scene, e.ctx, raw.child, op)
-		if err != nil {
-			return nil, err
+		var child *Element
+		if raw.child != 0 {
+			var err error
+			child, err = wrapElementHandle(e.app, e.scene, e.ctx, raw.child, op)
+			if err != nil {
+				return nil, err
+			}
 		}
 		slots = append(slots, Slot{
 			SlotID: raw.slotID,

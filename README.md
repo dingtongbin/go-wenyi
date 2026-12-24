@@ -15,10 +15,10 @@ headers and no second UI runtime.
   Go-side application configuration/localization services over the public
   runtime Store, outside the wenyi core C ABI
 - Native dependency: `libwenyi.dll` (+ `SDL3.dll`, `libfreetype-6.dll`,
-  `libharfbuzz-0.dll`) built from wenyi commit `9d43b96+`, unified public ABI
+  `libharfbuzz-0.dll`) built from wenyi main `1c4a288`, unified public ABI
   `0.1.0` (including View3D type 26 with the separately versioned `wy3d_`
-  resource tier and MediaView type 29 with the optional external media-core
-  plugin ABI). Android uses `libwenyi.so` + `libSDL3.so` from the wenyi
+  resource tier, MediaView type 29 with the optional external media-core
+  plugin ABI, and the T1 overlay/composite/presence/slot/a11y additive ABI). Android uses `libwenyi.so` + `libSDL3.so` from the wenyi
   `android-x86_64` / `android` CMake presets.
 
 ## What this is
@@ -60,7 +60,7 @@ Only these public headers define the boundary used by the binding:
 | Header | Used for |
 | --- | --- |
 | `wenyi/wenyi.h` | context, window, style, layout, Canvas, fonts, buffers |
-| `wenyi/wenyi_components.h` | generic component runtime, values, props, actions, queries, subscriptions, `wy_value_release` (including View3D type 26 and MediaView type 29 props/events/actions/queries and pick/backend records) |
+| `wenyi/wenyi_components.h` | generic component runtime, values, props, actions, queries, subscriptions, `wy_value_release` (including View3D type 26 and MediaView type 29 props/events/actions/queries/pick/backend records, Popup type 30 overlays, FocusScope composite/presence/dynamic-slot/a11y relation mechanisms and their public records) |
 | `wenyi/wenyi_3d.h` | separately versioned 3D resource tier: `wy3d_version`, `wy3d_capabilities`, descriptor initializers and mesh/material/instance create/destroy/validate/transform exports |
 | `wenyi/wenyi_media_core.h` | optional external media-core plugin ABI (not an app export and not resolved/bound by go-wenyi; libwenyi loads the external core for MediaView) |
 | `wenyi/wenyi_app.h` | full 123-function application runtime tier: Store/transactions/selectors/bindings, application components, pages/router/loaders/view state, window registry, message bus/request-reply, tasks/timers |
@@ -169,6 +169,9 @@ from the public C headers with the MSYS2 UCRT64 C++ compiler:
 | `wy_data_item` / `wy_data_provider` | 72 / 64 | List/ContextMenu data provider rows and descriptor; `row_builder` at offset 56 |
 | `wy_scroll_metrics` / `wy_visible_range` | 80 / 40 | raw query records returned through `wy_query_item.data`; all field offsets checked |
 | `wy_text_input_state` / `wy_line_metrics` | 64 / 48 | text/IME input state and per-line metrics query records; all field offsets checked |
+| `wy_overlay_placement` / `wy_overlay_layer` | 144 / 112 | Popup placement solve and overlay layer stack query records; all field offsets checked |
+| `wy_composite_state` / `wy_composite_item` | 104 / 64 | FocusScope composite state and candidate item query records; all field offsets checked |
+| `wy_presence_state` / `wy_a11y_relations` | 80 / 88 | generic presence lifecycle and a11y relation/validation query records; all field offsets checked |
 | `wy_animation_key` / `wy_animation_desc` / `wy_animation_info` | 168 / 88 / 40 | 2D property animation key, descriptor and info; all field offsets checked |
 | `wy_camera` / `wy_vertex` | 60 / 32 | View3D camera and mesh vertex records; all field offsets checked |
 | `wy_mesh_desc` / `wy_material_desc` / `wy_instance_desc` | 40 / 32 / 88 | 3D resource descriptors; all field offsets checked |
@@ -216,6 +219,12 @@ buffers are copied before returning to Go.
   ├── interaction.go                 context focus traversal and accessibility action wrappers
 │   ├── menu.go                        ContextMenu (type 28), List row recipes and data providers
   ├── popup.go                       Popup (type 30), placements and prop helpers
+  ├── overlay.go                     overlay layer/placement/trigger/dismiss queries, props, actions and events
+  ├── composite.go                   FocusScope composite/roving-focus/selection queries, props, actions and events
+  ├── presence.go                    generic component presence lifecycle query, props, actions and events
+  ├── slots.go                       dynamic slot attach/detach/clear actions and slot-changed event
+  ├── a11y_relations.go              a11y relations/validation query, setters, flags and invalid-changed event
+  ├── component_queries.go           exported raw component query ID constants
 │   ├── term.go                        Term (type 27) constructor, actions, props, queries and subscriptions
 │   ├── view3d.go                      View3D (type 26), 3D resource tier wrappers, props/actions/queries/events
 │   ├── media.go                       MediaView (type 29), props/actions/queries and media event subscriptions
@@ -1274,6 +1283,70 @@ restores return focus. Lifecycle subscriptions `OnOpened`, `OnClosed`,
 `OnShown`, `OnHidden` and `OnDismissed` report open/close/dismiss events.
 Construction, placement, offset and property errors are structured.
 
+### T1 overlay, composite, presence, slot and a11y mechanisms
+
+All new error-returning `Element` wrappers preflight owner-thread confinement
+and report `StatusWrongThread` before touching native state (matching the
+existing `SetMany`/Media/View3D helpers); nil callbacks, stale handles and
+invalid native arguments keep structured statuses. `SubscribeResult` accepts
+callbacks returning `EventResult` (`EventContinue`/`EventStop`) to support the
+core veto path.
+
+- **Overlay layer/placement/trigger/dismissal**: `OverlayDismissReason`
+  (`OverlayDismissReasonNone`..`OverlayDismissReasonTriggerDestroyed`),
+  `OverlayDismissPolicy*`, `OverlayPlacementFlag*` and `OverlayLayerFlag*`
+  mirror the T1 constants. `OverlayPlacement` / `OverlayLayer` decode
+  `WY_QUERY_OVERLAY_PLACEMENT` / `WY_QUERY_OVERLAY_LAYER` via
+  `Element.OverlayPlacement()` / `OverlayLayer()`. Typed property helpers cover
+  `SetCollisionPadding`/`CollisionPadding`, `SetArrowSize`/`ArrowSize`,
+  `SetMatchAnchorWidth`/`MatchAnchorWidth`, `SetOverlayRTL`/`OverlayRTL`,
+  `SetOverlayZ`/`OverlayZ`, `SetCloseOnFocusLoss`/`CloseOnFocusLoss`,
+  `SetScrollLock`/`ScrollLock`, `SetReturnFocusFallback`/
+  `ReturnFocusFallbackHandle`, `LastDismissReason` and `OverlayInert`.
+  `SetTrigger`/`TriggerHandle`/`AttachTrigger`/`DetachTrigger` bind the trigger
+  property/actions; `DismissWithReason` invokes `WY_ACTION_DISMISS_REASON`.
+  `OnDismissRequested(func(OverlayDismissReason) bool)` returns true to veto the
+  close (`WY_EVENT_STOP`) through `SubscribeResult`/`EventResult`
+  (`EventContinue`/`EventStop`), while `OnDismissedWithReason` and
+  `OnTriggerChanged` decode lifecycle payloads. No second layer stack or
+  runtime is kept in Go.
+- **FocusScope composite navigation/selection**: `CompositeOrientation`,
+  `CompositeSelectionMode`, `CompositeItem*` flags, `CompositeState` and
+  `CompositeItem` decode `WY_QUERY_COMPOSITE_STATE` / `WY_QUERY_COMPOSITE_ITEM`
+  via `CompositeState()` / `CompositeItem(index)`. Typed property helpers cover
+  orientation, loop, selection mode, follow-focus/follow-selection, RTL,
+  typeahead, page stride, active index and `SetCompositeItemKey`/
+  `CompositeItemKey`. Actions wrap `CompositeSetActive`,
+  `Home`/`End`/`PageUp`/`PageDown`, `CompositeTypeahead(text)`,
+  `CompositeSelect(index[, mode])`, `CompositeSelectAll` and
+  `CompositeClearSelection`; `OnCompositeActiveChanged` and
+  `OnCompositeSelectionChanged` decode the FOCUS/SELECTION event payloads.
+- **Generic presence lifecycle**: `PresencePhase` (`Hidden`/`Entering`/
+  `Visible`/`Exiting`) and `PresenceState` decode `WY_QUERY_PRESENCE` via
+  `PresenceState()`. `PresencePhase`, `SetPresenceEnterMS`/`PresenceEnterMS`,
+  `SetPresenceExitMS`/`PresenceExitMS`, `SetPresenceHideOnExit`/
+  `PresenceHideOnExit`, `PresenceShow`/`PresenceHide` and
+  `OnPresencePhaseChanged`/`OnPresenceEnterCompleted`/`OnPresenceExitCompleted`
+  use the native time-based presence state; `App.Frame(dt)` advances it.
+- **Dynamic slots**: `SlotAttach(slotID, child, name)`, `SlotDetach(slotID)`,
+  `SlotClear()` and `OnSlotChanged(func(slotID uint32, index int32))` wrap the
+  dynamic slot actions/event. `Slots()` reports nil `Child` for valid empty
+  slots (handle 0) instead of failing.
+- **A11y relations and validation**: `A11yRelations` decodes
+  `WY_QUERY_A11Y_RELATIONS` via `A11yRelations()`. `SetA11yLabelledBy`,
+  `SetA11yDescribedBy`, `SetA11yControls`, `SetA11yOwns`,
+  `SetA11yActiveDescendant`, `SetInvalid`/`Invalid`,
+  `SetRequired`/`Required`, `SetA11yFlags`/`A11yFlags` and
+  `OnInvalidChanged` wrap the public relation/validation surface;
+  `A11yInfo.HasFlag` plus `A11yFlag*` (through `A11yFlagInvalid`) expose flags.
+- **Diagnostics and raw IDs**: `DiagCoreOverlay` (18) and `DiagCoreMotion` (19)
+  select the new `App.SnapshotJSON`/`Window.SnapshotJSON` categories.
+  `Query*` public constants mirror the synced text/IME query IDs and
+  `QueryOverlayLayer`/`QueryOverlayPlacement`/`QueryCompositeState`/
+  `QueryCompositeItem`/`QueryPresence`/`QueryA11yRelations` for diagnostics
+  consumers; all new `Prop*`, `Action*` and `Event*` constants match the
+  public header names without introducing a theme or a Go runtime.
+
 ### Text selection and ContextMenu (type 28)
 
 - Selectable Text: `Element.SetSelectable(true)` opts a Text element into the
@@ -2168,10 +2241,12 @@ Coverage includes:
   `WENYI_LIBRARY`, `WENYI_ROOT`, local `bin/`, dev fallback), version `0.1.0`,
   ABI identity;
 - automatic ABI drift guard against the sibling/env wenyi checkout:
-  `TestWenyiLockedLayoutDrift` compares 61 mirrored `internal/cabi` public
+  `TestWenyiLockedLayoutDrift` compares 67 mirrored `internal/cabi` public
   records (including `wy_window_backdrop_desc`/`wy_window_backdrop_state`,
-  `wy_scroll_metrics`, `wy_visible_range`, `wy_text_input_state` and
-  `wy_line_metrics`) against
+  `wy_scroll_metrics`, `wy_visible_range`, `wy_text_input_state`,
+  `wy_line_metrics`, `wy_overlay_placement`, `wy_overlay_layer`,
+  `wy_composite_state`, `wy_composite_item`, `wy_presence_state` and
+  `wy_a11y_relations`) against
   `abi/wenyi.api.lock.json` x64 size, alignment, every member offset and
   extra/missing fields (including `wy_style`, `wy_text_style`,
   `wy_data_provider`, `wy_window_desc`, `wy_window_metrics`, `wy_info`,
@@ -2183,11 +2258,24 @@ Coverage includes:
   and exported `Property` constants), the 7 synced text/IME query IDs against
   `internal/cabi`, Popup type/placement constants, style transition/flag
   constants, backdrop field bits and platform capability bit, focus-visible
-  state/event flag bits and font family/style constants;
+  state/event flag bits and font family/style constants; the T1 sync extends
+  the guard to the 32 new overlay/composite/a11y-relation/presence properties,
+  16 actions, 9 events, 13 public query IDs and six new records with focused
+  tests for constants, sizes/min sizes and real-DLL overlay trigger/dismiss/veto,
+  composite selection/active events, presence transitions, dynamic slots,
+  a11y relations/validation and diagnostics overlay/motion snapshots;
   `TestScrollbarPropertyReset` verifies ScrollArea/ScrollBar setters and
   `ResetProperty` defaults (transparent track, neutral `#9E9E9E`
   thumb/hover/pressed, radius `-1`); drift tests skip only when no wenyi
   checkout with headers/lock is available;
+- ABI sync with wenyi `1c4a288` (T1): mirrored the additive overlay layer/
+  placement, FocusScope composite, presence, dynamic slot and a11y relation/
+  validation surface in `internal/cabi` and `pkg/wenyi`; all six new records
+  match the lock field-for-field, and real-DLL tests exercise Popup trigger
+  attach/detach, dismissal reason/veto via `SubscribeResult`, layer/placement
+  queries, composite state/item/actions/events, presence show/hide/query/enter/
+  exit events, slot attach/detach/clear events, a11y relation/flag/validation
+  behavior, and valid bounded `DiagCoreOverlay`/`DiagCoreMotion` snapshots.
 - ABI legacy/current compatibility sync with wenyi `747b135`: audited
   `393ebdd..747b135` headers/lock semantics and deterministic tests cover
   exported `wy3d_view3d_desc_init` legacy 376-byte layout (style 300 at 4,

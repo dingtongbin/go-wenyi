@@ -6,6 +6,33 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Additive T1 ABI sync with wenyi main `1c4a288` (issue #70): mirrored every
+  T1 public header addition in `internal/cabi`: `WY_A11Y_HAS_POPUP`/`MODAL`/
+  `REQUIRED`/`INVALID`; overlay dismiss reasons/policies, placement/layer
+  flags and `wy_overlay_placement` (144 bytes), `wy_overlay_layer` (112);
+  FocusScope composite orientations/selection modes/item flags and
+  `wy_composite_state` (104), `wy_composite_item` (64); presence phases and
+  `wy_presence_state` (80); `wy_a11y_relations` (88); the 32 new properties
+  (`0x060C`..`0x0616`, `0x0904`..`0x090D`, `0x0B06`..`0x0B0C`,
+  `0x0F01`..`0x0F04`), 16 actions (`0x0039`..`0x0048`), 9 events
+  (`0x011C`..`0x0124`), 6 query IDs (`0x0A01`..`0x0A06`), and diagnostics
+  categories `WY_DIAG_CORE_OVERLAY = 18` / `WY_DIAG_CORE_MOTION = 19`, with
+  min-size mirrors and lock offset checks. Exported additive Go constants,
+  `OverlayPlacement`/`OverlayLayer`/`CompositeState`/`CompositeItem`/
+  `PresenceState`/`A11yRelations` decoders, typed overlay/composite/presence/
+  slot/a11y element helpers with owner-thread `StatusWrongThread` preflights,
+  `EventResult`/`SubscribeResult` for vetoing dismiss requests, and public
+  `Query*` constants (including the synced text/IME IDs). Updated
+  `Element.Slots()` to report nil `Child` for valid empty dynamic slots and
+  updated the ContextMenu lifecycle expectation for the new dismiss-request
+  event. Focused constants/layout tests and real-DLL behavior tests cover
+  overlay trigger attach/detach and layer/placement queries, dismissal
+  reason/veto, composite state/item/selection/active actions and events,
+  presence timed/immediate transitions and events, dynamic slot attach/detach/
+  clear events, a11y relations/flags/validation, and valid bounded overlay/
+  motion diagnostic snapshots. No core ABI, theme, Go runtime or second state
+  graph was added.
+
 - Additive component-header mirror sync (T2.1a, verified against wenyi main
   `f00a66c`): mirrored the 18 public `WY_PROP_*` constants missing from
   `internal/cabi`/`pkg/wenyi` — `PropCompositionStart`/`CompositionEnd`

@@ -145,6 +145,12 @@ func TestWenyiLockedLayoutDrift(t *testing.T) {
 		"wy_visible_range":               reflect.TypeOf(cabi.VisibleRange{}),
 		"wy_text_input_state":            reflect.TypeOf(cabi.TextInputState{}),
 		"wy_line_metrics":                reflect.TypeOf(cabi.LineMetrics{}),
+		"wy_overlay_placement":           reflect.TypeOf(cabi.OverlayPlacement{}),
+		"wy_overlay_layer":               reflect.TypeOf(cabi.OverlayLayer{}),
+		"wy_composite_state":             reflect.TypeOf(cabi.CompositeState{}),
+		"wy_composite_item":              reflect.TypeOf(cabi.CompositeItem{}),
+		"wy_presence_state":              reflect.TypeOf(cabi.PresenceState{}),
+		"wy_a11y_relations":              reflect.TypeOf(cabi.A11yRelations{}),
 		"wy_animation_key":               reflect.TypeOf(cabi.AnimationKey{}),
 		"wy_animation_desc":              reflect.TypeOf(cabi.AnimationDesc{}),
 		"wy_animation_info":              reflect.TypeOf(cabi.AnimationInfo{}),
@@ -521,6 +527,38 @@ func TestWenyiHeaderConstantsDrift(t *testing.T) {
 		"WY_PROP_PLACEMENT":                     PropPlacement,
 		"WY_PROP_OFFSET_X":                      PropOffsetX,
 		"WY_PROP_OFFSET_Y":                      PropOffsetY,
+		"WY_PROP_COLLISION_PADDING":             PropCollisionPadding,
+		"WY_PROP_ARROW_SIZE":                    PropArrowSize,
+		"WY_PROP_MATCH_ANCHOR_WIDTH":            PropMatchAnchorWidth,
+		"WY_PROP_OVERLAY_RTL":                   PropOverlayRTL,
+		"WY_PROP_OVERLAY_Z":                     PropOverlayZ,
+		"WY_PROP_CLOSE_ON_FOCUS_LOSS":           PropCloseOnFocusLoss,
+		"WY_PROP_SCROLL_LOCK":                   PropScrollLock,
+		"WY_PROP_RETURN_FOCUS_FALLBACK":         PropReturnFocusFallback,
+		"WY_PROP_LAST_DISMISS_REASON":           PropLastDismissReason,
+		"WY_PROP_OVERLAY_INERT":                 PropOverlayInert,
+		"WY_PROP_TRIGGER":                       PropTrigger,
+		"WY_PROP_COMPOSITE_ORIENTATION":         PropCompositeOrientation,
+		"WY_PROP_COMPOSITE_LOOP":                PropCompositeLoop,
+		"WY_PROP_COMPOSITE_SELECTION_MODE":      PropCompositeSelectionMode,
+		"WY_PROP_COMPOSITE_FOLLOW_FOCUS":        PropCompositeFollowFocus,
+		"WY_PROP_COMPOSITE_FOLLOW_SELECTION":    PropCompositeFollowSelection,
+		"WY_PROP_COMPOSITE_RTL":                 PropCompositeRTL,
+		"WY_PROP_COMPOSITE_TYPEAHEAD":           PropCompositeTypeahead,
+		"WY_PROP_COMPOSITE_PAGE_STRIDE":         PropCompositePageStride,
+		"WY_PROP_COMPOSITE_ACTIVE_INDEX":        PropCompositeActiveIndex,
+		"WY_PROP_COMPOSITE_ITEM_KEY":            PropCompositeItemKey,
+		"WY_PROP_A11Y_LABELLED_BY":              PropA11yLabelledBy,
+		"WY_PROP_A11Y_DESCRIBED_BY":             PropA11yDescribedBy,
+		"WY_PROP_A11Y_CONTROLS":                 PropA11yControls,
+		"WY_PROP_A11Y_OWNS":                     PropA11yOwns,
+		"WY_PROP_A11Y_ACTIVE_DESCENDANT":        PropA11yActiveDescendant,
+		"WY_PROP_INVALID":                       PropInvalid,
+		"WY_PROP_REQUIRED":                      PropRequired,
+		"WY_PROP_PRESENCE_PHASE":                PropPresencePhase,
+		"WY_PROP_PRESENCE_ENTER_MS":             PropPresenceEnterMS,
+		"WY_PROP_PRESENCE_EXIT_MS":              PropPresenceExitMS,
+		"WY_PROP_PRESENCE_HIDE_ON_EXIT":         PropPresenceHideOnExit,
 	}
 	for name, public := range publicProps {
 		want, ok := headerProps[name]
@@ -551,13 +589,27 @@ func TestWenyiHeaderConstantsDrift(t *testing.T) {
 	// require every future header query to exist yet: these are additive
 	// mirrors of the public header revision synced into this binding.
 	queryChecks := map[string]uint32{
-		"WY_QUERY_TEXT_CARET_AT":   cabi.QueryTextCaretAt,
-		"WY_QUERY_TEXT_OFFSET_AT":  cabi.QueryTextOffsetAt,
-		"WY_QUERY_CARET_RECT":      cabi.QueryCaretRect,
-		"WY_QUERY_SELECTION_RECTS": cabi.QuerySelectionRects,
-		"WY_QUERY_LINE_COUNT":      cabi.QueryLineCount,
-		"WY_QUERY_LINE_METRICS":    cabi.QueryLineMetrics,
-		"WY_QUERY_TEXT_METRICS":    cabi.QueryTextMetrics,
+		"WY_QUERY_TEXT_CARET_AT":     QueryTextCaretAt,
+		"WY_QUERY_TEXT_OFFSET_AT":    QueryTextOffsetAt,
+		"WY_QUERY_CARET_RECT":        QueryCaretRect,
+		"WY_QUERY_SELECTION_RECTS":   QuerySelectionRects,
+		"WY_QUERY_LINE_COUNT":        QueryLineCount,
+		"WY_QUERY_LINE_METRICS":      QueryLineMetrics,
+		"WY_QUERY_TEXT_METRICS":      QueryTextMetrics,
+		"WY_QUERY_OVERLAY_LAYER":     QueryOverlayLayer,
+		"WY_QUERY_OVERLAY_PLACEMENT": QueryOverlayPlacement,
+		"WY_QUERY_COMPOSITE_STATE":   QueryCompositeState,
+		"WY_QUERY_COMPOSITE_ITEM":    QueryCompositeItem,
+		"WY_QUERY_PRESENCE":          QueryPresence,
+		"WY_QUERY_A11Y_RELATIONS":    QueryA11yRelations,
+	}
+	if uint32(QueryOverlayLayer) != cabi.QueryOverlayLayer ||
+		uint32(QueryOverlayPlacement) != cabi.QueryOverlayPlacement ||
+		uint32(QueryCompositeState) != cabi.QueryCompositeState ||
+		uint32(QueryCompositeItem) != cabi.QueryCompositeItem ||
+		uint32(QueryPresence) != cabi.QueryPresence ||
+		uint32(QueryA11yRelations) != cabi.QueryA11yRelations {
+		t.Fatal("new exported query IDs differ from internal/cabi mirrors")
 	}
 	for name, public := range queryChecks {
 		expression, ok := cHeaderValue(components, name)

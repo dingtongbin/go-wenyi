@@ -169,6 +169,29 @@
 // dismiss/modal/focus-trap/return-focus helpers and OnOpened/OnClosed/OnShown/
 // OnHidden/OnDismissed lifecycle subscriptions cover overlay behavior.
 //
+// # T1 overlay, composite, presence, slots and a11y relations
+//
+// OverlayPlacement, OverlayLayer and OverlayDismissReason decode and configure
+// the overlay layer stack, Popup placement, trigger attachment, dismiss reason
+// and vetoable dismissal events via Element.OverlayPlacement, OverlayLayer,
+// SetTrigger/AttachTrigger/DetachTrigger, DismissWithReason,
+// OnDismissRequested and SubscribeResult (EventContinue/EventStop).
+// CompositeState, CompositeItem, CompositeOrientation, CompositeSelectionMode
+// and CompositeItem* expose FocusScope composite/roving-focus/selection
+// queries, properties, actions and active/selection events. PresenceState and
+// PresencePhase wrap the generic component presence lifecycle, and
+// PresenceShow/PresenceHide with App.Frame(dt) drive timed transitions.
+// Element.SlotAttach/SlotDetach/SlotClear with OnSlotChanged wrap dynamic slot
+// composition; Slots reports a nil Child for a valid empty slot. A11yRelations
+// plus SetA11yLabelledBy, SetA11yDescribedBy, SetA11yControls, SetA11yOwns,
+// SetA11yActiveDescendant, SetInvalid/Invalid, SetRequired/Required,
+// SetA11yFlags/A11yFlags, OnInvalidChanged and A11yInfo.HasFlag cover generic
+// relation/validation state.
+// DiagCoreOverlay (18) and DiagCoreMotion (19) select the new snapshot
+// categories, and Query* exposes the synced raw query ID constants. All state
+// remains native in the existing overlay, FocusScope, presence, slot and a11y
+// mechanisms; no theme, Go runtime or second state graph is introduced.
+//
 // # Batch properties, state styles and data providers
 //
 // Element.SetMany and GetMany wrap wy_component_set_many and
