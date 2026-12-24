@@ -16,14 +16,16 @@
 // Constructors validate their parent and options before or through the public
 // binding and clean up partial native nodes on failure. Non-wrapper
 // constructors return (*wenyi.Element, error) (layout, text/icon, button,
-// radio and progress/spinner/badge), while NewField returns (*Field, error) and
-// NewForm returns (*Form, error). The controlled form constructors NewInput,
-// NewTextArea, NewCheckbox, NewToggle and NewSlider return
-// (*ControlledElement, error), and NewRadioGroup returns (*RadioGroup, error).
-// ControlledElement embeds *wenyi.Element; ControlledElement and RadioGroup
-// expose deterministic Close/Destroy cleanup (see Controlled values below).
-// Errors remain structured *wenyi.Error values. Element wrappers are non-owning
-// views invalidated by Window.Close or App.Close just like pkg/wenyi wrappers.
+// radio and progress/spinner/badge), while NewField returns (*Field, error),
+// NewForm returns (*Form, error) and NewTable returns (*Table, error). NewToast
+// and NewTooltip return (*Toast, error) / (*Tooltip, error) wrapping the
+// native element. The controlled form constructors NewInput, NewTextArea,
+// NewCheckbox, NewToggle and NewSlider return (*ControlledElement, error), and
+// NewRadioGroup returns (*RadioGroup, error). ControlledElement embeds
+// *wenyi.Element; ControlledElement and RadioGroup expose deterministic
+// Close/Destroy cleanup (see Controlled values below). Errors remain structured
+// *wenyi.Error values. Element wrappers are non-owning views invalidated by
+// Window.Close or App.Close just like pkg/wenyi wrappers.
 //
 // # Explicit styling, no theme
 //
@@ -63,4 +65,15 @@
 // layout containers. Field and Form are plain layout compositions with native
 // semantic accessibility relations; they add no validation rule engine, form
 // runtime, timer loop or second state graph.
+//
+// Table composes a native Column Row/List view with explicit column and row
+// recipes over native DataProvider/RowBuilder virtualization: source rows are
+// copied, but no materialized row nodes are cached in Go and no table/grid
+// accessibility role is fabricated. Toast and Tooltip wrap native Notification
+// and Tooltip overlays; native code owns show/hide/dismiss timing, stacking,
+// trigger attachment, anchoring, hover delay and placement. Helpers add no Go
+// timers, ticks, trigger registries or second overlay state machine, and toast
+// subscription conveniences return caller-managed *wenyi.Subscription values.
+// PlainTableRecipe, PlainToastRecipe and PlainTooltipRecipe supply explicit
+// palette-derived defaults only when no explicit Recipe is supplied.
 package components

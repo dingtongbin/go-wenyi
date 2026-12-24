@@ -1384,6 +1384,56 @@ timers or second runtime. It imports only the standard library and `pkg/wenyi`.
   Controlled `Binding.Value`/`Set` recover Read/Validate/Write panics into
   structured `StatusInvalidState` errors: constructor initial-read panics are
   returned synchronously, and event-time errors/panics route to `OnError`.
+- **Data view, toast and tooltip wrappers (T2.2c)**: `TableColumn`
+  (`Title`/`Width`/`Align`/`Style`/`TextStyle`), `TableRow`
+  (`Cells`/`Disabled`/`A11yName`), `TableOptions`
+  (`Columns`/`Rows`/`RowHeight`/`Height`/`Recipe`/`HeaderStyle`/`RowStyle`/
+  `RowStates`/`RowStateStyles`/`BaseOptions`), `Table{Root,Header,Body}`,
+  `PlainTableRecipe` and `NewTable` compose a native Column root, a plain Row
+  header of Text cells and a native List body. Body uses a Go
+  `wenyi.DataProvider`/`RowBuilder` only as a lazy source/template for native
+  List virtualization and recycling; no materialized Go row nodes are cached
+  and no manual clipping is added. `SetRows` validates and copies cells
+  atomically, reinstalls the table provider after a custom provider and calls
+  native `Body.NotifyData`; `SetProvider` delegates arbitrary rich rows to a
+  caller-owned `wenyi.DataProvider`; `OnRowActivated` is a thin helper over
+  native `OnItemSelected` because the current List contract emits
+  `WY_EVENT_ITEM_SELECTED` (not ContextMenu's `ItemActivated`). `RowStyle`
+  maps to the native normal row-state recipe and `RowStates` to optional native
+  row-state visuals; `RowStateStyles` enables `WY_PROP_ROW_STATE_STYLES`
+  (automatically when row recipes are present). Header/cell
+  Palette/Recipe/Style/TextStyle/alignment/width values are explicit;
+  sorting/filtering/paging remain caller logic. Native roles are Column
+  Group, header Text Label, List list and rows ListItem; the public role set
+  has no table/grid role, so no fake table/grid role is set. `Table` covers
+  the data-list use case through `Body` and `SetProvider`. `ToastOptions`
+  (`Title`/`Message`/`DurationMS`/`QueueMax`/`Trigger`/`Recipe`/`BaseOptions`),
+  `PlainToastRecipe`, `Toast` (embedding `*wenyi.Element`), `NewToast` and
+  `Show`/`Hide`/`Dismiss` wrap native Notification (21) using native
+  actions/trigger attach, timing, stacking and placement. `OnShown`,
+  `OnDismissed` and `OnClosed` are convenience helpers returning
+  caller-managed `*wenyi.Subscription` values; `OnClosed` subscribes to native
+  Hidden because Notification does not emit Modal/Popup Closed, and full event
+  access remains on `Toast.Element`. QueueMax is the native `PropQueueMax`
+  configuration and QueueCount is native read-only state (1 while open, 0
+  closed); no Go queue/timer/ticker is added. Notification remains the native
+  text-only overlay (title/message composition); rich action buttons or hosted
+  child content are not fabricated. Accessibility defaults to the native Alert
+  role with Title-or-Message name fallback and explicit role/name/description
+  overrides. `TooltipOptions` (`Text`/`DelayMS`/`Anchor`/
+  `Recipe`/`BaseOptions`), `PlainTooltipRecipe`, `Tooltip` (embedding
+  `*wenyi.Element`), `NewTooltip` and `Show`/`Hide`/`Dismiss` wrap native
+  Tooltip (19); native core owns anchor hover delay/auto-hide and anchor
+  placement. Tooltip type 19 has no placement property, so no Placement option
+  is exposed; DelayMS=0 is manual-open only while a positive delay enables
+  native timed hover. Defaults use the native Tooltip role with Text name
+  fallback plus explicit role/name/description overrides. Real-DLL headless
+  tests cover table columns/rows/recipes/state styles/virtualized provider and
+  activation/validation/cleanup/pixels, Toast trigger/timeout/stack/dismiss
+  events/queue props/validation/cleanup/pixels, and Tooltip anchor
+  delay/hover auto-hide/placement/T1 overlay queries/validation/cleanup/pixels;
+  no demos, ABI header/lock, dependencies, theme or Go timers/runtime were
+  changed.
 
 ### T1 overlay, composite, presence, slot and a11y mechanisms
 
