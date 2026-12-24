@@ -55,3 +55,30 @@ func requireFloatNear(t *testing.T, got, want float64, label string) {
 		t.Fatalf("%s = %v, want %v", label, got, want)
 	}
 }
+
+func rightClickAt(t *testing.T, window *wenyi.Window, x, y float32) {
+	t.Helper()
+	if err := window.InjectPointer(wenyi.PointerMove, x, y, 0); err != nil {
+		t.Fatalf("InjectPointer move: %v", err)
+	}
+	if err := window.InjectPointer(wenyi.PointerDown, x, y, wenyi.PointerButtonRight); err != nil {
+		t.Fatalf("InjectPointer right down: %v", err)
+	}
+	if err := window.InjectPointer(wenyi.PointerUp, x, y, wenyi.PointerButtonRight); err != nil {
+		t.Fatalf("InjectPointer right up: %v", err)
+	}
+}
+
+func abs32(v float32) float32 {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
+func pressKey(t *testing.T, window *wenyi.Window, key int32) {
+	t.Helper()
+	if err := window.InjectKey(wenyi.KeyDown, key, 0); err != nil {
+		t.Fatalf("InjectKey key %d: %v", key, err)
+	}
+}
