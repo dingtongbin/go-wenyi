@@ -11,6 +11,11 @@ headers and no second UI runtime.
 - Module: `github.com/dingtongbin/go-wenyi`
 - Public package: `wenyi` (`pkg/wenyi/`, imported as
   `github.com/dingtongbin/go-wenyi/pkg/wenyi`)
+- Plain base component package: `components` (`pkg/components/`, imported as
+  `github.com/dingtongbin/go-wenyi/pkg/components`) - source-owned plain
+  layouts, Text/Label, Icon and Button/IconButton recipes/options over the
+  public `pkg/wenyi` API; explicit Palette/Recipe/StateStyles values only, no
+  theme and no second runtime
 - Framework service packages: `config` (`config/`) and `i18n` (`i18n/`) - optional
   Go-side application configuration/localization services over the public
   runtime Store, outside the wenyi core C ABI
@@ -240,6 +245,12 @@ buffers are copied before returning to Go.
 │   ├── canvas.go                      Canvas node + CanvasDraw retained display-list API
 │   ├── registry.go                    per-App Kit / ComponentDef registry
 │   └── *_test.go                      loader/layout/app/element/events/canvas/registry/runtime tests
+├── pkg/components/                    plain base components/recipes over pkg/wenyi (no Theme/runtime)
+│   ├── doc.go, style.go, options.go   explicit Palette/Recipe/StateStyles/BaseOptions and Apply
+│   ├── a11y.go, control.go            a11y relation helpers, Binding[T] and BindNative property adapter
+│   ├── layout.go, text.go             Stack/Box/Row/Column/Spacer/Divider/ScrollArea/ScrollBar, Text/Label
+│   ├── icon.go, button.go             glyph/texture icons, IconFromSystem, Button/IconButton variants/recipes
+│   └── *_test.go                      real-DLL headless constructor/style/a11y/binding/layout/icon/button/render tests
 ├── config/                            Go-side config service (schema/layers/reload/watch/bind over native Store)
 ├── i18n/                              Go-side i18n service (locales/catalogs/plural/format over native Store)
 ├── internal/cabi/                     public C structs/constants, purego API tables (app_api/app_types), loader
@@ -1283,6 +1294,52 @@ restores return focus. Lifecycle subscriptions `OnOpened`, `OnClosed`,
 `OnShown`, `OnHidden` and `OnDismissed` report open/close/dismiss events.
 Construction, placement, offset and property errors are structured.
 
+### Plain base components (pkg/components)
+
+`pkg/components` is a source-owned plain base layer over `pkg/wenyi` with an
+additive public API and no theme, package globals, `init` hooks, registries,
+timers or second runtime. It imports only the standard library and `pkg/wenyi`.
+
+- **Explicit styling**: `Palette` (with `PlainPalette()` returning a fresh
+  browser-like neutral value), `StateStyles` (`Hover`, `Pressed`, `Focus`,
+  `Selected`, `Disabled`, `Error`), `Recipe{Base, Text, States}` and
+  `PlainRecipe(p)`. A zero `StateStyles` field installs nothing; use
+  `wenyi.NewStyle()` when an explicit native-default state style is wanted.
+  `A11yOptions`, `BaseOptions` and `Apply(el, base)` apply explicit base/text
+  style, non-zero state styles, debug name and accessibility metadata. An
+  explicit `Recipe` is authoritative; `Palette` feeds only derived plain
+  defaults, and `Style`/`TextStyle` override the resolved recipe.
+- **Accessibility helpers**: `SetA11y`, `SetLabelledBy`, `SetDescribedBy` and
+  `SetHasPopup` wrap the public T2.1 relation/flag APIs with validation and
+  structured errors; no shadow state. Non-empty explicit name/description
+  values are applied through public properties so empty options preserve the
+  native text-name fallback, and `SetHasPopup` prevalidates self/foreign
+  targets before mutating flags or relations.
+- **Controlled adapters**: `Binding[T]` (`Read`, `Write`, optional `Validate`,
+  `Value`, `Set`) and `BindNative(el, prop, encode, decode)` are thin
+  controlled-value adapters with no cached value or refresh loop.
+- **Layout, text and icon**: `NewStack` (`StackVertical`/`StackHorizontal`,
+  `StackOptions` gap/padding/align/justify/clip mapped to native style fields),
+  `NewBox`, `NewRow`, `NewColumn`, `NewSpacer`, `NewDivider`, `NewScrollArea`,
+  `NewScrollBar`; `NewText` and `NewLabel` (native Text, optional selectable,
+  Label role by default, label text as native accessible-name fallback);
+  `NewIcon` builds a square plain container holding a
+  tested texture `Image` (with `Fit`/`Size`) or a hidden-from-a11y glyph `Text`
+  and handles `Decorative` visibility. `IconFromSystem` optionally decodes a
+  stock system icon via `LoadSystemIcon` + `App.NewTexture` (app-owned texture).
+- **Buttons**: `NewButton` and `NewIconButton` accept `ButtonOptions` with
+  `ButtonVariant` (`ButtonDefault`/`Outline`/`Ghost`/`Danger`), `ButtonSize`
+  (`Default`/`Small`/`Large`/`Icon`), `ButtonRecipe`/`PlainButtonRecipe`,
+  explicit `Label`/`Glyph`/`Texture`, `Disabled`, and `BaseOptions`.
+  `NewButton`/`NewIconButton` map to native Button/IconButton and apply fully
+  materialized native state styles; `NewIconButton` uses `WY_PROP_ICON` for
+  textures, which replace visible glyph rendering; the wrapper glyph child is
+  removed through public tree APIs so no empty Label node is exposed in
+  accessibility snapshots, while `Glyph` remains the accessible-name fallback
+  when `Label` is empty. All constructors return
+  `(*wenyi.Element, error)` with pre-mutation string/role validation,
+  structured native errors, and cleanup of partial nodes on failure.
+
 ### T1 overlay, composite, presence, slot and a11y mechanisms
 
 All new error-returning `Element` wrappers preflight owner-thread confinement
@@ -2244,6 +2301,16 @@ Coverage includes:
 - purego dynamic loading, resolution order (`AppOptions.LibraryPath`,
   `WENYI_LIBRARY`, `WENYI_ROOT`, local `bin/`, dev fallback), version `0.1.0`,
   ABI identity;
+- plain base components (`pkg/components`): real-DLL headless tests cover
+  constructors/type/parent/invalid-option cleanup for layout, text, icon and
+  button nodes; explicit `Palette`/`Recipe`/`StateStyles`/`Style`/`TextStyle`
+  application and zero-vs-`wenyi.NewStyle` state styles; debug name and a11y
+  role/name/description/relations/`SetHasPopup`; `Binding`/`BindNative` fresh
+  reads/writes/validation; native stack style and layout positions; button
+  variants/sizes, focus/hover/pressed/disabled styles, pointer activation and
+  IconButton glyph/texture `PropIcon`; icon glyph/texture/decorative semantics
+  and `IconFromSystem`; and rendered pixel smoke checks with independent
+  per-instance palettes and no mutable package state;
 - automatic ABI drift guard against the sibling/env wenyi checkout:
   `TestWenyiLockedLayoutDrift` compares 67 mirrored `internal/cabi` public
   records (including `wy_window_backdrop_desc`/`wy_window_backdrop_state`,

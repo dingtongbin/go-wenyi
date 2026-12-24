@@ -6,6 +6,34 @@ All notable user-visible changes are documented here.
 
 ### Go binding
 
+- Added the plain base component package `pkg/components` (T2.2a): explicit
+  `Palette`/`PlainPalette`, `StateStyles`, `Recipe`/`PlainRecipe`,
+  `A11yOptions`/`BaseOptions`/`Apply`, a11y relation helpers (`SetA11y`,
+  `SetLabelledBy`, `SetDescribedBy`, `SetHasPopup`), thin controlled adapters
+  (`Binding[T]`, `BindNative`), plain layout constructors (`NewStack`,
+  `NewBox`, `NewRow`, `NewColumn`, `NewSpacer`, `NewDivider`, `NewScrollArea`,
+  `NewScrollBar`), `NewText`/`NewLabel`, glyph/texture `NewIcon` +
+  optional `IconFromSystem`, and variant/size/recipe-driven `NewButton`/
+  `NewIconButton` (including `WY_PROP_ICON` textures and native state styles).
+  Zero state styles install nothing while `wenyi.NewStyle()` installs an
+  explicit native-default style; recipe precedence and validation are
+  documented. The package imports only the standard library + `pkg/wenyi`, has
+  no package globals/init/theme/registry/timers or second runtime, and adds
+  real-DLL headless tests for constructors, types, parent/error/cleanup paths,
+  explicit styles and state styles, a11y metadata/relations, controlled
+  bindings/fresh native reads, native stack layout/style mapping, button
+  variants/sizes/focus/hover/pressed/disabled/activation events, icon
+  glyph/texture/decorative behavior, system icon loading, and rendered pixel
+  smoke checks. T2.2a-fix1 preserves native accessible-name fallback for
+  default labels/role-only updates, makes `SetHasPopup` validate self/foreign
+  targets before mutation, renders only `Texture` when both `Texture` and
+  `Glyph` are supplied, and prevalidates debug/accessibility option strings
+  atomically. T2.2a-fix2 removes the empty wrapper glyph `Text` child on the
+  textured `IconButton` path through public tree APIs, so no empty Label node
+  is exposed in accessibility snapshots while texture rendering/layout and
+  glyph-only behavior remain unchanged. No existing demo, ABI header/lock, or
+  dependency changed.
+
 - Additive T1 ABI sync with wenyi main `1c4a288` (issue #70): mirrored every
   T1 public header addition in `internal/cabi`: `WY_A11Y_HAS_POPUP`/`MODAL`/
   `REQUIRED`/`INVALID`; overlay dismiss reasons/policies, placement/layer
