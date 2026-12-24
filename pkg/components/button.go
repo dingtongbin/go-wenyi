@@ -329,6 +329,9 @@ func NewButton(parent *wenyi.Element, opts ButtonOptions) (*wenyi.Element, error
 // rendering and Glyph is retained only as the accessible-name fallback when
 // Label is empty. Label is the accessible name (falling back to Glyph).
 // Texture is applied through WY_PROP_ICON and is validated by the native core.
+// On the texture path the wrapper's empty glyph child is removed through public
+// tree APIs so it cannot appear as an empty Label node in accessibility
+// snapshots; the native texture icon rendering and layout remain intact.
 func NewIconButton(parent *wenyi.Element, opts ButtonOptions) (*wenyi.Element, error) {
 	const op = "components.NewIconButton"
 	if err := requireParent(parent, op); err != nil {
@@ -391,6 +394,10 @@ func NewIconButton(parent *wenyi.Element, opts ButtonOptions) (*wenyi.Element, e
 			destroyAfterError(el)
 			return nil, err
 		}
+		if err := dropIconButtonGlyphChild(el); err != nil {
+			destroyAfterError(el)
+			return nil, err
+		}
 	}
 	if opts.Disabled {
 		if err := el.SetEnabled(false); err != nil {
@@ -399,4 +406,34 @@ func NewIconButton(parent *wenyi.Element, opts ButtonOptions) (*wenyi.Element, e
 		}
 	}
 	return el, nil
+}
+
+// dropIconButtonGlyphChild removes the empty child Text component that the
+// public wenyi.NewIconButton wrapper always creates for a rendered glyph. The
+// texture path does not paint a glyph; leaving the empty Text child would
+// expose an empty role=Label node in accessibility snapshots. Removing it
+// through public tree APIs preserves the native texture icon rendering and
+// layout, while the wrapper's Label/SetLabel helpers tolerate an invalidated
+// glyph child.
+func dropIconButtonGlyphChild(el *wenyi.Element) error {
+	children, err := el.Children()
+	if err != nil {
+		return err
+	}
+	for _, child := range children {
+		if child == nil {
+			continue
+		}
+		info, err := child.Info()
+		if err != nil {
+			return err
+		}
+		if info.NodeKind != wenyi.NodeKindText {
+			continue
+		}
+		if err := child.Destroy(); err != nil {
+			return err
+		}
+	}
+	return nil
 }

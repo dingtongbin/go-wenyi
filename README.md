@@ -1333,8 +1333,10 @@ timers or second runtime. It imports only the standard library and `pkg/wenyi`.
   explicit `Label`/`Glyph`/`Texture`, `Disabled`, and `BaseOptions`.
   `NewButton`/`NewIconButton` map to native Button/IconButton and apply fully
   materialized native state styles; `NewIconButton` uses `WY_PROP_ICON` for
-  textures, which replace visible glyph rendering while `Glyph` remains the
-  accessible-name fallback when `Label` is empty. All constructors return
+  textures, which replace visible glyph rendering; the wrapper glyph child is
+  removed through public tree APIs so no empty Label node is exposed in
+  accessibility snapshots, while `Glyph` remains the accessible-name fallback
+  when `Label` is empty. All constructors return
   `(*wenyi.Element, error)` with pre-mutation string/role validation,
   structured native errors, and cleanup of partial nodes on failure.
 

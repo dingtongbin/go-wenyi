@@ -3,6 +3,7 @@
 package components
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -263,6 +264,45 @@ func TestIconButtonTextureOverridesGlyphRendering(t *testing.T) {
 		t.Fatalf("texture+fallback-glyph button a11y = %+v err=%v", fallbackInfo, err)
 	}
 
+	glyphOnly, err := NewIconButton(root, ButtonOptions{
+		Label: "Glyph label",
+		Glyph: "G",
+		BaseOptions: BaseOptions{
+			Palette: &p,
+			Style:   buttonStyle(200),
+		},
+	})
+	if err != nil {
+		t.Fatalf("glyph-only NewIconButton: %v", err)
+	}
+	requireAlive(t, glyphOnly, testTypeIconButton, root, "glyph-only NewIconButton")
+	if glyphOnly.Label() != "G" {
+		t.Fatalf("glyph-only button Label = %q, want G", glyphOnly.Label())
+	}
+	glyphOnlyInfo, err := glyphOnly.A11y()
+	if err != nil || glyphOnlyInfo.Role != wenyi.A11yRoleButton || glyphOnlyInfo.Name != "Glyph label" {
+		t.Fatalf("glyph-only button a11y = %+v err=%v", glyphOnlyInfo, err)
+	}
+
+	for name, btn := range map[string]*wenyi.Element{
+		"texture-only":           textureOnly,
+		"texture+glyph":          textureWithGlyph,
+		"texture+fallback-glyph": fallbackGlyph,
+	} {
+		if textChildren := iconButtonTextChildren(t, btn); len(textChildren) != 0 {
+			t.Fatalf("%s retains %d wrapper text children", name, len(textChildren))
+		}
+	}
+	glyphChildren := iconButtonTextChildren(t, glyphOnly)
+	if len(glyphChildren) != 1 {
+		t.Fatalf("glyph-only button text children = %d, want 1", len(glyphChildren))
+	}
+	glyphChildA11y, err := glyphChildren[0].A11y()
+	if err != nil || glyphChildA11y.Role != wenyi.A11yRoleLabel || glyphChildA11y.Name != "G" ||
+		glyphChildA11y.HasFlag(wenyi.A11yFlagHidden) {
+		t.Fatalf("glyph-only child a11y = %+v err=%v, want exposed Label named G", glyphChildA11y, err)
+	}
+
 	if err := window.Commit(true); err != nil {
 		t.Fatalf("Commit icon button texture precedence: %v", err)
 	}
@@ -272,6 +312,21 @@ func TestIconButtonTextureOverridesGlyphRendering(t *testing.T) {
 	}
 	if strings.Contains(tree, "IGNORED_GLYPH") {
 		t.Fatalf("texture+glyph tree retained ignored glyph: %s", tree)
+	}
+
+	dumpA11y, err := window.DumpA11yJSON()
+	if err != nil {
+		t.Fatalf("DumpA11yJSON: %v", err)
+	}
+	diagnosticA11y, err := window.SnapshotJSON(wenyi.DiagCoreA11y, 0)
+	if err != nil {
+		t.Fatalf("SnapshotJSON(DiagCoreA11y): %v", err)
+	}
+	for name, doc := range map[string]string{
+		"DumpA11yJSON":               dumpA11y,
+		"SnapshotJSON(DiagCoreA11y)": diagnosticA11y,
+	} {
+		requireNoEmptyLabelAndGlyphChild(t, name, doc)
 	}
 
 	img, err := window.CaptureImage()
@@ -559,5 +614,78 @@ func TestInvalidOptionStringsAreRejectedAtomically(t *testing.T) {
 
 	if err := window.Commit(true); err != nil {
 		t.Fatalf("Commit invalid-option regression sentinels: %v", err)
+	}
+}
+
+func iconButtonTextChildren(t *testing.T, el *wenyi.Element) []*wenyi.Element {
+	t.Helper()
+	children, err := el.Children()
+	if err != nil {
+		t.Fatalf("Children: %v", err)
+	}
+	var textChildren []*wenyi.Element
+	for _, child := range children {
+		if child == nil {
+			continue
+		}
+		info, err := child.Info()
+		if err != nil {
+			t.Fatalf("child Info: %v", err)
+		}
+		if info.NodeKind == wenyi.NodeKindText {
+			textChildren = append(textChildren, child)
+		}
+	}
+	return textChildren
+}
+
+type a11ySnapshotNode struct {
+	Node  uint64 `json:"node"`
+	Role  int32  `json:"role"`
+	Flags uint32 `json:"flags"`
+	Name  string `json:"name"`
+}
+
+type a11ySnapshotDocument struct {
+	Nodes []a11ySnapshotNode `json:"nodes"`
+	Data  struct {
+		Nodes []a11ySnapshotNode `json:"nodes"`
+	} `json:"data"`
+}
+
+func requireNoEmptyLabelAndGlyphChild(t *testing.T, source, doc string) {
+	t.Helper()
+	var parsed a11ySnapshotDocument
+	if err := json.Unmarshal([]byte(doc), &parsed); err != nil {
+		t.Fatalf("%s is not valid JSON: %v", source, err)
+	}
+	nodes := parsed.Nodes
+	if len(nodes) == 0 {
+		nodes = parsed.Data.Nodes
+	}
+	if len(nodes) == 0 {
+		t.Fatalf("%s contains no snapshot nodes", source)
+	}
+	labels := make(map[string]int)
+	buttons := make(map[string]bool)
+	for _, node := range nodes {
+		role := wenyi.A11yRole(node.Role)
+		switch role {
+		case wenyi.A11yRoleLabel:
+			if node.Name == "" {
+				t.Fatalf("%s exposes an empty Label node: node=%d flags=%#x", source, node.Node, node.Flags)
+			}
+			labels[node.Name]++
+		case wenyi.A11yRoleButton:
+			buttons[node.Name] = true
+		}
+	}
+	if labels["G"] != 1 {
+		t.Fatalf("%s glyph-only Label count = %d, want 1", source, labels["G"])
+	}
+	for _, want := range []string{"Textured", "Menu", "Save", "Glyph label"} {
+		if !buttons[want] {
+			t.Fatalf("%s missing button accessible name %q", source, want)
+		}
 	}
 }

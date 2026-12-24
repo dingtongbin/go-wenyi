@@ -28,7 +28,11 @@ All notable user-visible changes are documented here.
   default labels/role-only updates, makes `SetHasPopup` validate self/foreign
   targets before mutation, renders only `Texture` when both `Texture` and
   `Glyph` are supplied, and prevalidates debug/accessibility option strings
-  atomically. No existing demo, ABI header/lock, or dependency changed.
+  atomically. T2.2a-fix2 removes the empty wrapper glyph `Text` child on the
+  textured `IconButton` path through public tree APIs, so no empty Label node
+  is exposed in accessibility snapshots while texture rendering/layout and
+  glyph-only behavior remain unchanged. No existing demo, ABI header/lock, or
+  dependency changed.
 
 - Additive T1 ABI sync with wenyi main `1c4a288` (issue #70): mirrored every
   T1 public header addition in `internal/cabi`: `WY_A11Y_HAS_POPUP`/`MODAL`/
