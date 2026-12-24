@@ -26,9 +26,12 @@ type ComboboxOption struct {
 // display text. Placeholder sets the native Input placeholder and is used as
 // the fallback accessible name only when BaseOptions.A11y.Name is empty;
 // Disabled disables the Input trigger. Controlled, when non-nil, is read once
-// before construction and overrides Value for the initial value (initial
-// display text is a matching option Label when enabled, otherwise that value,
-// unless Text is non-empty). Native option selection writes the selected option's Value
+// before construction and overrides Value for the initial value. Duplicate
+// effective option values are allowed: initial display text uses the Label of
+// the first enabled option whose effective value matches, returning
+// StatusInvalidState when matching options exist but all are disabled, and
+// otherwise displaying the unmatched free-form value (unless Text is
+// non-empty). Native option selection writes the selected option's Value
 // (falling back to Label) through Binding.Set with errors/panics routed to
 // OnError; OnChange receives the same value and callback panics are routed to
 // OnError. Free typing filters options but does not write the controlled
@@ -57,10 +60,14 @@ type ComboboxOption struct {
 // fabricated because the public role set has none. All options, strings,
 // controlled initial state and bounds are validated before node creation;
 // partial nodes/subscriptions are destroyed on failure. Destroy releases helper
-// subscriptions and the native subtree deterministically. Native Input/List
-// limitations are documented: there is no native combobox keyboard typeahead/
-// active-descendant model or listbox role; native List Row selection is the
-// selection event and free text is not committed to the binding automatically.
+// subscriptions and the native subtree deterministically. Combobox.SelectValue
+// returns the first enabled effective-value match and StatusInvalidState only
+// when matches exist but all are disabled (missing lookups remain
+// StatusNotFound); SelectIndex rejects disabled filtered rows with
+// StatusInvalidState. Native Input/List limitations are documented: there is no
+// native combobox keyboard typeahead/active-descendant model or listbox role;
+// native List Row selection is the selection event and free text is not
+// committed to the binding automatically.
 type ComboboxOptions struct {
 	Options             []ComboboxOption
 	Value               string
@@ -244,16 +251,42 @@ func comboboxFilteredIndex(options []ComboboxOption, inputText string, originalI
 	return -1
 }
 
-func findEnabledComboboxOption(options []ComboboxOption, value string) (int, bool) {
-	if value == "" {
-		return -1, false
-	}
+// findComboboxOptionByValue scans all options matching value by effective value
+// (Value when non-empty, otherwise Label). It returns the first enabled match
+// index (or -1) and whether any matching option was disabled, so callers prefer
+// enabled duplicates and report StatusInvalidState only when matches exist but
+// every match is disabled.
+func findComboboxOptionByValue(options []ComboboxOption, value string) (int, bool) {
+	sawDisabled := false
 	for index, option := range options {
-		if comboboxOptionValue(option) == value && !option.Disabled {
-			return index, true
+		if comboboxOptionValue(option) != value {
+			continue
 		}
+		if option.Disabled {
+			sawDisabled = true
+			continue
+		}
+		return index, sawDisabled
 	}
-	return -1, false
+	return -1, sawDisabled
+}
+
+// findComboboxOptionByLabel scans all options whose Label exactly matches text
+// and returns the first enabled match index (or -1), reporting whether any
+// matching disabled option was seen.
+func findComboboxOptionByLabel(options []ComboboxOption, text string) (int, bool) {
+	sawDisabled := false
+	for index, option := range options {
+		if option.Label != text {
+			continue
+		}
+		if option.Disabled {
+			sawDisabled = true
+			continue
+		}
+		return index, sawDisabled
+	}
+	return -1, sawDisabled
 }
 
 // Combobox is a plain editable combobox composed from a native Input trigger,
@@ -332,10 +365,19 @@ func NewCombobox(parent *wenyi.Element, opts ComboboxOptions) (*Combobox, error)
 		}
 		initialValue = read
 	}
+	initialMatchedLabel := ""
+	if initialValue != "" {
+		index, sawDisabled := findComboboxOptionByValue(options, initialValue)
+		if index >= 0 {
+			initialMatchedLabel = options[index].Label
+		} else if sawDisabled {
+			return nil, errorf(op, wenyi.StatusInvalidState, "initial combobox value matches only disabled options")
+		}
+	}
 	displayText := opts.Text
 	if displayText == "" {
-		if index, ok := findEnabledComboboxOption(options, initialValue); ok {
-			displayText = options[index].Label
+		if initialMatchedLabel != "" {
+			displayText = initialMatchedLabel
 		} else {
 			displayText = initialValue
 		}
@@ -649,18 +691,22 @@ func (c *Combobox) Text() (string, error) {
 }
 
 // SelectedValue returns the effective Value of the first enabled source option
-// whose Label exactly matches the live native Input text, or the live Input
-// text itself for free-form content. It never caches the value.
+// whose Label exactly matches the live native Input text, skipping disabled
+// duplicate Labels. If Input text matches only disabled option Labels it
+// returns StatusInvalidState; otherwise unmatched free-form Input text is
+// returned as-is. It never caches the value.
 func (c *Combobox) SelectedValue() (string, error) {
 	const op = "components.Combobox.SelectedValue"
 	if err := c.require(op); err != nil {
 		return "", err
 	}
 	text := c.Input.Text()
-	for _, option := range c.options {
-		if !option.Disabled && option.Label == text {
-			return comboboxOptionValue(option), nil
-		}
+	index, sawDisabled := findComboboxOptionByLabel(c.options, text)
+	if index >= 0 {
+		return comboboxOptionValue(c.options[index]), nil
+	}
+	if sawDisabled {
+		return "", errorf(op, wenyi.StatusInvalidState, "combobox input text matches only disabled options")
 	}
 	return text, nil
 }
@@ -688,28 +734,22 @@ func (c *Combobox) SelectIndex(index int) error {
 }
 
 // SelectValue selects the first enabled source option whose effective Value
-// matches value. It updates the native Input text to that option's Label,
-// refreshes the filtered List provider and triggers native List selection so
-// the normal selection handler updates the controlled/OnChange result and
-// dismisses the Popup. Missing values return StatusNotFound; disabled matches
-// return StatusInvalidState.
+// matches value, skipping disabled duplicates. It updates the native Input text
+// to that option's Label, refreshes the filtered List provider and triggers
+// native List selection so the normal selection handler updates the
+// controlled/OnChange result and dismisses the Popup. Missing values return
+// StatusNotFound; values matching only disabled options return
+// StatusInvalidState.
 func (c *Combobox) SelectValue(value string) error {
 	const op = "components.Combobox.SelectValue"
 	if err := c.require(op); err != nil {
 		return err
 	}
-	sourceIndex := -1
-	for index, option := range c.options {
-		if comboboxOptionValue(option) != value {
-			continue
-		}
-		if option.Disabled {
-			return errorf(op, wenyi.StatusInvalidState, "combobox option is disabled")
-		}
-		sourceIndex = index
-		break
-	}
+	sourceIndex, sawDisabled := findComboboxOptionByValue(c.options, value)
 	if sourceIndex < 0 {
+		if sawDisabled {
+			return errorf(op, wenyi.StatusInvalidState, "combobox value matches only disabled options")
+		}
 		return errorf(op, wenyi.StatusNotFound, "combobox value does not match an option")
 	}
 	previousText := c.Input.Text()

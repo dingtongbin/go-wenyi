@@ -1514,14 +1514,25 @@ imports only the standard library, `pkg/wenyi` and `pkg/controller`.
   root, with initial `Value` or `SelectedIndex`, optional `Controlled
   Binding[string]`/`OnChange`/`OnError`, disabled option skipping, native
   selection metrics/label updates, Popup overlay options and explicit
-  trigger/root/overlay/list styling. `ComboboxOptions`/`PlainComboboxRecipe`/
+  trigger/root/overlay/list styling. Duplicate effective option values are
+  allowed: initial Value/Controlled lookup and SelectValue prefer the first
+  enabled match and return StatusInvalidState only when matching options exist
+  but all are disabled (missing initial values remain StatusInvalidArgument and
+  missing SelectValue lookups remain StatusNotFound); default Modal/FocusTrap
+  false and explicit Modal/FocusTrap true map to native OverlayLayer flags.
+  `ComboboxOptions`/`PlainComboboxRecipe`/
   `PlainOptionListRecipe`/`Combobox`/`NewCombobox` compose native Input trigger
   + Popup + List/DataProvider, filter options on demand from live native
   `Input.Text()` (case-insensitive Label/Value substring; no Go text state),
   show/hide the Popup for matches/no matches, update native Input text and
   controlled value on selection, expose `Text`/`SelectedValue`/`SelectIndex`/
   `SelectValue`, and keep Input/Popup/List native roles (no fabricated
-  combobox/listbox role). `Destroy` releases helper subscriptions and subtrees
+  combobox/listbox role). Duplicate effective values/Labels follow the same
+  first-enabled-match rule across initial Value/Controlled display,
+  SelectValue, SelectedValue and filtered SelectIndex, with all-disabled
+  matches returning StatusInvalidState (unmatched initial Value stays free-form,
+  missing SelectValue stays StatusNotFound), and Modal/FocusTrap map to native
+  layer flags. `Destroy` releases helper subscriptions and subtrees
   deterministically; all constructors validate options, strings, bounds,
   controlled initial state and same-scene related targets before node creation
   and clean up partial nodes on failure. Native limits (no native combobox
@@ -2620,7 +2631,12 @@ Coverage includes:
   SelectIndex/SelectValue including fallback Label and disabled/out-of-range/
   missing errors, Binding write error and OnChange panic routing, disabled
   trigger click, independent instances and nil wrapper/Destroy cleanup;
-  Combobox Input+Popup+DataProvider-List shape/custom recipes/root/overlay/list
+  duplicate effective-value coverage (disabled-first+enabled-second,
+  enabled-first, mixed Label/Value fallback, all-disabled errors, initial
+  Value/Controlled, SelectValue, SelectIndex, Combobox initial/SelectedValue/
+  SelectValue/typing/filtering/selection), plus Select/Combobox Modal/FocusTrap
+  true/false OverlayLayer modal/focus-trap/scroll/topmost flags and dismiss
+  policy assertions; Combobox Input+Popup+DataProvider-List shape/custom recipes/root/overlay/list
   defaults and state styles, trigger/a11y relations/return-focus handles,
   Input clear/click open, placement/layer/list geometry/surface pixel, live
   Input text filtering (empty query shows all, substring "fa"/"fo"/zero-match

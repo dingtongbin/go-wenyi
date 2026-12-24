@@ -28,8 +28,14 @@ type SelectOption struct {
 // Native selection changes write the selected option's Value (falling back to
 // Label) through Binding.Set with errors/panics routed to OnError. OnChange
 // receives the same selected value after native events and is panic-contained
-// with errors routed to OnError. The native List remains the selection
-// authority; no Go selection cache or outside/keyboard/positioning state exists.
+// with errors routed to OnError. Duplicate effective option values are allowed:
+// initial Value/Controlled resolution and SelectValue prefer the first enabled
+// match and return StatusInvalidState only when matching options exist but all
+// are disabled (missing initial values remain StatusInvalidArgument and missing
+// SelectValue lookups remain StatusNotFound); SelectIndex selects an exact
+// index and rejects disabled rows with StatusInvalidState. The native List
+// remains the selection authority; no Go selection cache or
+// outside/keyboard/positioning state exists.
 //
 // Recipe/BaseOptions style the Button trigger (Recipe precedence over
 // BaseOptions.Recipe; Style/TextStyle override resolved Base/Text);
@@ -222,18 +228,36 @@ func notifySelectionChange(onChange func(string), onError func(error), value str
 	onChange(value)
 }
 
-func resolveSelectInitialIndex(options []SelectOption, value string) (int, error) {
-	if value == "" {
-		return -1, nil
-	}
+// findSelectOptionByValue scans all options matching value by effective value
+// (Value when non-empty, otherwise Label). It returns the first enabled match
+// index (or -1) and whether any matching option was disabled, so callers can
+// prefer an enabled duplicate and report StatusInvalidState only when matches
+// exist but every match is disabled.
+func findSelectOptionByValue(options []SelectOption, value string) (int, bool) {
+	sawDisabled := false
 	for index, option := range options {
 		if selectOptionValue(option) != value {
 			continue
 		}
 		if option.Disabled {
-			return 0, errorf("components.NewSelect", wenyi.StatusInvalidState, "initial select value is disabled")
+			sawDisabled = true
+			continue
 		}
+		return index, sawDisabled
+	}
+	return -1, sawDisabled
+}
+
+func resolveSelectInitialIndex(options []SelectOption, value string) (int, error) {
+	if value == "" {
+		return -1, nil
+	}
+	index, sawDisabled := findSelectOptionByValue(options, value)
+	if index >= 0 {
 		return index, nil
+	}
+	if sawDisabled {
+		return 0, errorf("components.NewSelect", wenyi.StatusInvalidState, "initial select value matches only disabled options")
 	}
 	return 0, errorf("components.NewSelect", wenyi.StatusInvalidArgument, "initial select value does not match an option")
 }
@@ -649,21 +673,20 @@ func (s *Select) SelectIndex(index int) error {
 }
 
 // SelectValue selects the first enabled option whose Value (or Label fallback)
-// matches value through SelectIndex. Missing values return StatusNotFound and
-// disabled matches return StatusInvalidState.
+// matches value through SelectIndex, skipping disabled duplicates. Missing
+// values return StatusNotFound and values matching only disabled options return
+// StatusInvalidState.
 func (s *Select) SelectValue(value string) error {
 	const op = "components.Select.SelectValue"
 	if err := s.require(op); err != nil {
 		return err
 	}
-	for index, option := range s.options {
-		if selectOptionValue(option) != value {
-			continue
-		}
-		if option.Disabled {
-			return errorf(op, wenyi.StatusInvalidState, "select option is disabled")
-		}
+	index, sawDisabled := findSelectOptionByValue(s.options, value)
+	if index >= 0 {
 		return s.SelectIndex(index)
+	}
+	if sawDisabled {
+		return errorf(op, wenyi.StatusInvalidState, "select value matches only disabled options")
 	}
 	return errorf(op, wenyi.StatusNotFound, "select value does not match an option")
 }

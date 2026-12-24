@@ -109,6 +109,15 @@ All notable user-visible changes are documented here.
   independent instances; no demos, ABI headers/lock, dependencies, theme,
   pkg/wenyi or pkg/controller API changes.
 
+- Fixed T2.2e duplicate effective-value lookups in `pkg/components` Select and
+  Combobox: initial Value/Controlled resolution, SelectValue, SelectedValue
+  and filtered selection now scan all matching options, prefer the first enabled
+  match, and return StatusInvalidState only when matches exist but all are
+  disabled (missing statuses remain documented); added duplicate-value
+  regressions (disabled-first+enabled-second and enabled-first selection with
+  explicit Value and Label-fallback duplicates, all-disabled errors, typing/
+  filtering/selection) and Select/Combobox Modal/FocusTrap native
+  OverlayLayerFlagModal/OverlayLayerFlagFocusTrap/policy flag coverage.
 - Added T2.2e plain option base components to `pkg/components` using
   `pkg/wenyi` and `pkg/controller`: `MenuItem`/`MenuOptions`/`PlainMenuRecipe`/
   `Menu`/`NewMenu` wrap native ContextMenu + controller.Overlay with native

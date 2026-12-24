@@ -158,7 +158,12 @@
 // List selection/activation events update the native Button label/accessibility
 // name fallback, write Binding values and dismiss the Popup; disabled options
 // are skipped by pointer/keyboard and rejected by programmatic SelectIndex/
-// SelectValue. No Go outside/keyboard/positioning or selection state is cached.
+// SelectValue. Duplicate effective option values are allowed: initial
+// Value/Controlled resolution and SelectValue prefer the first enabled match
+// and return StatusInvalidState only when matching options exist but all are
+// disabled (missing initial values remain StatusInvalidArgument and missing
+// SelectValue lookups remain StatusNotFound). No Go outside/keyboard/positioning
+// or selection state is cached.
 //
 // Combobox composes a native Input trigger, native Popup overlay and native
 // List/DataProvider body. ComboboxOptions carries Options, initial Value/Text,
@@ -170,7 +175,12 @@
 // refresh rows and show/hide the Popup for matches/no matches. Selecting a row
 // updates native Input text to the Label, writes the selected effective value
 // through Binding/OnChange and dismisses the Popup; free typing only filters
-// and is not written to the binding. No combobox/listbox role is fabricated:
+// and is not written to the binding. Duplicate effective values and Labels are
+// allowed: initial Value/Controlled lookup, SelectValue and SelectedValue
+// prefer the first enabled match and return StatusInvalidState only when
+// matching options exist but all are disabled (unmatched initial Value remains
+// free-form display and missing SelectValue remains StatusNotFound); filtered
+// SelectIndex rejects disabled rows. No combobox/listbox role is fabricated:
 // Input keeps native TextInput, Popup Group and List List/ListItem roles with
 // native trigger HasPopup/Controls/Expanded relations. Menu, Select and
 // Combobox helper subscriptions and subtrees are released deterministically by
