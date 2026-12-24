@@ -13,11 +13,17 @@
 // globals, init hooks, registries, caches, timers, frame loops or second state
 // graph.
 //
-// Constructors return (*wenyi.Element, error) and validate their parent and
-// options before or through the public binding. Errors remain structured
-// *wenyi.Error values; failed constructors clean up any partially created node.
-// Element wrappers are non-owning views invalidated by Window.Close or
-// App.Close just like pkg/wenyi wrappers.
+// Constructors validate their parent and options before or through the public
+// binding and clean up partial native nodes on failure. Non-wrapper
+// constructors return (*wenyi.Element, error) (layout, text/icon, button,
+// radio and progress/spinner/badge), while NewField returns (*Field, error) and
+// NewForm returns (*Form, error). The controlled form constructors NewInput,
+// NewTextArea, NewCheckbox, NewToggle and NewSlider return
+// (*ControlledElement, error), and NewRadioGroup returns (*RadioGroup, error).
+// ControlledElement embeds *wenyi.Element; ControlledElement and RadioGroup
+// expose deterministic Close/Destroy cleanup (see Controlled values below).
+// Errors remain structured *wenyi.Error values. Element wrappers are non-owning
+// views invalidated by Window.Close or App.Close just like pkg/wenyi wrappers.
 //
 // # Explicit styling, no theme
 //
@@ -39,4 +45,22 @@
 // Validate). It caches no value and runs no refresh loop; callers keep state in
 // their application/native Store and pass bindings explicitly where needed.
 // Native component state remains authoritative for uncontrolled components.
+// Controlled constructors read their binding once at construction and write
+// through Binding.Set on committed native semantic events; callback errors and
+// recovered callback panics are converted to structured errors and routed to an
+// optional OnError handler (constructor-time initial-read errors/panics are
+// returned synchronously). Input, TextArea, Checkbox, Toggle and Slider
+// constructors return *ControlledElement, which embeds *wenyi.Element and adds
+// nil-safe idempotent Close/Destroy methods that close helper subscriptions and
+// destroy the native element/subtree. RadioGroup exposes equivalent
+// Close/Destroy methods. Without Close/Destroy, App/scene teardown releases all
+// tracked subscriptions as before.
+//
+// # Plain controls and composition
+//
+// Input, TextArea, Checkbox, Toggle, Radio, RadioGroup, Slider and feedback
+// constructors map only public native component properties, relations and
+// layout containers. Field and Form are plain layout compositions with native
+// semantic accessibility relations; they add no validation rule engine, form
+// runtime, timer loop or second state graph.
 package components
