@@ -209,6 +209,30 @@ func (e *Element) App() *App {
 	return e.app
 }
 
+// SameScene reports whether e and other are live non-owning element wrappers
+// for the same App, Window scene and native scene context. It compares scene
+// identity rather than component handles: numeric handles are only meaningful
+// within one scene and cannot prove ownership across windows or Apps. Nil,
+// uninitialized, stale, destroyed or closed-window wrappers and elements from
+// another window/scene or App return false. This is a pure Go identity check
+// over already-validated public wrappers (aside from the native liveness checks
+// already performed by Valid); it allocates no shadow state and adds no C ABI.
+func (e *Element) SameScene(other *Element) bool {
+	if e == nil || other == nil {
+		return false
+	}
+	if e.app == nil || other.app == nil || e.app != other.app {
+		return false
+	}
+	if e.scene == nil || other.scene == nil || e.scene != other.scene {
+		return false
+	}
+	if e.ctx == nil || e.ctx != other.ctx {
+		return false
+	}
+	return e.Valid() && other.Valid()
+}
+
 // TypeID returns the WY_TYPE_* id recorded for this element.
 func (e *Element) TypeID() uint32 {
 	if e == nil {
