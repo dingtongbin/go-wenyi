@@ -16,6 +16,10 @@ headers and no second UI runtime.
   layouts, Text/Label, Icon and Button/IconButton recipes/options over the
   public `pkg/wenyi` API; explicit Palette/Recipe/StateStyles values only, no
   theme and no second runtime
+- Thin mechanism controllers: `controller` (`pkg/controller/`, imported as
+  `github.com/dingtongbin/go-wenyi/pkg/controller`) - non-owning overlay/
+  trigger/focus-composite/presence controllers over live native mechanisms
+  with no cached state, timers, registries or second runtime
 - Framework service packages: `config` (`config/`) and `i18n` (`i18n/`) - optional
   Go-side application configuration/localization services over the public
   runtime Store, outside the wenyi core C ABI
@@ -245,6 +249,11 @@ buffers are copied before returning to Go.
 │   ├── canvas.go                      Canvas node + CanvasDraw retained display-list API
 │   ├── registry.go                    per-App Kit / ComponentDef registry
 │   └── *_test.go                      loader/layout/app/element/events/canvas/registry/runtime tests
+├── pkg/controller/                    thin mechanism controllers over pkg/wenyi (no cached state/timers)
+│   ├── doc.go, helpers.go             boundary/ownership contract, structured error/property helpers
+│   ├── overlay.go, trigger.go         overlay layer/placement/dismiss/events and trigger lifecycle
+│   ├── focus.go, presence.go          FocusScope composite/selection and presence lifecycle
+│   └── *_test.go                      real-DLL overlay/trigger/focus/presence tests
 ├── pkg/components/                    plain base components/recipes over pkg/wenyi (no Theme/runtime)
 │   ├── doc.go, style.go, options.go   explicit Palette/Recipe/StateStyles/BaseOptions and Apply
 │   ├── a11y.go, control.go            a11y relation helpers, Binding/BindNative, ControlledElement cleanup
@@ -1442,6 +1451,76 @@ timers or second runtime. It imports only the standard library and `pkg/wenyi`.
   queries/validation/cleanup/pixels; no demos, ABI header/lock, dependencies,
   theme or Go timers/runtime were changed.
 
+### Thin mechanism controllers (pkg/controller)
+
+`pkg/controller` is the T2.3a thin controller layer over live native wenyi
+mechanisms. It imports only the standard library and `pkg/wenyi`; it never
+imports `pkg/components`, `internal/cabi`, config, i18n, examples or downstream
+kits. It keeps no package globals, `init` hooks, caches, registries, timers,
+tickers, frame loops, keyboard/focus dispatch logic, theme or second runtime,
+and adds no C ABI/header/lock or `pkg/wenyi` public API changes. Controllers
+are non-owning views over live elements: every query reads native state, every
+action delegates to the native mechanism, related targets are validated with
+`Element.SameScene`, wrong-thread/stale/nil calls return structured
+`*wenyi.Error` values, and every event method returns a caller-managed
+`*wenyi.Subscription` (`Subscription.Close` is idempotent and releases the Go
+callback; App/scene close also releases subscriptions). Constructors allocate
+no hidden subscription or cleanup resource, so controllers need no
+`Close`/`Destroy`.
+
+- **Overlay** (`NewOverlay(el)` wraps a live overlay component: Popup, Modal,
+  Tooltip, Notification or ContextMenu; non-overlay components preserve
+  `StatusNotFound`): `Show`, `Hide`, `Dismiss` and
+  `DismissWithReason(wenyi.OverlayDismissReason)` delegate native actions;
+  `OpenState`, `OverlayLayer`, `OverlayPlacement`, `LastDismissReason` and
+  `OverlayInert` read live native state. Same-scene target setters/getters:
+  `SetAnchor`/`AnchorHandle`, `SetTrigger`/`TriggerHandle`,
+  `AttachTrigger`/`DetachTrigger`, `SetReturnFocus`/`ReturnFocusHandle`,
+  `SetReturnFocusFallback`/`ReturnFocusFallbackHandle`. Explicit native
+  property setters/getters: `SetPlacement`/`PlacementPreference`,
+  `SetOffset`/`SetOffsetX`/`SetOffsetY`/`OffsetX`/`OffsetY`,
+  `SetCollisionPadding`/`CollisionPadding`, `SetArrowSize`/`ArrowSize`,
+  `SetMatchAnchorWidth`/`MatchAnchorWidth`, `SetOverlayRTL`/`OverlayRTL`,
+  `SetOverlayZ`/`OverlayZ`, `SetCloseOnEscape`/`CloseOnEscape`,
+  `SetCloseOnBackdrop`/`CloseOnBackdrop`,
+  `SetCloseOnFocusLoss`/`CloseOnFocusLoss`, `SetScrollLock`/`ScrollLock`,
+  `SetModal`/`Modal`, `SetFocusTrap`/`FocusTrap`. Events:
+  `OnDismissRequested` (callback returns true to veto via native
+  `SubscribeResult`/`EventStop`), `OnDismissed`, `OnTriggerChanged`,
+  `OnOpened`, `OnClosed`, `OnShown` and `OnHidden`. No Go open/order/placement
+  or dismissal state machine is kept.
+- **Trigger** (`NewTrigger(overlay, trigger)`): pairs a live overlay with a
+  live, same-scene, non-self trigger without mutating attachment in the
+  constructor. `Attach`, `Detach`, `Handle`, `Attached`, `State` (live
+  `TriggerState` with overlay handle/open/layer flags, native trigger handle,
+  attached/live state and trigger a11y flags/controls) and `OnTriggerChanged`
+  delegate to native trigger actions/events. The native mechanism owns
+  activation/toggle dismissal and accessibility wiring; there is no Go click
+  registry or keyboard logic.
+- **Focus** (`NewFocus(scope)` wraps a live FocusScope): `CompositeState`,
+  `CompositeItem(index)` and `SetItemKey`; property getters/setters
+  `Orientation`/`SetOrientation`, `Loop`/`SetLoop`,
+  `SelectionMode`/`SetSelectionMode`, `FollowFocus`/`SetFollowFocus`,
+  `FollowSelection`/`SetFollowSelection`, `RTL`/`SetRTL`,
+  `TypeaheadEnabled`/`SetTypeahead`, `PageStride`/`SetPageStride`,
+  `ActiveIndex`/`SetActiveIndex`; actions `SetActive`, `Home`, `End`,
+  `PageUp`, `PageDown`, `Typeahead(text)`, `Select(index[, mode])`,
+  `SelectAll` and `ClearSelection`; events `OnActiveChanged` and
+  `OnSelectionChanged`. Native invalid/disabled/hidden/out-of-range validation
+  and active/selection events remain authoritative with no cached selection or
+  key dispatch.
+- **Presence** (`NewPresence(el)` wraps a live component): `PresenceState` and
+  `PresencePhase`; `Show`/`Hide` native actions; `SetEnterMS`/`EnterMS`,
+  `SetExitMS`/`ExitMS`, `SetHideOnExit`/`HideOnExit` and atomic
+  `Configure(enterMS, exitMS, hideOnExit)`; events `OnPhaseChanged`,
+  `OnEnterCompleted` and `OnExitCompleted` wrap native presence. Timed
+  transitions advance only through native frame scheduling (`App.Frame`/
+  `Window.Run`/`Commit`), never Go timers/ticks; `hide-on-exit=false` preserves
+  node visibility across the hidden phase as native configured.
+- Controlled/uncontrolled adapters remain `pkg/components.Binding`/
+  `BindNative` and `pkg/wenyi` AppStore bindings; no `state.go` or second
+  controlled-value runtime is added.
+
 ### T1 overlay, composite, presence, slot and a11y mechanisms
 
 All new error-returning `Element` wrappers preflight owner-thread confinement
@@ -2428,6 +2507,19 @@ Coverage includes:
   handle collision rejection, callback panic recovery and routed
   errors; and rendered pixel smoke checks for controls, feedback and fields
   with independent per-instance palettes and no mutable package state;
+- thin mechanism controllers (`pkg/controller`): real-DLL tests (headless plus
+  a hidden native two-window scene regression) cover overlay constructor/
+  property validation and native errors, atomic offset validation, same-scene
+  anchor/trigger/return-focus rejection of foreign-App/cross-window/stale
+  targets and colliding headless handles, show/hide/dismiss with explicit
+  reasons/veto/events/layer/placement/flags/property getters, subscription
+  cleanup/idempotence/closed-window/nil/wrong-thread errors; trigger pairing/
+  attach/detach/replace/destroy/pointer-toggle/state/events/cross-window
+  rejection; FocusScope live state/item queries, configuration, active/nav/
+  typeahead/selection actions, disabled/hidden/out-of-range validation,
+  active/selection events, same-scene item keys and cleanup; presence timed/
+  immediate transitions via `App.Frame`, atomic `Configure`, hide-on-exit
+  configuration/events/cleanup; no skips or package-global/hidden state;
 - automatic ABI drift guard against the sibling/env wenyi checkout:
   `TestWenyiLockedLayoutDrift` compares 67 mirrored `internal/cabi` public
   records (including `wy_window_backdrop_desc`/`wy_window_backdrop_state`,
