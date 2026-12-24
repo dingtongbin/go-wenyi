@@ -1339,7 +1339,7 @@ timers or second runtime. It imports only the standard library and `pkg/wenyi`.
   textures, which replace visible glyph rendering; the wrapper glyph child is
   removed through public tree APIs so no empty Label node is exposed in
   accessibility snapshots, while `Glyph` remains the accessible-name fallback
-  when `Label` is empty. All constructors return
+  when `Label` is empty. Both button constructors return
   `(*wenyi.Element, error)` with pre-mutation string/role validation,
   structured native errors, and cleanup of partial nodes on failure.
 - **Form controls and feedback (T2.2b)**: `InputRecipe` (`PlainInputRecipe`,
@@ -1377,9 +1377,10 @@ timers or second runtime. It imports only the standard library and `pkg/wenyi`.
   `NewCheckbox`, `NewToggle` and `NewSlider` return `*ControlledElement`
   (embedding `*wenyi.Element` with nil-safe idempotent `Close`/`Destroy` that
   close helper event subscriptions and destroy the native element/subtree);
-  `RadioGroup` has equivalent `Close`/`Destroy`. Use `wrapper.Element` when an
-  API such as `Field.AttachControl` requires `*wenyi.Element`; without
-  Close/Destroy, App/scene teardown still releases tracked subscriptions.
+  `NewRadioGroup` returns `*RadioGroup`, which has equivalent `Close`/`Destroy`.
+  Use `wrapper.Element` when an API such as `Field.AttachControl` requires
+  `*wenyi.Element`; without Close/Destroy, App/scene teardown still releases
+  tracked subscriptions.
   Controlled `Binding.Value`/`Set` recover Read/Validate/Write panics into
   structured `StatusInvalidState` errors: constructor initial-read panics are
   returned synchronously, and event-time errors/panics route to `OnError`.
