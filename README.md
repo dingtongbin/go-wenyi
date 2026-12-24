@@ -13,8 +13,9 @@ headers and no second UI runtime.
   `github.com/dingtongbin/go-wenyi/pkg/wenyi`)
 - Plain base component package: `components` (`pkg/components/`, imported as
   `github.com/dingtongbin/go-wenyi/pkg/components`) - source-owned plain
-  layouts, Text/Label, Icon and Button/IconButton recipes/options over the
-  public `pkg/wenyi` API; explicit Palette/Recipe/StateStyles values only, no
+  layouts, Text/Label, Icon/Button recipes, form/data/feedback controls and
+  Popup/Dialog/Popover/Sheet overlay compounds over the public `pkg/wenyi` +
+  `pkg/controller` APIs; explicit Palette/Recipe/StateStyles values only, no
   theme and no second runtime
 - Thin mechanism controllers: `controller` (`pkg/controller/`, imported as
   `github.com/dingtongbin/go-wenyi/pkg/controller`) - non-owning overlay/
@@ -254,7 +255,7 @@ buffers are copied before returning to Go.
 │   ├── overlay.go, trigger.go         overlay layer/placement/dismiss/events and trigger lifecycle
 │   ├── focus.go, presence.go          FocusScope composite/selection and presence lifecycle
 │   └── *_test.go                      real-DLL overlay/trigger/focus/presence tests
-├── pkg/components/                    plain base components/recipes over pkg/wenyi (no Theme/runtime)
+├── pkg/components/                    plain base components/recipes over pkg/wenyi+controller (no Theme/runtime)
 │   ├── doc.go, style.go, options.go   explicit Palette/Recipe/StateStyles/BaseOptions and Apply
 │   ├── a11y.go, control.go            a11y relation helpers, Binding/BindNative, ControlledElement cleanup
 │   ├── layout.go, text.go             Stack/Box/Row/Column/Spacer/Divider/ScrollArea/ScrollBar, Text/Label
@@ -262,7 +263,10 @@ buffers are copied before returning to Go.
 │   ├── input.go, choice.go            Input/TextArea, Checkbox/Toggle/Radio/RadioGroup + recipes/controlled bindings
 │   ├── slider.go, progress.go         Slider, Progress, Spinner, Badge explicit controls/feedback
 │   ├── field.go, form.go              plain Field/Form layout, a11y relations, invalid/required/error state
-│   └── *_test.go                      real-DLL headless constructor/style/a11y/binding/layout/form/render tests
+│   ├── data.go, toast.go, tooltip.go  Table, Toast, Tooltip wrappers and recipes
+│   ├── popup.go, dialog.go            Popup and Dialog overlays over controller.Overlay/native Popup
+│   ├── popover.go, sheet.go           Popover and edge-mapped Sheet compounds
+│   └── *_test.go                      real-DLL headless constructor/style/a11y/binding/layout/overlay/render tests
 ├── config/                            Go-side config service (schema/layers/reload/watch/bind over native Store)
 ├── i18n/                              Go-side i18n service (locales/catalogs/plural/format over native Store)
 ├── internal/cabi/                     public C structs/constants, purego API tables (app_api/app_types), loader
@@ -1308,9 +1312,10 @@ Construction, placement, offset and property errors are structured.
 
 ### Plain base components (pkg/components)
 
-`pkg/components` is a source-owned plain base layer over `pkg/wenyi` with an
-additive public API and no theme, package globals, `init` hooks, registries,
-timers or second runtime. It imports only the standard library and `pkg/wenyi`.
+`pkg/components` is a source-owned plain base layer over `pkg/wenyi` and the
+thin `pkg/controller` mechanism helpers, with an additive public API and no
+theme, package globals, `init` hooks, registries, timers or second runtime. It
+imports only the standard library, `pkg/wenyi` and `pkg/controller`.
 
 - **Explicit styling**: `Palette` (with `PlainPalette()` returning a fresh
   browser-like neutral value), `StateStyles` (`Hover`, `Pressed`, `Focus`,
@@ -1450,6 +1455,45 @@ timers or second runtime. It imports only the standard library and `pkg/wenyi`.
   Tooltip anchor delay/hover auto-hide/placement/T1 overlay
   queries/validation/cleanup/pixels; no demos, ABI header/lock, dependencies,
   theme or Go timers/runtime were changed.
+
+- **Overlay compound base components (T2.2d)**: `Popup` wraps native Popup
+  (30) and `controller.Overlay`. `PopupOptions` covers `Anchor`, `Trigger`,
+  `Placement`, `OffsetX`/`OffsetY`, `CollisionPadding`, `ArrowSize`,
+  `MatchAnchorWidth`, `OverlayRTL`, `OverlayZ`, `CloseOnEscape`,
+  `CloseOnBackdrop`, `CloseOnFocusLoss`, `ScrollLock`, `Modal`, `FocusTrap`,
+  `ReturnFocus`, `ReturnFocusFallback`, explicit `Recipe` and `BaseOptions`.
+  `NewPopup` validates values and same-scene related elements before node
+  creation, applies the recipe and controller properties, and destroys partial
+  nodes on failure; methods (`Show`/`Hide`/`Dismiss`/`DismissWithReason`,
+  `OpenState`, `OverlayLayer`, `OverlayPlacement`, `LastDismissReason`,
+  `OverlayInert`, anchor/trigger wrappers and all event subscriptions) return
+  caller-managed subscriptions and keep no open/order/placement/dismiss cache.
+  `DialogOptions` (`Title`, `Description`, optional `Trigger`/`Anchor`,
+  modal/close/focus/scroll/focus-return options, Content `Recipe`/`BaseOptions`,
+  `OverlayBaseOptions`, Header/Body/Footer/Title/Description `BaseOptions`)
+  builds `Dialog{Root,Overlay,Popup,Content,Header,Body,Footer,Title,Description}`
+  over native Popup anchored by default to parent with native Center placement.
+  Its root defaults to public `A11yRoleDialog`, uses Title/Description as
+  name/description fallbacks, sets native `labelled_by`/`described_by` when
+  non-empty, hides empty Title/Description nodes, and leaves arbitrary content
+  to callers under `Body` (Footer/Header hosts also available). `PopoverOptions`
+  (Trigger/Anchor, placement/offsets/collision/arrow/match-width/RTL/z, close/
+  modal/focus/scroll/return-focus options, Content `Recipe`/`BaseOptions`,
+  `OverlayBaseOptions`) builds `Popover` embedding `*Popup` with `Root`/`Content`
+  native views, native trigger toggle/placement and arbitrary Content children.
+  `SheetOptions` adds `SheetSide` (`SheetTop`/`SheetRight`/`SheetBottom`/
+  `SheetLeft` mapped to native TopStart/RightStart/BottomStart/LeftStart
+  placement preferences), optional `Width`/`Height` overrides, optional
+  `Anchor` (default parent), offsets, trigger and the same compound parts;
+  `Sheet` embeds `*Dialog` plus `Side`, with `PlainSheetRecipe` explicit
+  360x200/320x360 defaults. Native Popup has no edge-docked stretch layout, so
+  Sheet Side selects native placement around its anchor and native clamping
+  resolves the final rect; no custom placement math, slide transform, presence
+  animation or timer exists. All overlay compounds validate before creation,
+  destroy partial nodes on failure, retain no hidden subscriptions/timers/open
+  state, and use native Popup roles/props/events. Menu/Select/Combobox remain
+  pending next-slice work; no demos, ABI header/lock, dependencies, theme or
+  platform runtime were added.
 
 ### Thin mechanism controllers (pkg/controller)
 
@@ -2507,6 +2551,21 @@ Coverage includes:
   handle collision rejection, callback panic recovery and routed
   errors; and rendered pixel smoke checks for controls, feedback and fields
   with independent per-instance palettes and no mutable package state;
+- overlay compound base components (`pkg/components` T2.2d): real-DLL
+  headless tests cover Popup/Dialog/Popover/Sheet constructor validation (nil/
+  stale parents, placement/offset/collision/arrow/finite bounds, title/
+  description/debug/a11y strings, invalid roles, cross-window colliding
+  handles, foreign-App/stale related targets), no leaked parent nodes or
+  trigger mutation on failure, explicit recipes/state styles/part overrides/
+  debug names/modal a11y flags, Dialog root A11yRoleDialog with
+  labelled_by/described_by and hidden empty Title/Description, arbitrary body/
+  content child hosts and pointer activation, trigger attachment/a11y/controls/
+  detach, native Show/Hide/Dismiss/DismissWithReason/veto/reason/policy events,
+  OpenState/OverlayLayer/OverlayPlacement flags and geometry, Sheet all four
+  side-to-placement mappings/edge geometry and default anchor/recipe sizing,
+  nil wrapper errors, subscription cleanup/idempotence, closed-window stale
+  errors and rendered pixel smoke checks; no Go timers, open-state caches or
+  global state;
 - thin mechanism controllers (`pkg/controller`): real-DLL tests (headless plus
   a hidden native two-window scene regression) cover overlay constructor/
   property validation and native errors, atomic offset validation, same-scene
