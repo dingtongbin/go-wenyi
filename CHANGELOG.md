@@ -85,6 +85,31 @@ All notable user-visible changes are documented here.
   Toast Trigger/Tooltip Anchor handles; no demos, ABI headers/lock,
   dependencies, theme, package globals, Go timers or second runtime changed.
 
+- Added T2.2d overlay compound base components to `pkg/components` using
+  `pkg/wenyi` and `pkg/controller`: `PopupOptions`/`PlainPopupRecipe`/`Popup`/
+  `NewPopup` over native Popup with anchor/trigger/placement/offsets/collision/
+  arrow/match-width/RTL/z/close/focus/scroll/modal/return-focus options and
+  thin controller-backed actions, queries, trigger/anchor helpers and
+  caller-managed subscriptions; `DialogOptions`/`PlainDialogRecipe`/`Dialog`/
+  `NewDialog` composing a parent-anchored centered Popup with Content panel,
+  Header/Title/Description, arbitrary Body host and Footer, explicit per-part
+  Recipe/BaseOptions, A11yRoleDialog default/name-description fallbacks and
+  labelled_by/described_by relations; `PopoverOptions`/`PlainPopoverRecipe`/
+  `Popover`/`NewPopover` composing Popup with trigger/anchor placement and
+  Content child host; `SheetSide`/`SheetOptions`/`PlainSheetRecipe`/`Sheet`/
+  `NewSheet` mapping Top/Right/Bottom/Left to native Popup placement
+  preferences with optional Width/Height, parent-default anchor, edge geometry
+  and native placement limitations documented. All compounds validate
+  options/strings/related elements before node creation, destroy partial nodes
+  on failure, keep no open/placement/dismiss/focus state, timers, animation
+  runtime, click/keyboard registries, globals or second runtime. Real-DLL
+  headless tests cover validation/no-leak cleanup, recipes/state styles,
+  a11y/relations, arbitrary content hosts, trigger/policy/veto events, layer/
+  placement/flags, Sheet side geometry/defaults, subscriptions, pixels and
+  independent instances; no demos, ABI headers/lock, dependencies, theme,
+  pkg/wenyi or pkg/controller API changes. Menu/Select/Combobox and T2.3b
+  examples remain pending.
+
 - Added the thin mechanism controller package `pkg/controller` (T2.3a) over
   `pkg/wenyi`: `Overlay` (`NewOverlay`) wraps live overlay components for
   show/hide/dismiss with explicit native dismiss reasons, vetoable
