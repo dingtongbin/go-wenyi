@@ -573,152 +573,152 @@ func TestChoiceValidationAndCleanup(t *testing.T) {
 
 	invalid := []struct {
 		name     string
-		call     func() (*wenyi.Element, error)
+		call     func() (any, error)
 		status   wenyi.Status
 		matchErr error
 	}{
-		{"checkbox nil parent", func() (*wenyi.Element, error) {
+		{"checkbox nil parent", func() (any, error) {
 			return NewCheckbox(nil, CheckboxOptions{Label: "x"})
 		}, wenyi.StatusInvalidHandle, nil},
-		{"checkbox label NUL", func() (*wenyi.Element, error) {
+		{"checkbox label NUL", func() (any, error) {
 			return NewCheckbox(root, CheckboxOptions{Label: "bad\x00label"})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"checkbox label invalid UTF-8", func() (*wenyi.Element, error) {
+		{"checkbox label invalid UTF-8", func() (any, error) {
 			return NewCheckbox(root, CheckboxOptions{Label: string([]byte{0xff})})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"checkbox debug NUL", func() (*wenyi.Element, error) {
+		{"checkbox debug NUL", func() (any, error) {
 			return NewCheckbox(root, CheckboxOptions{
 				Label: "x", BaseOptions: BaseOptions{DebugName: "bad\x00debug"},
 			})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"checkbox a11y invalid UTF-8", func() (*wenyi.Element, error) {
+		{"checkbox a11y invalid UTF-8", func() (any, error) {
 			return NewCheckbox(root, CheckboxOptions{
 				Label: "x", BaseOptions: BaseOptions{A11y: A11yOptions{Name: string([]byte{0xff})}},
 			})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"checkbox control size", func() (*wenyi.Element, error) {
+		{"checkbox control size", func() (any, error) {
 			return NewCheckbox(root, CheckboxOptions{Label: "x", Recipe: &badRecipe})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"checkbox indicator size", func() (*wenyi.Element, error) {
+		{"checkbox indicator size", func() (any, error) {
 			return NewCheckbox(root, CheckboxOptions{Label: "x", Recipe: &badIndicatorSize})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"checkbox track size", func() (*wenyi.Element, error) {
+		{"checkbox track size", func() (any, error) {
 			return NewCheckbox(root, CheckboxOptions{Label: "x", Recipe: &badTrackSize})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"checkbox thumb size", func() (*wenyi.Element, error) {
+		{"checkbox thumb size", func() (any, error) {
 			return NewCheckbox(root, CheckboxOptions{Label: "x", Recipe: &badThumbSize})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"checkbox invalid style", func() (*wenyi.Element, error) {
+		{"checkbox invalid style", func() (any, error) {
 			return NewCheckbox(root, CheckboxOptions{
 				Label: "x", BaseOptions: BaseOptions{
 					Style: stylePtr(wenyi.NewStyle().Width(float32(math.NaN()))),
 				},
 			})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"checkbox controlled write nil", func() (*wenyi.Element, error) {
+		{"checkbox controlled write nil", func() (any, error) {
 			binding := Binding[bool]{Read: func() (bool, error) { return false, nil }}
 			return NewCheckbox(root, CheckboxOptions{Label: "x", Controlled: &binding})
 		}, wenyi.StatusInvalidState, nil},
-		{"checkbox controlled read nil", func() (*wenyi.Element, error) {
+		{"checkbox controlled read nil", func() (any, error) {
 			binding := Binding[bool]{Write: func(bool) error { return nil }}
 			return NewCheckbox(root, CheckboxOptions{Label: "x", Controlled: &binding})
 		}, wenyi.StatusInvalidState, nil},
-		{"checkbox controlled read error", func() (*wenyi.Element, error) {
+		{"checkbox controlled read error", func() (any, error) {
 			binding := Binding[bool]{
 				Read:  func() (bool, error) { return false, sentinel },
 				Write: func(bool) error { return nil },
 			}
 			return NewCheckbox(root, CheckboxOptions{Label: "x", Controlled: &binding})
 		}, 0, sentinel},
-		{"toggle nil parent", func() (*wenyi.Element, error) {
+		{"toggle nil parent", func() (any, error) {
 			return NewToggle(nil, ToggleOptions{Label: "x"})
 		}, wenyi.StatusInvalidHandle, nil},
-		{"toggle label NUL", func() (*wenyi.Element, error) {
+		{"toggle label NUL", func() (any, error) {
 			return NewToggle(root, ToggleOptions{Label: "bad\x00label"})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"toggle debug NUL", func() (*wenyi.Element, error) {
+		{"toggle debug NUL", func() (any, error) {
 			return NewToggle(root, ToggleOptions{
 				Label: "x", BaseOptions: BaseOptions{DebugName: "bad\x00debug"},
 			})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"toggle recipe invalid", func() (*wenyi.Element, error) {
+		{"toggle recipe invalid", func() (any, error) {
 			return NewToggle(root, ToggleOptions{Label: "x", Recipe: &badThumbSize})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"toggle invalid style", func() (*wenyi.Element, error) {
+		{"toggle invalid style", func() (any, error) {
 			return NewToggle(root, ToggleOptions{
 				Label: "x", BaseOptions: BaseOptions{
 					Style: stylePtr(wenyi.NewStyle().Height(float32(math.Inf(1)))),
 				},
 			})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"toggle controlled write nil", func() (*wenyi.Element, error) {
+		{"toggle controlled write nil", func() (any, error) {
 			binding := Binding[bool]{Read: func() (bool, error) { return false, nil }}
 			return NewToggle(root, ToggleOptions{Label: "x", Controlled: &binding})
 		}, wenyi.StatusInvalidState, nil},
-		{"toggle controlled read error", func() (*wenyi.Element, error) {
+		{"toggle controlled read error", func() (any, error) {
 			binding := Binding[bool]{
 				Read:  func() (bool, error) { return false, sentinel },
 				Write: func(bool) error { return nil },
 			}
 			return NewToggle(root, ToggleOptions{Label: "x", Controlled: &binding})
 		}, 0, sentinel},
-		{"radio nil parent", func() (*wenyi.Element, error) {
+		{"radio nil parent", func() (any, error) {
 			return NewRadio(nil, RadioOptions{Label: "x"})
 		}, wenyi.StatusInvalidHandle, nil},
-		{"radio label NUL", func() (*wenyi.Element, error) {
+		{"radio label NUL", func() (any, error) {
 			return NewRadio(root, RadioOptions{Label: "bad\x00label"})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"radio a11y description invalid UTF-8", func() (*wenyi.Element, error) {
+		{"radio a11y description invalid UTF-8", func() (any, error) {
 			return NewRadio(root, RadioOptions{
 				Label: "x", BaseOptions: BaseOptions{
 					A11y: A11yOptions{Description: string([]byte{0xff})},
 				},
 			})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"radio recipe invalid", func() (*wenyi.Element, error) {
+		{"radio recipe invalid", func() (any, error) {
 			return NewRadio(root, RadioOptions{Label: "x", Recipe: &badRecipe})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"radio invalid style", func() (*wenyi.Element, error) {
+		{"radio invalid style", func() (any, error) {
 			return NewRadio(root, RadioOptions{
 				Label: "x", BaseOptions: BaseOptions{
 					Style: stylePtr(wenyi.NewStyle().Width(float32(math.Inf(-1)))),
 				},
 			})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"radio group nil parent", func() (*wenyi.Element, error) {
+		{"radio group nil parent", func() (any, error) {
 			_, err := NewRadioGroup(nil, RadioGroupOptions{Options: []RadioItem{{Label: "x"}}})
 			return nil, err
 		}, wenyi.StatusInvalidHandle, nil},
-		{"radio group empty", func() (*wenyi.Element, error) {
+		{"radio group empty", func() (any, error) {
 			_, err := NewRadioGroup(root, RadioGroupOptions{})
 			return nil, err
 		}, wenyi.StatusInvalidArgument, nil},
-		{"radio group gap negative", func() (*wenyi.Element, error) {
+		{"radio group gap negative", func() (any, error) {
 			_, err := NewRadioGroup(root, RadioGroupOptions{
 				Gap: -1, Options: []RadioItem{{Label: "x"}},
 			})
 			return nil, err
 		}, wenyi.StatusInvalidArgument, nil},
-		{"radio group gap NaN", func() (*wenyi.Element, error) {
+		{"radio group gap NaN", func() (any, error) {
 			_, err := NewRadioGroup(root, RadioGroupOptions{
 				Gap: float32(math.NaN()), Options: []RadioItem{{Label: "x"}},
 			})
 			return nil, err
 		}, wenyi.StatusInvalidArgument, nil},
-		{"radio group debug NUL", func() (*wenyi.Element, error) {
+		{"radio group debug NUL", func() (any, error) {
 			_, err := NewRadioGroup(root, RadioGroupOptions{
 				Options:     []RadioItem{{Label: "x"}},
 				BaseOptions: BaseOptions{DebugName: "bad\x00debug"},
 			})
 			return nil, err
 		}, wenyi.StatusInvalidArgument, nil},
-		{"radio group item label NUL", func() (*wenyi.Element, error) {
+		{"radio group item label NUL", func() (any, error) {
 			_, err := NewRadioGroup(root, RadioGroupOptions{
 				Options: []RadioItem{{Label: "bad\x00label"}},
 			})
 			return nil, err
 		}, wenyi.StatusInvalidArgument, nil},
-		{"radio group item base invalid", func() (*wenyi.Element, error) {
+		{"radio group item base invalid", func() (any, error) {
 			_, err := NewRadioGroup(root, RadioGroupOptions{
 				Options: []RadioItem{{
 					Label: "x", BaseOptions: BaseOptions{DebugName: "bad\x00debug"},
@@ -726,13 +726,13 @@ func TestChoiceValidationAndCleanup(t *testing.T) {
 			})
 			return nil, err
 		}, wenyi.StatusInvalidArgument, nil},
-		{"radio group item recipe invalid", func() (*wenyi.Element, error) {
+		{"radio group item recipe invalid", func() (any, error) {
 			_, err := NewRadioGroup(root, RadioGroupOptions{
 				Options: []RadioItem{{Label: "x", Recipe: &badIndicatorSize}},
 			})
 			return nil, err
 		}, wenyi.StatusInvalidArgument, nil},
-		{"radio group invalid root style", func() (*wenyi.Element, error) {
+		{"radio group invalid root style", func() (any, error) {
 			_, err := NewRadioGroup(root, RadioGroupOptions{
 				Options: []RadioItem{{Label: "x"}},
 				BaseOptions: BaseOptions{
@@ -741,7 +741,7 @@ func TestChoiceValidationAndCleanup(t *testing.T) {
 			})
 			return nil, err
 		}, wenyi.StatusInvalidArgument, nil},
-		{"radio group item invalid style cleanup", func() (*wenyi.Element, error) {
+		{"radio group item invalid style cleanup", func() (any, error) {
 			_, err := NewRadioGroup(root, RadioGroupOptions{
 				Options: []RadioItem{{
 					Label: "x",
@@ -752,14 +752,14 @@ func TestChoiceValidationAndCleanup(t *testing.T) {
 			})
 			return nil, err
 		}, wenyi.StatusInvalidArgument, nil},
-		{"radio group controlled write nil", func() (*wenyi.Element, error) {
+		{"radio group controlled write nil", func() (any, error) {
 			binding := Binding[int64]{Read: func() (int64, error) { return 0, nil }}
 			_, err := NewRadioGroup(root, RadioGroupOptions{
 				Options: []RadioItem{{Label: "x"}}, Controlled: &binding,
 			})
 			return nil, err
 		}, wenyi.StatusInvalidState, nil},
-		{"radio group controlled read error", func() (*wenyi.Element, error) {
+		{"radio group controlled read error", func() (any, error) {
 			binding := Binding[int64]{
 				Read:  func() (int64, error) { return 0, sentinel },
 				Write: func(int64) error { return nil },
@@ -769,7 +769,7 @@ func TestChoiceValidationAndCleanup(t *testing.T) {
 			})
 			return nil, err
 		}, 0, sentinel},
-		{"radio group controlled index high", func() (*wenyi.Element, error) {
+		{"radio group controlled index high", func() (any, error) {
 			binding := Binding[int64]{
 				Read:  func() (int64, error) { return 2, nil },
 				Write: func(int64) error { return nil },
@@ -779,7 +779,7 @@ func TestChoiceValidationAndCleanup(t *testing.T) {
 			})
 			return nil, err
 		}, wenyi.StatusInvalidArgument, nil},
-		{"radio group controlled index low", func() (*wenyi.Element, error) {
+		{"radio group controlled index low", func() (any, error) {
 			binding := Binding[int64]{
 				Read:  func() (int64, error) { return -2, nil },
 				Write: func(int64) error { return nil },
@@ -792,9 +792,7 @@ func TestChoiceValidationAndCleanup(t *testing.T) {
 	}
 	for _, tc := range invalid {
 		el, err := tc.call()
-		if el != nil {
-			t.Fatalf("%s returned element %v on error", tc.name, el)
-		}
+		requireNilResult(t, el)
 		if err == nil {
 			t.Fatalf("%s expected error", tc.name)
 		}

@@ -5,11 +5,13 @@ package components
 import "github.com/dingtongbin/go-wenyi/pkg/wenyi"
 
 // ProgressOptions configures a plain native ProgressBar (WY_TYPE_PROGRESS_BAR).
-// Value must be finite and within [0, 1] (matching the native property
-// contract). Indeterminate selects the core's deterministic indeterminate
-// segment and Vertical selects the native vertical axis. BaseOptions supplies
-// explicit styling, debug name and accessibility metadata; no Go timer, ticker
-// or frame loop is created.
+// NewProgress strictly requires Value to be finite and within [0, 1] and rejects
+// out-of-range finite values with StatusInvalidArgument; this wrapper policy is
+// stricter than the native feedback value handling, which clamps finite values
+// in its progress setter. Indeterminate selects the core's deterministic
+// indeterminate segment and Vertical selects the native vertical axis.
+// BaseOptions supplies explicit styling, debug name and accessibility metadata;
+// no Go timer, ticker or frame loop is created.
 type ProgressOptions struct {
 	Value         float64
 	Indeterminate bool

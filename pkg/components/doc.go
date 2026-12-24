@@ -40,10 +40,15 @@
 // their application/native Store and pass bindings explicitly where needed.
 // Native component state remains authoritative for uncontrolled components.
 // Controlled constructors read their binding once at construction and write
-// through Binding.Set on committed native semantic events; callback errors are
-// routed to an optional OnError handler. Event subscriptions follow pkg/wenyi
-// ownership: the App tracks them and releases them when the App or scene
-// closes, while native target destruction deactivates the native subscription.
+// through Binding.Set on committed native semantic events; callback errors and
+// recovered callback panics are converted to structured errors and routed to an
+// optional OnError handler (constructor-time initial-read errors/panics are
+// returned synchronously). Input, TextArea, Checkbox, Toggle and Slider
+// constructors return *ControlledElement, which embeds *wenyi.Element and adds
+// nil-safe idempotent Close/Destroy methods that close helper subscriptions and
+// destroy the native element/subtree. RadioGroup exposes equivalent
+// Close/Destroy methods. Without Close/Destroy, App/scene teardown releases all
+// tracked subscriptions as before.
 //
 // # Plain controls and composition
 //

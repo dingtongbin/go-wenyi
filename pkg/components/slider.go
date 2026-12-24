@@ -26,8 +26,9 @@ type SliderRecipe struct {
 // no vertical-orientation property, so NewSlider rejects Vertical=true with
 // structured StatusUnsupported instead of emulating a private slider state.
 // Controlled, when non-nil, supplies the initial value through one Read and
-// writes native committed value changes through Binding.Set; errors are routed
-// to OnError. Native slider state remains authoritative.
+// writes native committed value changes through Binding.Set; errors/panics are
+// routed to OnError. Native slider state remains authoritative. NewSlider
+// returns a *ControlledElement with deterministic Close/Destroy teardown.
 type SliderOptions struct {
 	Value      float64
 	Min        float64
@@ -155,8 +156,10 @@ func applySliderStyleProps(el *wenyi.Element, recipe SliderRecipe) error {
 // NewSlider creates a plain native Range slider with explicit recipe styling,
 // bounds/step/vertical/disabled state, native Slider role and an optional
 // controlled float binding. All options and the controlled initial read are
-// validated before node creation; failures clean up partial nodes.
-func NewSlider(parent *wenyi.Element, opts SliderOptions) (*wenyi.Element, error) {
+// validated before node creation; failures clean up partial nodes. The returned
+// *ControlledElement embeds *wenyi.Element and provides idempotent
+// Close/Destroy subscription/node teardown.
+func NewSlider(parent *wenyi.Element, opts SliderOptions) (*ControlledElement, error) {
 	const op = "components.NewSlider"
 	if err := requireParent(parent, op); err != nil {
 		return nil, err
@@ -203,13 +206,16 @@ func NewSlider(parent *wenyi.Element, opts SliderOptions) (*wenyi.Element, error
 			return nil, err
 		}
 	}
+	var sub *wenyi.Subscription
 	if opts.Controlled != nil {
-		if _, err := el.OnValueChange(func(value float64) {
+		var subErr error
+		sub, subErr = el.OnValueChange(func(value float64) {
 			writeControlledValue(opts.Controlled, value, opts.OnError)
-		}); err != nil {
+		})
+		if subErr != nil {
 			destroyAfterError(el)
-			return nil, err
+			return nil, subErr
 		}
 	}
-	return el, nil
+	return newControlledElement(el, sub), nil
 }

@@ -127,8 +127,46 @@ func testTexture(t *testing.T, app *wenyi.App, width, height int, pixels []byte)
 	return texture
 }
 
-func requireAlive(t *testing.T, el *wenyi.Element, wantType uint32, parent *wenyi.Element, op string) {
+func unwrapTestElement(t *testing.T, value any) *wenyi.Element {
 	t.Helper()
+	switch v := value.(type) {
+	case *wenyi.Element:
+		return v
+	case *ControlledElement:
+		if v == nil {
+			return nil
+		}
+		return v.Element
+	default:
+		t.Fatalf("unexpected element value %T", value)
+		return nil
+	}
+}
+
+func requireNilResult(t *testing.T, value any) {
+	t.Helper()
+	switch v := value.(type) {
+	case nil:
+		return
+	case *wenyi.Element:
+		if v == nil {
+			return
+		}
+	case *ControlledElement:
+		if v == nil {
+			return
+		}
+	case *RadioGroup:
+		if v == nil {
+			return
+		}
+	}
+	t.Fatalf("expected nil result, got %v (%T)", value, value)
+}
+
+func requireAlive(t *testing.T, value any, wantType uint32, parent *wenyi.Element, op string) {
+	t.Helper()
+	el := unwrapTestElement(t, value)
 	if el == nil {
 		t.Fatalf("%s returned nil element", op)
 	}
@@ -156,8 +194,12 @@ func requireAlive(t *testing.T, el *wenyi.Element, wantType uint32, parent *weny
 	}
 }
 
-func requireStateStyleInstalled(t *testing.T, el *wenyi.Element, state wenyi.State, want bool) {
+func requireStateStyleInstalled(t *testing.T, value any, state wenyi.State, want bool) {
 	t.Helper()
+	el := unwrapTestElement(t, value)
+	if el == nil {
+		t.Fatal("StateStyle check received nil element")
+	}
 	_, err := el.StateStyle(state)
 	if want {
 		if err != nil {

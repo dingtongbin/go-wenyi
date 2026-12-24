@@ -30,8 +30,9 @@ type ChoiceRecipe struct {
 // CheckboxOptions configures a plain native Checkbox (WY_TYPE_CHECKBOX).
 // Controlled, when non-nil, supplies the initial checked value through one
 // Read and writes subsequent committed native toggles through Binding.Set;
-// binding errors are routed to OnError. Indeterminate sets the native mixed
-// state independently of the checked value.
+// binding errors/panics are routed to OnError. Indeterminate sets the native
+// mixed state independently of the checked value. NewCheckbox returns a
+// *ControlledElement with deterministic Close/Destroy subscription cleanup.
 type CheckboxOptions struct {
 	Label         string
 	Checked       bool
@@ -44,7 +45,8 @@ type CheckboxOptions struct {
 }
 
 // ToggleOptions configures a plain native Toggle (WY_TYPE_TOGGLE) with the
-// native Switch role. Controlled follows CheckboxOptions semantics.
+// native Switch role. Controlled follows CheckboxOptions semantics. NewToggle
+// returns a *ControlledElement with deterministic Close/Destroy cleanup.
 type ToggleOptions struct {
 	Label      string
 	Checked    bool
@@ -80,8 +82,10 @@ type RadioItem struct {
 // is the native radio group id passed to each radio. Options defines the items
 // in order. Controlled, when non-nil, holds the selected zero-based item index
 // (-1 for no selection): it is read once for initial selection and writes the
-// newly checked item index on native toggles, with errors routed to OnError.
-// Gap is in logical pixels and is always applied (zero sets zero gap).
+// newly checked item index on native toggles, with errors/panics routed to
+// OnError. Gap is in logical pixels and is always applied (zero sets zero gap).
+// NewRadioGroup's returned *RadioGroup has deterministic Close/Destroy methods
+// that close helper subscriptions and destroy the root subtree.
 type RadioGroupOptions struct {
 	Value      int64
 	Options    []RadioItem
@@ -93,8 +97,32 @@ type RadioGroupOptions struct {
 
 // RadioGroup holds the plain column root and its ordered native Radio children.
 type RadioGroup struct {
-	Root   *wenyi.Element
-	Radios []*wenyi.Element
+	Root          *wenyi.Element
+	Radios        []*wenyi.Element
+	subscriptions []*wenyi.Subscription
+	closed        bool
+}
+
+// Close closes helper-owned controlled subscriptions and destroys Root (and its
+// radio subtree) if still valid. Nil-safe and idempotent; repeated calls return
+// nil. After App/scene close it still releases any remaining Go subscription
+// wrappers without touching invalid native handles.
+func (g *RadioGroup) Close() error {
+	if g == nil || g.closed {
+		return nil
+	}
+	g.closed = true
+	firstErr := closeSubscriptionList(g.subscriptions)
+	g.subscriptions = nil
+	if err := destroyValidElement(g.Root); err != nil && firstErr == nil {
+		firstErr = err
+	}
+	return firstErr
+}
+
+// Destroy is the deterministic teardown alias for Close.
+func (g *RadioGroup) Destroy() error {
+	return g.Close()
 }
 
 // PlainChoiceRecipe returns an explicit browser-like plain ChoiceRecipe for p.
@@ -224,8 +252,9 @@ func applyChoiceSetup(el *wenyi.Element, recipe ChoiceRecipe, base BaseOptions) 
 // NewCheckbox creates a plain native Checkbox with explicit recipe styling,
 // label fallback accessible name, optional indeterminate/disabled state and
 // optional controlled checked binding. Validation and the controlled initial
-// read happen before node creation; failures clean up partial nodes.
-func NewCheckbox(parent *wenyi.Element, opts CheckboxOptions) (*wenyi.Element, error) {
+// read happen before node creation; failures clean up partial nodes. The
+// returned *ControlledElement provides idempotent Close/Destroy teardown.
+func NewCheckbox(parent *wenyi.Element, opts CheckboxOptions) (*ControlledElement, error) {
 	const op = "components.NewCheckbox"
 	if err := requireParent(parent, op); err != nil {
 		return nil, err
@@ -268,21 +297,25 @@ func NewCheckbox(parent *wenyi.Element, opts CheckboxOptions) (*wenyi.Element, e
 			return nil, err
 		}
 	}
+	var sub *wenyi.Subscription
 	if opts.Controlled != nil {
-		if _, err := el.OnToggle(func(checked bool) {
+		var subErr error
+		sub, subErr = el.OnToggle(func(checked bool) {
 			writeControlledValue(opts.Controlled, checked, opts.OnError)
-		}); err != nil {
+		})
+		if subErr != nil {
 			destroyAfterError(el)
-			return nil, err
+			return nil, subErr
 		}
 	}
-	return el, nil
+	return newControlledElement(el, sub), nil
 }
 
 // NewToggle creates a plain native Toggle with explicit recipe styling, label
 // fallback accessible name, the native Switch role, optional disabled state
-// and optional controlled checked binding.
-func NewToggle(parent *wenyi.Element, opts ToggleOptions) (*wenyi.Element, error) {
+// and optional controlled checked binding. The returned *ControlledElement
+// provides idempotent Close/Destroy teardown.
+func NewToggle(parent *wenyi.Element, opts ToggleOptions) (*ControlledElement, error) {
 	const op = "components.NewToggle"
 	if err := requireParent(parent, op); err != nil {
 		return nil, err
@@ -319,15 +352,18 @@ func NewToggle(parent *wenyi.Element, opts ToggleOptions) (*wenyi.Element, error
 			return nil, err
 		}
 	}
+	var sub *wenyi.Subscription
 	if opts.Controlled != nil {
-		if _, err := el.OnToggle(func(checked bool) {
+		var subErr error
+		sub, subErr = el.OnToggle(func(checked bool) {
 			writeControlledValue(opts.Controlled, checked, opts.OnError)
-		}); err != nil {
+		})
+		if subErr != nil {
 			destroyAfterError(el)
-			return nil, err
+			return nil, subErr
 		}
 	}
-	return el, nil
+	return newControlledElement(el, sub), nil
 }
 
 // NewRadio creates a plain native Radio with explicit recipe styling, label
@@ -445,7 +481,6 @@ func NewRadioGroup(parent *wenyi.Element, opts RadioGroupOptions) (*RadioGroup, 
 	}
 
 	if opts.Controlled != nil {
-		var subs []*wenyi.Subscription
 		for index, radio := range group.Radios {
 			itemIndex := int64(index)
 			sub, err := radio.OnToggle(func(state bool) {
@@ -455,18 +490,12 @@ func NewRadioGroup(parent *wenyi.Element, opts RadioGroupOptions) (*RadioGroup, 
 				writeControlledValue(opts.Controlled, itemIndex, opts.OnError)
 			})
 			if err != nil {
-				for _, existing := range subs {
-					_ = existing.Close()
-				}
-				destroyAfterError(root)
+				destroyControlledAfterError(root, group.subscriptions)
+				group.subscriptions = nil
 				return nil, err
 			}
-			subs = append(subs, sub)
+			group.subscriptions = append(group.subscriptions, sub)
 		}
-		// The App tracks all subscriptions and releases them on App/scene
-		// close, matching pkg/wenyi subscription lifetime; native target
-		// destruction deactivates them.
-		_ = subs
 	}
 	return group, nil
 }

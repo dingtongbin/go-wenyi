@@ -9,6 +9,33 @@ import (
 	"github.com/dingtongbin/go-wenyi/pkg/wenyi"
 )
 
+func foreignControlsForHandle(t *testing.T, target uint64) (*wenyi.Element, *wenyi.Element, *wenyi.Element) {
+	t.Helper()
+	_, _, foreignRoot := newTestWindow(t)
+	var colliding *wenyi.Element
+	for {
+		candidate, err := NewInput(foreignRoot, InputOptions{Placeholder: "foreign"})
+		if err != nil {
+			t.Fatalf("foreign NewInput: %v", err)
+		}
+		if candidate.Handle() == target {
+			colliding = candidate.Element
+			break
+		}
+		if candidate.Handle() > target {
+			t.Fatalf("foreign handle allocation passed target %#x at %#x", target, candidate.Handle())
+		}
+	}
+	extra, err := NewInput(foreignRoot, InputOptions{Placeholder: "foreign-extra"})
+	if err != nil {
+		t.Fatalf("foreign extra NewInput: %v", err)
+	}
+	if extra.Handle() == target {
+		t.Fatalf("non-colliding foreign control unexpectedly used target handle %#x", target)
+	}
+	return foreignRoot, colliding, extra.Element
+}
+
 func TestFieldCompositionRelationsAndInvalidState(t *testing.T) {
 	_, window, root := newTestWindow(t)
 	p := PlainPalette()
@@ -116,10 +143,10 @@ func TestFieldCompositionRelationsAndInvalidState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("field control NewInput: %v", err)
 	}
-	if err := field.AttachControl(control); err != nil {
+	if err := field.AttachControl(control.Element); err != nil {
 		t.Fatalf("Field.AttachControl: %v", err)
 	}
-	if field.Control != control {
+	if field.Control != control.Element {
 		t.Fatal("Field.AttachControl did not record Control")
 	}
 	parent, ok, err := control.Parent()
@@ -144,7 +171,7 @@ func TestFieldCompositionRelationsAndInvalidState(t *testing.T) {
 		controlA11y.HasFlag(wenyi.A11yFlagInvalid) {
 		t.Fatalf("attached control a11y = %+v err=%v", controlA11y, err)
 	}
-	if err := field.AttachControl(control); err != nil {
+	if err := field.AttachControl(control.Element); err != nil {
 		t.Fatalf("idempotent reattach: %v", err)
 	}
 	hostChildren, err = field.ControlHost.Children()
@@ -152,12 +179,39 @@ func TestFieldCompositionRelationsAndInvalidState(t *testing.T) {
 		t.Fatalf("idempotent reattach children = %v err=%v", hostChildren, err)
 	}
 
+	// Occupied fields must reject foreign-App controls before the
+	// idempotence/replacement check, including colliding context-local handles.
+	occupiedHandle := field.Control.Handle()
+	foreignRoot, collidingForeign, nonCollidingForeign := foreignControlsForHandle(t, occupiedHandle)
+	foreignBefore := rootChildCount(t, foreignRoot)
+	hostBefore := rootChildCount(t, field.ControlHost)
+	requireStatus(t, field.AttachControl(collidingForeign), wenyi.StatusInvalidHandle)
+	requireStatus(t, field.AttachControl(nonCollidingForeign), wenyi.StatusInvalidHandle)
+	if field.Control == nil || field.Control != control.Element ||
+		field.Control.Handle() != occupiedHandle {
+		t.Fatal("occupied field changed control after rejecting foreign targets")
+	}
+	if after := rootChildCount(t, field.ControlHost); after != hostBefore {
+		t.Fatalf("foreign rejection mutated control host: %d -> %d", hostBefore, after)
+	}
+	if after := rootChildCount(t, foreignRoot); after != foreignBefore {
+		t.Fatalf("foreign rejection reparented foreign children: %d -> %d", foreignBefore, after)
+	}
+	for name, foreign := range map[string]*wenyi.Element{
+		"colliding": collidingForeign, "non-colliding": nonCollidingForeign,
+	} {
+		parent, ok, err := foreign.Parent()
+		if err != nil || !ok || parent.Handle() != foreignRoot.Handle() {
+			t.Fatalf("%s foreign control parent = %v/%v err=%v", name, parent, ok, err)
+		}
+	}
+
 	// Replacing with another control or attaching a layout node/foreign/stale target is rejected.
 	replacement, err := NewInput(root, InputOptions{Placeholder: "replacement"})
 	if err != nil {
 		t.Fatalf("replacement NewInput: %v", err)
 	}
-	requireStatus(t, field.AttachControl(replacement), wenyi.StatusInvalidState)
+	requireStatus(t, field.AttachControl(replacement.Element), wenyi.StatusInvalidState)
 	replacementParent, ok, err := replacement.Parent()
 	if err != nil || !ok || replacementParent.Handle() != root.Handle() {
 		t.Fatalf("rejected replacement moved parent = %v/%v err=%v", replacementParent, ok, err)
@@ -174,12 +228,12 @@ func TestFieldCompositionRelationsAndInvalidState(t *testing.T) {
 	requireStatus(t, fresh.AttachControl(fresh.Root), wenyi.StatusInvalidArgument)
 	requireStatus(t, fresh.AttachControl(fresh.Label), wenyi.StatusInvalidArgument)
 	requireStatus(t, fresh.AttachControl(fresh.ControlHost), wenyi.StatusInvalidArgument)
-	_, _, foreignRoot := newTestWindow(t)
+	_, _, foreignRoot = newTestWindow(t)
 	foreignControl, err := NewInput(foreignRoot, InputOptions{Placeholder: "foreign"})
 	if err != nil {
 		t.Fatalf("foreign NewInput: %v", err)
 	}
-	requireStatus(t, fresh.AttachControl(foreignControl), wenyi.StatusInvalidHandle)
+	requireStatus(t, fresh.AttachControl(foreignControl.Element), wenyi.StatusInvalidHandle)
 	foreignParent, ok, err := foreignControl.Parent()
 	if err != nil || !ok || foreignParent.Handle() != foreignRoot.Handle() {
 		t.Fatalf("foreign control moved parent = %v/%v err=%v", foreignParent, ok, err)
@@ -191,12 +245,12 @@ func TestFieldCompositionRelationsAndInvalidState(t *testing.T) {
 	if err := staleControl.Destroy(); err != nil {
 		t.Fatalf("destroy stale control: %v", err)
 	}
-	requireStatus(t, fresh.AttachControl(staleControl), wenyi.StatusInvalidHandle)
+	requireStatus(t, fresh.AttachControl(staleControl.Element), wenyi.StatusInvalidHandle)
 	if fresh.Control != nil {
 		t.Fatal("rejected AttachControl set Control")
 	}
 	var nilField *Field
-	requireStatus(t, nilField.AttachControl(control), wenyi.StatusInvalidHandle)
+	requireStatus(t, nilField.AttachControl(control.Element), wenyi.StatusInvalidHandle)
 	requireStatus(t, nilField.SetInvalid(true, "x"), wenyi.StatusInvalidHandle)
 	requireStatus(t, fresh.SetInvalid(true, "bad\x00message"), wenyi.StatusInvalidArgument)
 	requireStatus(t, fresh.SetInvalid(true, string([]byte{0xff})), wenyi.StatusInvalidArgument)
@@ -361,7 +415,7 @@ func TestFormCompositionLayoutAndValidation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("field B control NewInput: %v", err)
 	}
-	if err := fieldB.AttachControl(controlA); err != nil {
+	if err := fieldB.AttachControl(controlA.Element); err != nil {
 		t.Fatalf("field B AttachControl: %v", err)
 	}
 	if !controlA.Required() || !controlA.Invalid() {

@@ -56,7 +56,15 @@ All notable user-visible changes are documented here.
   headless tests cover constructors/roles/state styles/controlled bindings/
   events/validation cleanup/native exclusivity/layout/relations/computed
   styles/pixel smoke; no demos, ABI headers/lock, dependencies or second
-  runtime/theme changed.
+  runtime/theme changed. T2.2b-fix1 adds `ControlledElement` wrappers (embedding
+  `*wenyi.Element`) for Input/TextArea/Checkbox/Toggle/Slider and
+  `RadioGroup.Close`/`Destroy` deterministic subscription/node teardown,
+  recovers controlled Binding Read/Validate/Write panics into structured
+  errors routed to `OnError` on events (initial-read panics returned by
+  constructors), validates Field `AttachControl` foreign-App ownership before
+  idempotence/replacement (including colliding context-local handles), and
+  corrects docs for `editable` contract membership and Progress wrapper
+  strictness versus native clamping.
 
 - Additive T1 ABI sync with wenyi main `1c4a288` (issue #70): mirrored every
   T1 public header addition in `internal/cabi`: `WY_A11Y_HAS_POPUP`/`MODAL`/

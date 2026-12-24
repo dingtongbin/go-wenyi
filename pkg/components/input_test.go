@@ -466,93 +466,93 @@ func TestInputValidationAndCleanup(t *testing.T) {
 
 	invalid := []struct {
 		name     string
-		call     func() (*wenyi.Element, error)
+		call     func() (any, error)
 		status   wenyi.Status
 		matchErr error
 	}{
-		{"input nil parent", func() (*wenyi.Element, error) {
+		{"input nil parent", func() (any, error) {
 			return NewInput(nil, InputOptions{})
 		}, wenyi.StatusInvalidHandle, nil},
-		{"input placeholder NUL", func() (*wenyi.Element, error) {
+		{"input placeholder NUL", func() (any, error) {
 			return NewInput(root, InputOptions{Placeholder: "bad\x00hint"})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"input placeholder invalid UTF-8", func() (*wenyi.Element, error) {
+		{"input placeholder invalid UTF-8", func() (any, error) {
 			return NewInput(root, InputOptions{Placeholder: string([]byte{0xff})})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"input value NUL", func() (*wenyi.Element, error) {
+		{"input value NUL", func() (any, error) {
 			return NewInput(root, InputOptions{Value: "bad\x00value"})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"input value invalid UTF-8", func() (*wenyi.Element, error) {
+		{"input value invalid UTF-8", func() (any, error) {
 			return NewInput(root, InputOptions{Value: string([]byte{0xff})})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"input max length negative", func() (*wenyi.Element, error) {
+		{"input max length negative", func() (any, error) {
 			return NewInput(root, InputOptions{MaxLength: -1})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"input max length too large", func() (*wenyi.Element, error) {
+		{"input max length too large", func() (any, error) {
 			return NewInput(root, InputOptions{MaxLength: maxComponentStringBytes + 1})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"input debug NUL", func() (*wenyi.Element, error) {
+		{"input debug NUL", func() (any, error) {
 			return NewInput(root, InputOptions{BaseOptions: BaseOptions{DebugName: "bad\x00debug"}})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"input a11y name invalid UTF-8", func() (*wenyi.Element, error) {
+		{"input a11y name invalid UTF-8", func() (any, error) {
 			return NewInput(root, InputOptions{BaseOptions: BaseOptions{
 				A11y: A11yOptions{Name: string([]byte{0xff})},
 			}})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"input a11y description NUL", func() (*wenyi.Element, error) {
+		{"input a11y description NUL", func() (any, error) {
 			return NewInput(root, InputOptions{BaseOptions: BaseOptions{
 				A11y: A11yOptions{Description: "bad\x00description"},
 			}})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"input invalid style", func() (*wenyi.Element, error) {
+		{"input invalid style", func() (any, error) {
 			return NewInput(root, InputOptions{BaseOptions: BaseOptions{
 				Style: stylePtr(wenyi.NewStyle().Width(float32(math.NaN()))),
 			}})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"input controlled write nil", func() (*wenyi.Element, error) {
+		{"input controlled write nil", func() (any, error) {
 			binding := Binding[string]{Read: func() (string, error) { return "", nil }}
 			return NewInput(root, InputOptions{Controlled: &binding})
 		}, wenyi.StatusInvalidState, nil},
-		{"input controlled read nil", func() (*wenyi.Element, error) {
+		{"input controlled read nil", func() (any, error) {
 			binding := Binding[string]{Write: func(string) error { return nil }}
 			return NewInput(root, InputOptions{Controlled: &binding})
 		}, wenyi.StatusInvalidState, nil},
-		{"input controlled read error", func() (*wenyi.Element, error) {
+		{"input controlled read error", func() (any, error) {
 			binding := Binding[string]{
 				Read:  func() (string, error) { return "", sentinel },
 				Write: func(string) error { return nil },
 			}
 			return NewInput(root, InputOptions{Controlled: &binding})
 		}, 0, sentinel},
-		{"input controlled initial NUL", func() (*wenyi.Element, error) {
+		{"input controlled initial NUL", func() (any, error) {
 			binding := Binding[string]{
 				Read:  func() (string, error) { return "bad\x00initial", nil },
 				Write: func(string) error { return nil },
 			}
 			return NewInput(root, InputOptions{Controlled: &binding})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"textarea placeholder NUL", func() (*wenyi.Element, error) {
+		{"textarea placeholder NUL", func() (any, error) {
 			return NewTextArea(root, TextAreaOptions{Placeholder: "bad\x00hint"})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"textarea value invalid UTF-8", func() (*wenyi.Element, error) {
+		{"textarea value invalid UTF-8", func() (any, error) {
 			return NewTextArea(root, TextAreaOptions{Value: string([]byte{0xff})})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"textarea max length too large", func() (*wenyi.Element, error) {
+		{"textarea max length too large", func() (any, error) {
 			return NewTextArea(root, TextAreaOptions{MaxLength: maxComponentStringBytes + 1})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"textarea debug NUL", func() (*wenyi.Element, error) {
+		{"textarea debug NUL", func() (any, error) {
 			return NewTextArea(root, TextAreaOptions{BaseOptions: BaseOptions{DebugName: "bad\x00debug"}})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"textarea invalid style", func() (*wenyi.Element, error) {
+		{"textarea invalid style", func() (any, error) {
 			return NewTextArea(root, TextAreaOptions{BaseOptions: BaseOptions{
 				Style: stylePtr(wenyi.NewStyle().Height(float32(math.Inf(1)))),
 			}})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"textarea controlled write nil", func() (*wenyi.Element, error) {
+		{"textarea controlled write nil", func() (any, error) {
 			binding := Binding[string]{Read: func() (string, error) { return "", nil }}
 			return NewTextArea(root, TextAreaOptions{Controlled: &binding})
 		}, wenyi.StatusInvalidState, nil},
-		{"textarea controlled initial invalid UTF-8", func() (*wenyi.Element, error) {
+		{"textarea controlled initial invalid UTF-8", func() (any, error) {
 			binding := Binding[string]{
 				Read:  func() (string, error) { return string([]byte{0xff}), nil },
 				Write: func(string) error { return nil },
@@ -562,9 +562,7 @@ func TestInputValidationAndCleanup(t *testing.T) {
 	}
 	for _, tc := range invalid {
 		el, err := tc.call()
-		if el != nil {
-			t.Fatalf("%s returned element %v on error", tc.name, el)
-		}
+		requireNilResult(t, el)
 		if err == nil {
 			t.Fatalf("%s expected error", tc.name)
 		}

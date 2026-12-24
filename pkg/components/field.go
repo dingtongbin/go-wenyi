@@ -214,17 +214,17 @@ func (f *Field) AttachControl(control *wenyi.Element) error {
 	if f.ControlHost == nil || !f.ControlHost.Valid() {
 		return errorf(op, wenyi.StatusInvalidHandle, "field control host is no longer valid")
 	}
-	if f.Control != nil && f.Control.Valid() {
-		if f.Control.Handle() == control.Handle() {
-			return nil
-		}
-		return errorf(op, wenyi.StatusInvalidState, "field already has a control")
-	}
 	if f.Root.App() == nil || control.App() == nil || f.Root.App() != control.App() {
 		return errorf(op, wenyi.StatusInvalidHandle, "control is not a live component in the field's scene")
 	}
 	if fieldControlIsLayoutNode(f, control) {
 		return errorf(op, wenyi.StatusInvalidArgument, "control cannot be part of the field layout")
+	}
+	if f.Control != nil && f.Control.Valid() {
+		if f.Control.Handle() == control.Handle() {
+			return nil
+		}
+		return errorf(op, wenyi.StatusInvalidState, "field already has a control")
 	}
 	if err := f.ControlHost.Add(control); err != nil {
 		return err

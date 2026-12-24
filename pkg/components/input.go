@@ -21,10 +21,14 @@ type InputRecipe struct {
 // Placeholder and Value are UTF-8 text; Value is overridden by the initial
 // Controlled read when Controlled is non-nil. ReadOnly, Secure, MaxLength
 // (0 = unset) and Multiline map to native input properties; native contract
-// accepts accept-tab only on TextArea. Controlled writes the component's
-// committed native string value through Binding.Set on semantic text changes;
-// binding errors are routed to OnError when non-nil. Native text editing
-// remains authoritative and no cached copy or refresh loop is created.
+// accepts accept-tab only on TextArea, and editable is not in the Input or
+// TextArea type contract and is not exposed here. Controlled writes the
+// component's committed native string value through Binding.Set on semantic
+// text changes; binding errors/panics are routed to OnError when non-nil.
+// Native text editing remains authoritative and no cached copy or refresh loop
+// is created. NewInput returns a *ControlledElement whose Close/Destroy release
+// helper subscriptions deterministically; without Close, subscriptions live
+// until App/scene close.
 type InputOptions struct {
 	Placeholder string
 	Value       string
@@ -42,8 +46,9 @@ type InputOptions struct {
 // component. It is multiline by default; Placeholder, Value, ReadOnly, Secure,
 // MaxLength, AcceptTab, Controlled, OnError, Recipe and BaseOptions follow
 // InputOptions semantics. Controlled reads once at construction and writes
-// committed native text values through Binding.Set with errors routed to
-// OnError.
+// committed native text values through Binding.Set with errors/panics routed
+// to OnError. NewTextArea returns a *ControlledElement with deterministic
+// Close/Destroy subscription cleanup.
 type TextAreaOptions struct {
 	Placeholder string
 	Value       string
@@ -210,30 +215,27 @@ func applyInputFlags(el *wenyi.Element, readOnly, secure bool, maxLength int64, 
 }
 
 // subscribeControlledString writes committed native text input through
-// controlled. The subscription follows pkg/wenyi ownership: the App tracks it
-// and releases it when the App or scene closes; destroying the element
-// deactivates the native subscription. No package-global registry or cached
-// value is added.
-func subscribeControlledString(el *wenyi.Element, controlled *Binding[string], onError func(error)) error {
+// controlled and returns the helper-owned *wenyi.Subscription for deterministic
+// cleanup by ControlledElement.Close/Destroy. The App also tracks the
+// subscription and releases it on App/scene close; native target destruction
+// deactivates it. No package-global registry or cached value is added.
+func subscribeControlledString(el *wenyi.Element, controlled *Binding[string], onError func(error)) (*wenyi.Subscription, error) {
 	if controlled == nil {
-		return nil
+		return nil, nil
 	}
-	sub, err := el.OnTextInput(func(string) {
+	return el.OnTextInput(func(string) {
 		writeControlledValue(controlled, el.Text(), onError)
 	})
-	if err != nil {
-		return err
-	}
-	_ = sub
-	return nil
 }
 
 // NewInput creates a plain native Input with explicit resolved recipe styling,
 // placeholder/value/flags, accessibility metadata and optional controlled text
 // binding. All option strings, MaxLength, base options and the controlled
 // initial read are validated before node creation; failures clean up any
-// partially created node.
-func NewInput(parent *wenyi.Element, opts InputOptions) (*wenyi.Element, error) {
+// partially created node. The returned *ControlledElement embeds *wenyi.Element
+// and provides idempotent Close/Destroy that close helper subscriptions and
+// destroy the native element deterministically.
+func NewInput(parent *wenyi.Element, opts InputOptions) (*ControlledElement, error) {
 	const op = "components.NewInput"
 	if err := requireParent(parent, op); err != nil {
 		return nil, err
@@ -261,17 +263,19 @@ func NewInput(parent *wenyi.Element, opts InputOptions) (*wenyi.Element, error) 
 		destroyAfterError(el)
 		return nil, err
 	}
-	if err := subscribeControlledString(el, opts.Controlled, opts.OnError); err != nil {
+	sub, err := subscribeControlledString(el, opts.Controlled, opts.OnError)
+	if err != nil {
 		destroyAfterError(el)
 		return nil, err
 	}
-	return el, nil
+	return newControlledElement(el, sub), nil
 }
 
 // NewTextArea creates a plain native TextArea with explicit resolved recipe
 // styling, placeholder/value/flags, accessibility metadata and optional
-// controlled text binding. Validation and cleanup follow NewInput.
-func NewTextArea(parent *wenyi.Element, opts TextAreaOptions) (*wenyi.Element, error) {
+// controlled text binding. Validation and cleanup follow NewInput; the returned
+// *ControlledElement provides deterministic Close/Destroy teardown.
+func NewTextArea(parent *wenyi.Element, opts TextAreaOptions) (*ControlledElement, error) {
 	const op = "components.NewTextArea"
 	if err := requireParent(parent, op); err != nil {
 		return nil, err
@@ -296,9 +300,10 @@ func NewTextArea(parent *wenyi.Element, opts TextAreaOptions) (*wenyi.Element, e
 		destroyAfterError(el)
 		return nil, err
 	}
-	if err := subscribeControlledString(el, opts.Controlled, opts.OnError); err != nil {
+	sub, err := subscribeControlledString(el, opts.Controlled, opts.OnError)
+	if err != nil {
 		destroyAfterError(el)
 		return nil, err
 	}
-	return el, nil
+	return newControlledElement(el, sub), nil
 }

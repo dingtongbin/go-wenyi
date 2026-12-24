@@ -247,7 +247,7 @@ buffers are copied before returning to Go.
 │   └── *_test.go                      loader/layout/app/element/events/canvas/registry/runtime tests
 ├── pkg/components/                    plain base components/recipes over pkg/wenyi (no Theme/runtime)
 │   ├── doc.go, style.go, options.go   explicit Palette/Recipe/StateStyles/BaseOptions and Apply
-│   ├── a11y.go, control.go            a11y relation helpers, Binding[T] and BindNative property adapter
+│   ├── a11y.go, control.go            a11y relation helpers, Binding/BindNative, ControlledElement cleanup
 │   ├── layout.go, text.go             Stack/Box/Row/Column/Spacer/Divider/ScrollArea/ScrollBar, Text/Label
 │   ├── icon.go, button.go             glyph/texture icons, IconFromSystem, Button/IconButton variants/recipes
 │   ├── input.go, choice.go            Input/TextArea, Checkbox/Toggle/Radio/RadioGroup + recipes/controlled bindings
@@ -1346,32 +1346,43 @@ timers or second runtime. It imports only the standard library and `pkg/wenyi`.
   `PlainTextAreaRecipe`), `InputOptions`/`TextAreaOptions`, `NewInput` and
   `NewTextArea` map native Input/TextArea placeholder/value/read-only/secure/
   max-length and native multiline/accept-tab support (Input exposes
-  `Multiline`; TextArea exposes `AcceptTab`; native `editable` is read-only and
-  not settable); explicit border/focus/error recipe colors and state styles are
-  applied and validated option strings/controlled initial reads happen before
-  node creation. `ChoiceRecipe` (`PlainChoiceRecipe`), `CheckboxOptions`,
-  `ToggleOptions`, `RadioOptions`, `RadioItem`, `RadioGroupOptions`,
-  `RadioGroup`, `NewCheckbox`, `NewToggle`, `NewRadio` and `NewRadioGroup` map
-  native Checkbox/Toggle/Radio groups; native Radio mutual exclusion is used
-  without Go exclusion state, and controlled bool/selected-index bindings read
-  once and write on native committed events. `SliderRecipe`
-  (`PlainSliderRecipe`), `SliderOptions` and `NewSlider` map native Range
-  value/min/max/step/disabled with finite/range/step validation and controlled
-  float writes; the current public Range contract has no vertical-orientation
-  property, so `SliderOptions.Vertical=true` returns structured
-  `StatusUnsupported` rather than emulating private state. `ProgressOptions`/
-  `NewProgress` (finite `[0,1]` value, indeterminate/vertical),
+  `Multiline`; TextArea exposes `AcceptTab`; `editable` is not in the
+  Input/TextArea type contract and is not exposed); explicit border/focus/error
+  recipe colors and state styles are applied and validated option strings/
+  controlled initial reads happen before node creation. `ChoiceRecipe`
+  (`PlainChoiceRecipe`), `CheckboxOptions`, `ToggleOptions`, `RadioOptions`,
+  `RadioItem`, `RadioGroupOptions`, `RadioGroup`, `NewCheckbox`, `NewToggle`,
+  `NewRadio` and `NewRadioGroup` map native Checkbox/Toggle/Radio groups;
+  native Radio mutual exclusion is used without Go exclusion state, and
+  controlled bool/selected-index bindings read once and write on native
+  committed events. `SliderRecipe` (`PlainSliderRecipe`), `SliderOptions` and
+  `NewSlider` map native Range value/min/max/step/disabled with finite/range/
+  step validation and controlled float writes; the current public Range
+  contract has no vertical-orientation property, so
+  `SliderOptions.Vertical=true` returns structured `StatusUnsupported` rather
+  than emulating private state. `ProgressOptions`/`NewProgress` strictly
+  requires a finite value in `[0,1]` and rejects out-of-range finite wrapper
+  input with `StatusInvalidArgument` (stricter than the native progress value
+  handler's clamping semantics; indeterminate/vertical flags map natively),
   `NewSpinner` (finite non-negative size, no Go timer/Tick) and `NewBadge`
   (UTF-8 text, Label role and text accessible-name fallback) apply explicit
   recipes/styles and expose native Progress/Label roles. `FieldOptions`,
   `Field{Root, Header, Label, ControlHost, Description, Error, Control}`,
-  `NewField`, `AttachControl` (public `Element.Add` reparenting + native
+  `NewField`, `AttachControl` (validates App/layout ownership before existing-
+  control idempotence/replacement, public `Element.Add` reparenting + native
   required/invalid flags and `labelled_by`/`described_by` relations),
   `SetInvalid` (native invalid flags + explicit error text/style) and
   `FormOptions`/`Form`/`NewForm`/`AddField` provide plain layout composition
-  with no validation rule engine or second runtime. Controlled subscriptions
-  are owned by the App/scene per `pkg/wenyi` lifetime rules; write/validation
-  errors route to optional `OnError` callbacks.
+  with no validation rule engine or second runtime. `NewInput`, `NewTextArea`,
+  `NewCheckbox`, `NewToggle` and `NewSlider` return `*ControlledElement`
+  (embedding `*wenyi.Element` with nil-safe idempotent `Close`/`Destroy` that
+  close helper event subscriptions and destroy the native element/subtree);
+  `RadioGroup` has equivalent `Close`/`Destroy`. Use `wrapper.Element` when an
+  API such as `Field.AttachControl` requires `*wenyi.Element`; without
+  Close/Destroy, App/scene teardown still releases tracked subscriptions.
+  Controlled `Binding.Value`/`Set` recover Read/Validate/Write panics into
+  structured `StatusInvalidState` errors: constructor initial-read panics are
+  returned synchronously, and event-time errors/panics route to `OnError`.
 
 ### T1 overlay, composite, presence, slot and a11y mechanisms
 
@@ -2348,9 +2359,11 @@ Coverage includes:
   `IconFromSystem`; native Radio exclusivity and RadioGroup layout;
   Input/TextArea properties, focus/invalid/disabled computed styles and
   recipes; Choice/Slider/Progress/Spinner/Badge state/property mapping; Field
-  semantic relations/invalid/required/error style and Form layout; and
-  rendered pixel smoke checks for controls, feedback and fields with
-  independent per-instance palettes and no mutable package state;
+  semantic relations/invalid/required/error style and Form layout; repeated
+  dynamic create/Close controlled lifecycle teardown, occupied-field foreign
+  handle collision rejection, callback panic recovery and routed
+  errors; and rendered pixel smoke checks for controls, feedback and fields
+  with independent per-instance palettes and no mutable package state;
 - automatic ABI drift guard against the sibling/env wenyi checkout:
   `TestWenyiLockedLayoutDrift` compares 67 mirrored `internal/cabi` public
   records (including `wy_window_backdrop_desc`/`wy_window_backdrop_state`,

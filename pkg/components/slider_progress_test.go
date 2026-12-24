@@ -265,84 +265,84 @@ func TestSliderControlledBindingAndCleanup(t *testing.T) {
 	readErr := errors.New("slider read failed")
 	invalid := []struct {
 		name     string
-		call     func() (*wenyi.Element, error)
+		call     func() (any, error)
 		status   wenyi.Status
 		matchErr error
 	}{
-		{"nil parent", func() (*wenyi.Element, error) {
+		{"nil parent", func() (any, error) {
 			return NewSlider(nil, SliderOptions{Min: 0, Max: 1})
 		}, wenyi.StatusInvalidHandle, nil},
-		{"debug NUL", func() (*wenyi.Element, error) {
+		{"debug NUL", func() (any, error) {
 			return NewSlider(root, SliderOptions{
 				Min: 0, Max: 1, BaseOptions: BaseOptions{DebugName: "bad\x00debug"},
 			})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"a11y name invalid UTF-8", func() (*wenyi.Element, error) {
+		{"a11y name invalid UTF-8", func() (any, error) {
 			return NewSlider(root, SliderOptions{
 				Min: 0, Max: 1, BaseOptions: BaseOptions{
 					A11y: A11yOptions{Name: string([]byte{0xff})},
 				},
 			})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"value NaN", func() (*wenyi.Element, error) {
+		{"value NaN", func() (any, error) {
 			return NewSlider(root, SliderOptions{Value: math.NaN(), Min: 0, Max: 1})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"value inf", func() (*wenyi.Element, error) {
+		{"value inf", func() (any, error) {
 			return NewSlider(root, SliderOptions{Value: math.Inf(1), Min: 0, Max: 1})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"min NaN", func() (*wenyi.Element, error) {
+		{"min NaN", func() (any, error) {
 			return NewSlider(root, SliderOptions{Min: math.NaN(), Max: 1})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"max inf", func() (*wenyi.Element, error) {
+		{"max inf", func() (any, error) {
 			return NewSlider(root, SliderOptions{Min: 0, Max: math.Inf(-1)})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"step NaN", func() (*wenyi.Element, error) {
+		{"step NaN", func() (any, error) {
 			return NewSlider(root, SliderOptions{Min: 0, Max: 1, Step: math.NaN()})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"step inf", func() (*wenyi.Element, error) {
+		{"step inf", func() (any, error) {
 			return NewSlider(root, SliderOptions{Min: 0, Max: 1, Step: math.Inf(1)})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"step negative", func() (*wenyi.Element, error) {
+		{"step negative", func() (any, error) {
 			return NewSlider(root, SliderOptions{Min: 0, Max: 1, Step: -1})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"min equal max", func() (*wenyi.Element, error) {
+		{"min equal max", func() (any, error) {
 			return NewSlider(root, SliderOptions{Min: 1, Max: 1, Step: 1})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"min greater than max", func() (*wenyi.Element, error) {
+		{"min greater than max", func() (any, error) {
 			return NewSlider(root, SliderOptions{Min: 2, Max: 1, Step: 1})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"control size", func() (*wenyi.Element, error) {
+		{"control size", func() (any, error) {
 			return NewSlider(root, SliderOptions{Min: 0, Max: 1, Recipe: &badRecipe})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"track size", func() (*wenyi.Element, error) {
+		{"track size", func() (any, error) {
 			return NewSlider(root, SliderOptions{Min: 0, Max: 1, Recipe: &badTrack})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"thumb size", func() (*wenyi.Element, error) {
+		{"thumb size", func() (any, error) {
 			return NewSlider(root, SliderOptions{Min: 0, Max: 1, Recipe: &badThumb})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"invalid style", func() (*wenyi.Element, error) {
+		{"invalid style", func() (any, error) {
 			return NewSlider(root, SliderOptions{
 				Min: 0, Max: 1, BaseOptions: BaseOptions{
 					Style: stylePtr(wenyi.NewStyle().Width(float32(math.NaN()))),
 				},
 			})
 		}, wenyi.StatusInvalidArgument, nil},
-		{"controlled write nil", func() (*wenyi.Element, error) {
+		{"controlled write nil", func() (any, error) {
 			binding := Binding[float64]{Read: func() (float64, error) { return 0, nil }}
 			return NewSlider(root, SliderOptions{Min: 0, Max: 1, Controlled: &binding})
 		}, wenyi.StatusInvalidState, nil},
-		{"controlled read nil", func() (*wenyi.Element, error) {
+		{"controlled read nil", func() (any, error) {
 			binding := Binding[float64]{Write: func(float64) error { return nil }}
 			return NewSlider(root, SliderOptions{Min: 0, Max: 1, Controlled: &binding})
 		}, wenyi.StatusInvalidState, nil},
-		{"controlled read error", func() (*wenyi.Element, error) {
+		{"controlled read error", func() (any, error) {
 			binding := Binding[float64]{
 				Read:  func() (float64, error) { return 0, readErr },
 				Write: func(float64) error { return nil },
 			}
 			return NewSlider(root, SliderOptions{Min: 0, Max: 1, Controlled: &binding})
 		}, 0, readErr},
-		{"controlled initial NaN", func() (*wenyi.Element, error) {
+		{"controlled initial NaN", func() (any, error) {
 			binding := Binding[float64]{
 				Read:  func() (float64, error) { return math.NaN(), nil },
 				Write: func(float64) error { return nil },
@@ -352,9 +352,7 @@ func TestSliderControlledBindingAndCleanup(t *testing.T) {
 	}
 	for _, tc := range invalid {
 		el, err := tc.call()
-		if el != nil {
-			t.Fatalf("%s returned element %v on error", tc.name, el)
-		}
+		requireNilResult(t, el)
 		if err == nil {
 			t.Fatalf("%s expected error", tc.name)
 		}
@@ -522,81 +520,81 @@ func TestProgressSpinnerBadgeConstructorsAndValidation(t *testing.T) {
 	before := rootChildCount(t, root)
 	invalid := []struct {
 		name   string
-		call   func() (*wenyi.Element, error)
+		call   func() (any, error)
 		status wenyi.Status
 	}{
-		{"progress nil parent", func() (*wenyi.Element, error) {
+		{"progress nil parent", func() (any, error) {
 			return NewProgress(nil, ProgressOptions{Value: 0.5})
 		}, wenyi.StatusInvalidHandle},
-		{"progress value NaN", func() (*wenyi.Element, error) {
+		{"progress value NaN", func() (any, error) {
 			return NewProgress(root, ProgressOptions{Value: math.NaN()})
 		}, wenyi.StatusInvalidArgument},
-		{"progress value inf", func() (*wenyi.Element, error) {
+		{"progress value inf", func() (any, error) {
 			return NewProgress(root, ProgressOptions{Value: math.Inf(1)})
 		}, wenyi.StatusInvalidArgument},
-		{"progress value high", func() (*wenyi.Element, error) {
+		{"progress value high", func() (any, error) {
 			return NewProgress(root, ProgressOptions{Value: 1.5})
 		}, wenyi.StatusInvalidArgument},
-		{"progress value low", func() (*wenyi.Element, error) {
+		{"progress value low", func() (any, error) {
 			return NewProgress(root, ProgressOptions{Value: -0.2})
 		}, wenyi.StatusInvalidArgument},
-		{"progress debug NUL", func() (*wenyi.Element, error) {
+		{"progress debug NUL", func() (any, error) {
 			return NewProgress(root, ProgressOptions{
 				Value: 0.5, BaseOptions: BaseOptions{DebugName: "bad\x00debug"},
 			})
 		}, wenyi.StatusInvalidArgument},
-		{"progress a11y invalid UTF-8", func() (*wenyi.Element, error) {
+		{"progress a11y invalid UTF-8", func() (any, error) {
 			return NewProgress(root, ProgressOptions{
 				Value: 0.5, BaseOptions: BaseOptions{
 					A11y: A11yOptions{Name: string([]byte{0xff})},
 				},
 			})
 		}, wenyi.StatusInvalidArgument},
-		{"progress invalid style", func() (*wenyi.Element, error) {
+		{"progress invalid style", func() (any, error) {
 			return NewProgress(root, ProgressOptions{
 				Value: 0.5, BaseOptions: BaseOptions{
 					Style: stylePtr(wenyi.NewStyle().Width(float32(math.NaN()))),
 				},
 			})
 		}, wenyi.StatusInvalidArgument},
-		{"spinner nil parent", func() (*wenyi.Element, error) {
+		{"spinner nil parent", func() (any, error) {
 			return NewSpinner(nil, 24, BaseOptions{})
 		}, wenyi.StatusInvalidHandle},
-		{"spinner size NaN", func() (*wenyi.Element, error) {
+		{"spinner size NaN", func() (any, error) {
 			return NewSpinner(root, float32(math.NaN()), BaseOptions{})
 		}, wenyi.StatusInvalidArgument},
-		{"spinner size inf", func() (*wenyi.Element, error) {
+		{"spinner size inf", func() (any, error) {
 			return NewSpinner(root, float32(math.Inf(1)), BaseOptions{})
 		}, wenyi.StatusInvalidArgument},
-		{"spinner size negative", func() (*wenyi.Element, error) {
+		{"spinner size negative", func() (any, error) {
 			return NewSpinner(root, -1, BaseOptions{})
 		}, wenyi.StatusInvalidArgument},
-		{"spinner debug NUL", func() (*wenyi.Element, error) {
+		{"spinner debug NUL", func() (any, error) {
 			return NewSpinner(root, 24, BaseOptions{DebugName: "bad\x00debug"})
 		}, wenyi.StatusInvalidArgument},
-		{"spinner invalid style", func() (*wenyi.Element, error) {
+		{"spinner invalid style", func() (any, error) {
 			return NewSpinner(root, 24, BaseOptions{
 				Style: stylePtr(wenyi.NewStyle().Width(float32(math.NaN()))),
 			})
 		}, wenyi.StatusInvalidArgument},
-		{"badge nil parent", func() (*wenyi.Element, error) {
+		{"badge nil parent", func() (any, error) {
 			return NewBadge(nil, "x", BaseOptions{})
 		}, wenyi.StatusInvalidHandle},
-		{"badge text NUL", func() (*wenyi.Element, error) {
+		{"badge text NUL", func() (any, error) {
 			return NewBadge(root, "bad\x00text", BaseOptions{})
 		}, wenyi.StatusInvalidArgument},
-		{"badge text invalid UTF-8", func() (*wenyi.Element, error) {
+		{"badge text invalid UTF-8", func() (any, error) {
 			return NewBadge(root, string([]byte{0xff}), BaseOptions{})
 		}, wenyi.StatusInvalidArgument},
-		{"badge debug NUL", func() (*wenyi.Element, error) {
+		{"badge debug NUL", func() (any, error) {
 			return NewBadge(root, "x", BaseOptions{DebugName: "bad\x00debug"})
 		}, wenyi.StatusInvalidArgument},
-		{"badge a11y invalid UTF-8", func() (*wenyi.Element, error) {
+		{"badge a11y invalid UTF-8", func() (any, error) {
 			return NewBadge(root, "x", BaseOptions{
 				A11y: A11yOptions{Description: string([]byte{0xff})},
 			})
 		}, wenyi.StatusInvalidArgument},
-		{"badge invalid style", func() (*wenyi.Element, error) {
+		{"badge invalid style", func() (any, error) {
 			return NewBadge(root, "x", BaseOptions{
 				Style: stylePtr(wenyi.NewStyle().Height(float32(math.NaN()))),
 			})
@@ -604,9 +602,7 @@ func TestProgressSpinnerBadgeConstructorsAndValidation(t *testing.T) {
 	}
 	for _, tc := range invalid {
 		el, err := tc.call()
-		if el != nil {
-			t.Fatalf("%s returned element %v on error", tc.name, el)
-		}
+		requireNilResult(t, el)
 		requireStatus(t, err, tc.status)
 		if after := rootChildCount(t, root); after != before {
 			t.Fatalf("%s leaked child nodes: %d -> %d", tc.name, before, after)
@@ -689,7 +685,7 @@ func TestSliderProgressSpinnerBadgeRenderSmoke(t *testing.T) {
 		el   *wenyi.Element
 		want wenyi.Rect
 	}{
-		"slider":   {slider, wenyi.Rect{X: 20, Y: 20, W: 200, H: 32}},
+		"slider":   {slider.Element, wenyi.Rect{X: 20, Y: 20, W: 200, H: 32}},
 		"progress": {progress, wenyi.Rect{X: 20, Y: 70, W: 200, H: 12}},
 		"spinner":  {spinner, wenyi.Rect{X: 20, Y: 100, W: 40, H: 40}},
 		"badge":    {badge, wenyi.Rect{X: 20, Y: 160, W: 72, H: 22}},
